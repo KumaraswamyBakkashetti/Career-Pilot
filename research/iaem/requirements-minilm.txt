@@ -1,0 +1,2 @@
+# Optional research-only dependency; transitive dependencies may change.
+sentence-transformers==5.1.2

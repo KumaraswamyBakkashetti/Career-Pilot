@@ -37,6 +37,7 @@ class Settings(BaseSettings):
     resume_max_pages: int = Field(default=20, ge=1, le=100)
     resume_max_text_chars: int = Field(default=200_000, ge=1000, le=1_000_000)
     resume_storage_root: Path = Path(__file__).resolve().parents[3] / "uploads" / "resumes"
+    interview_llm_model: str = Field(default="qwen2.5:1.5b", pattern=r"^[a-zA-Z0-9_.:-]{1,100}$")
 
     @field_validator("cors_origins")
     @classmethod

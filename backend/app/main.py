@@ -24,6 +24,7 @@ from app.infrastructure.knowledge import Neo4jKnowledgeRepository
 from app.infrastructure.mongodb import MongoDBAdapter
 from app.infrastructure.neo4j import Neo4jAdapter
 from app.infrastructure.student import MongoStudentRepository
+from app.modules.interview.routes import router as interview_router
 from app.modules.knowledge.repository import KnowledgeRepository
 from app.modules.knowledge.routes import router as knowledge_router
 from app.modules.knowledge.service import KnowledgeService
@@ -149,4 +150,5 @@ def create_app(
     application.include_router(system_router, prefix=config.api_prefix)
     application.include_router(knowledge_router, prefix=config.api_prefix)
     application.include_router(student_router, prefix=config.api_prefix)
+    application.include_router(interview_router, prefix=config.api_prefix)
     return application

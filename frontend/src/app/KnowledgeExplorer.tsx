@@ -71,11 +71,14 @@ export function KnowledgeExplorer() {
 
   return (
     <section className="knowledge-panel" aria-labelledby="knowledge-title">
-      <p className="eyebrow">CANONICAL CAREER KNOWLEDGE</p>
+      <div className="knowledge-mark" aria-hidden="true">
+        ◇
+      </div>
+      <p className="eyebrow">YOUR DIRECTION / EXPLORE</p>
       <h2 id="knowledge-title">Explore a learning profile</h2>
       <p className="knowledge-intro">
-        Select a curated role profile to see its Neo4j-backed skills and the
-        source trail for each mapping.
+        Explore a curated role and the skills connected to it, with sources for
+        each mapping.
       </p>
       {roles.kind === "loading" && <p role="status">Loading career roles…</p>}
       {roles.kind === "error" && <p role="alert">{roles.message}</p>}

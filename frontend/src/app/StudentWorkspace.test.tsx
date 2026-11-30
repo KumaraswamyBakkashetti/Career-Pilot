@@ -62,6 +62,20 @@ it("runs the visible auth, evidence review, role and gap workflow", async () => 
         body = profile(null);
       } else if (url.endsWith("/student/profile") && method === "PUT") {
         body = profile("role_backend_developer");
+      } else if (url.endsWith("/interview/questions")) {
+        body = [
+          { id: "sql_index", domain: "SQL", question: "What is an index?" },
+        ];
+      } else if (url.endsWith("/interview/structured/context")) {
+        body = {
+          role_id: "role_backend_developer",
+          role_name: "Backend Developer",
+          resume_id: "resume_0123456789abcdef0123456789abcdef",
+          resume_name: "synthetic.pdf",
+          project_excerpt: "",
+          confirmed_skills: [],
+          role_skills: [],
+        };
       } else if (url.includes("/knowledge/roles")) {
         body = {
           items: [
@@ -121,6 +135,7 @@ it("runs the visible auth, evidence review, role and gap workflow", async () => 
   );
 
   render(<StudentWorkspace />);
+  fireEvent.click(screen.getByRole("button", { name: /Create an account/ }));
   fireEvent.change(screen.getByLabelText("Display name"), {
     target: { value: "Synthetic Student" },
   });
@@ -133,6 +148,11 @@ it("runs the visible auth, evidence review, role and gap workflow", async () => 
   fireEvent.click(
     screen.getByRole("button", { name: "Create private workspace" }),
   );
+  expect(
+    await screen.findByRole("heading", { name: /Your next opportunity/ }),
+  ).toBeInTheDocument();
+  expect(screen.getByText("Confirmed items")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "My profile" }));
   expect(
     await screen.findByRole("heading", { name: "Synthetic Student" }),
   ).toBeInTheDocument();
@@ -161,4 +181,96 @@ it("runs the visible auth, evidence review, role and gap workflow", async () => 
   expect(
     screen.getByText("Supported by confirmed direct evidence."),
   ).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Practice interviews" }));
+  fireEvent.click(
+    await screen.findByRole("button", {
+      name: /Practice a single question instead/,
+    }),
+  );
+  expect(
+    await screen.findByRole("heading", { name: "What is an index?" }),
+  ).toBeInTheDocument();
+  fireEvent.click(
+    screen.getByRole("button", { name: "Close interview studio" }),
+  );
+  expect(
+    screen.queryByRole("heading", { name: "What is an index?" }),
+  ).not.toBeInTheDocument();
+});
+
+it("keeps the profile visible when career knowledge is unavailable", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (input: string | URL | Request) => {
+      const url = String(input);
+      if (url.endsWith("/auth/register"))
+        return new Response(JSON.stringify({ access_token: "token" }), {
+          status: 201,
+        });
+      if (url.endsWith("/student/profile"))
+        return new Response(JSON.stringify(profile(null)));
+      if (url.endsWith("/student/resumes")) return new Response("[]");
+      if (url.includes("/knowledge/"))
+        return new Response(
+          JSON.stringify({ error: { code: "DEPENDENCY_UNAVAILABLE" } }),
+          { status: 503 },
+        );
+      throw new Error(`Unexpected request ${url}`);
+    }),
+  );
+  render(<StudentWorkspace />);
+  fireEvent.click(screen.getByRole("button", { name: /Create an account/ }));
+  fireEvent.change(screen.getByLabelText("Display name"), {
+    target: { value: "Synthetic Student" },
+  });
+  fireEvent.change(screen.getByLabelText("Email"), {
+    target: { value: "synthetic@example.test" },
+  });
+  fireEvent.change(screen.getByLabelText("Password"), {
+    target: { value: "synthetic-test-password" },
+  });
+  fireEvent.click(
+    screen.getByRole("button", { name: "Create private workspace" }),
+  );
+  expect(
+    await screen.findByText("Welcome back, Synthetic Student"),
+  ).toBeInTheDocument();
+  expect(
+    await screen.findByText(/Career knowledge is unavailable right now/),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByRole("button", { name: /Start a mock interview/ }),
+  ).toBeEnabled();
+});
+
+it("opens in sign-in mode and reports incorrect credentials", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify({ error: { code: "INVALID_CREDENTIALS" } }),
+          { status: 401 },
+        ),
+    ),
+  );
+  render(<StudentWorkspace />);
+  expect(
+    screen.getByRole("heading", { name: "Welcome back." }),
+  ).toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText("Email"), {
+    target: { value: "person@example.test" },
+  });
+  fireEvent.change(screen.getByLabelText("Password"), {
+    target: { value: "password" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "email and password did not match",
+  );
+  fireEvent.click(screen.getByRole("button", { name: /Create an account/ }));
+  expect(
+    screen.getByRole("heading", { name: "Let's get started." }),
+  ).toBeInTheDocument();
+  expect(screen.getByLabelText("Display name")).toBeInTheDocument();
 });

@@ -1,0 +1,91 @@
+.history-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 105;
+  overflow: auto;
+  background: #11172e;
+  color: #f8f5ef;
+  font-family: Inter, "Segoe UI", sans-serif;
+}
+.history-wrap {
+  max-width: 980px;
+  margin: auto;
+  padding: clamp(24px, 6vw, 72px);
+}
+.history-screen button {
+  cursor: pointer;
+  border: 0;
+  border-radius: 8px;
+  padding: 12px 16px;
+  color: #132738;
+  background: #a8f5d1;
+}
+.history-screen > div > button {
+  background: transparent;
+  color: #b7c3df;
+  padding: 0;
+}
+.history-kicker {
+  color: #a8f5d1 !important;
+  font-size: 10px;
+  letter-spacing: 2px;
+  margin-top: 50px;
+}
+.history-screen h1 {
+  font:
+    46px Georgia,
+    serif;
+  margin: 10px 0 15px;
+}
+.history-screen h1 span {
+  color: #a8f5d1;
+}
+.history-screen p {
+  color: #aebad2;
+  line-height: 1.6;
+}
+.history-list {
+  display: grid;
+  gap: 12px;
+  margin-top: 28px;
+}
+.history-list article {
+  display: flex;
+  justify-content: space-between;
+  gap: 20px;
+  align-items: center;
+  background: #1b2642;
+  border: 1px solid #ffffff1c;
+  padding: 20px;
+  border-radius: 12px;
+}
+.history-list article h2 {
+  font:
+    23px Georgia,
+    serif;
+  margin: 8px 0;
+}
+.history-list article span,
+.history-list article p {
+  font-size: 12px;
+  margin: 0;
+  color: #aebad2;
+}
+.history-list article > div:last-child {
+  display: flex;
+  gap: 8px;
+}
+.history-screen .history-delete {
+  background: transparent;
+  color: #e3b7bd;
+  border: 1px solid #e3b7bd55;
+}
+@media (max-width: 600px) {
+  .history-list article {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .history-screen h1 {
+    font-size: 36px;
+  }
+}

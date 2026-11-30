@@ -1,3 +1,5 @@
+import base64
+import binascii
 import re
 from datetime import datetime
 from typing import Annotated, Literal
@@ -47,6 +49,9 @@ class StudentProfile(StrictModel):
     student_id: PrivateId
     display_name: str
     target_role_id: CanonicalId | None = None
+    interested_role_ids: list[CanonicalId] = Field(default_factory=list, max_length=20)
+    onboarding_completed: bool = True
+    avatar_data_url: str | None = None
     created_at: datetime
     updated_at: datetime
     version: int = Field(ge=1)
@@ -55,6 +60,35 @@ class StudentProfile(StrictModel):
 class ProfileUpdate(StrictModel):
     display_name: str | None = Field(default=None, min_length=1, max_length=80)
     target_role_id: CanonicalId | None = None
+
+
+class OnboardingUpdate(StrictModel):
+    interested_role_ids: list[CanonicalId] = Field(min_length=1, max_length=20)
+    primary_role_id: CanonicalId
+    avatar_data_url: str | None = Field(default=None, max_length=350_000)
+
+    @field_validator("interested_role_ids")
+    @classmethod
+    def unique_roles(cls, value: list[str]) -> list[str]:
+        if len(value) != len(set(value)):
+            raise ValueError("Role interests must be unique")
+        return value
+
+    @field_validator("avatar_data_url")
+    @classmethod
+    def avatar_image(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        prefix = "data:image/jpeg;base64,"
+        if not value.startswith(prefix):
+            raise ValueError("Photo must be JPEG")
+        try:
+            image = base64.b64decode(value[len(prefix) :], validate=True)
+        except (ValueError, binascii.Error) as exc:
+            raise ValueError("Invalid photo encoding") from exc
+        if not image.startswith(b"\xff\xd8\xff") or not image.endswith(b"\xff\xd9"):
+            raise ValueError("Invalid JPEG photo")
+        return value
 
 
 ResumeStatus = Literal[

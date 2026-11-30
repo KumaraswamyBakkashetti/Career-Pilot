@@ -4,6 +4,8 @@
 
 CareerPilot is a placement-preparation and career-mentoring system. Its planned capabilities combine persistent student profiles, resume evidence, career-domain knowledge, graph/vector retrieval, agent orchestration, and evidence-backed preparation workflows. KA-RAG informs the research direction; this repository does not implement the paper or claim its results.
 
+New students create an account with a preferred display name, email, and password, then choose at least one career role during setup. Multiple interests are supported; the primary role drives the existing interview and gap-analysis workflows. A profile photo and resume are optional during setup. A resume can be uploaded later, although the structured interview requires one. Students can change role interests and their photo in their profile. Profile photos are resized in the browser and stored with the private profile in MongoDB. Existing accounts are not forced through setup. Career roles must be loaded into the knowledge graph before a new student can finish setup.
+
 **Current status: Phase 3 implemented and locally verified.** CareerPilot now has authenticated private profiles, secure PDF/DOCX processing, student-reviewed canonical skill evidence, resume versioning, and deterministic role gap analysis. See [PHASE3_REPORT.md](PHASE3_REPORT.md) for evidence and limits.
 
 ## Scope and architecture
@@ -22,7 +24,7 @@ Infrastructure adapters
        +-- Neo4j: canonical career knowledge and role requirements
 ```
 
-Phase 3 retains the Phase 1 platform and Phase 2 graph. It adds short-lived signed JWT identity, Argon2 password hashes, owner-filtered persistence, private resume storage, bounded deterministic extraction, conservative canonical matching, evidence review, and versioned gap snapshots. No LLM, vector store, RAG, roadmap, interview workflow, or proficiency score is implemented.
+Phase 3 retains the Phase 1 platform and Phase 2 graph. It adds short-lived signed JWT identity, Argon2 password hashes, owner-filtered persistence, private resume storage, bounded deterministic extraction, conservative canonical matching, evidence review, and versioned gap snapshots. A local research-preview interview workflow is also available; it does not provide validated proficiency scores. No LLM, vector store, RAG, or roadmap is implemented.
 
 Domain modules will be added when their real use cases arrive; there are no empty placeholder modules. See [architecture](docs/architecture/phase1.md), [ADR-001](docs/architecture/ADR-001-modular-monolith.md), and [API conventions](docs/api-contract.md).
 
@@ -153,6 +155,10 @@ Uploads use multipart field `file`. Matching PDF and DOCX signatures, MIME types
 Extraction is synchronous and deterministic. PDF and DOCX text retain useful line and section context; image-only PDFs require OCR and fail explicitly because OCR is outside Phase 3. Exact canonical names and curated aliases normalize through live Neo4j reads. Unknown mentions remain unresolved until rejected or corrected to a backend-validated canonical skill. Gap results use direct evidence only and label requirements `SUPPORTED`, `PARTIALLY_SUPPORTED`, or `UNVERIFIED`; they never infer proficiency.
 
 Deleting a resume removes the private file, processing run, and derived evidence and tombstones its metadata. Historical gap snapshots remain for audit, without restoring deleted evidence text. Full account deletion is not implemented. The complete design is in [student evidence architecture](docs/architecture/student-evidence.md) and [ADR-005](docs/architecture/ADR-005-student-evidence-boundary.md).
+
+## Interview practice preview
+
+The signed-in student workspace supports a local, review-first WAV transcription and MiniLM research feedback flow. It requires the existing speech and IAEM research environments and a host-run backend; it is not available in the current Docker backend image. See [interview preview setup](docs/interview-preview.md).
 
 ## Frontend startup
 

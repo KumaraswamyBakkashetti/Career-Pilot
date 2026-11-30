@@ -31,6 +31,12 @@ class MongoStudentRepository:
                 [IndexModel("student_id", unique=True), IndexModel("email", unique=True)]
             )
             await database.student_profiles.create_index("student_id", unique=True)
+            await database.interview_sessions.create_indexes(
+                [
+                    IndexModel("session_id", unique=True),
+                    IndexModel([("student_id", ASCENDING), ("updated_at", DESCENDING)]),
+                ]
+            )
             await database.resumes.create_indexes(
                 [
                     IndexModel("resume_id", unique=True),
@@ -86,6 +92,47 @@ class MongoStudentRepository:
         except PyMongoError as exc:
             raise ApplicationError() from exc
 
+    async def create_interview(self, record: dict[str, Any]) -> None:
+        try:
+            await self.database().interview_sessions.insert_one(record)
+        except PyMongoError as exc:
+            raise ApplicationError() from exc
+
+    async def update_interview(
+        self, student_id: str, session_id: str, values: dict[str, Any]
+    ) -> dict[str, Any] | None:
+        try:
+            result = await self.database().interview_sessions.find_one_and_update(
+                {"student_id": student_id, "session_id": session_id},
+                {"$set": values},
+                projection={"_id": 0},
+                return_document=ReturnDocument.AFTER,
+            )
+            return cast(dict[str, Any] | None, result)
+        except PyMongoError as exc:
+            raise ApplicationError() from exc
+
+    async def interviews(self, student_id: str) -> list[dict[str, Any]]:
+        try:
+            cursor = (
+                self.database()
+                .interview_sessions.find({"student_id": student_id}, {"_id": 0})
+                .sort("updated_at", DESCENDING)
+                .limit(50)
+            )
+            return cast(list[dict[str, Any]], await cursor.to_list(length=50))
+        except PyMongoError as exc:
+            raise ApplicationError() from exc
+
+    async def delete_interview(self, student_id: str, session_id: str) -> bool:
+        try:
+            result = await self.database().interview_sessions.delete_one(
+                {"student_id": student_id, "session_id": session_id}
+            )
+            return bool(result.deleted_count)
+        except PyMongoError as exc:
+            raise ApplicationError() from exc
+
     async def profile(self, student_id: str) -> StudentProfile | None:
         try:
             value = await self.database().student_profiles.find_one(
@@ -104,9 +151,39 @@ class MongoStudentRepository:
         if target_role_id is not None:
             changes["target_role_id"] = target_role_id
         try:
+            update: dict[str, Any] = {"$set": changes, "$inc": {"version": 1}}
+            if target_role_id is not None:
+                update["$addToSet"] = {"interested_role_ids": target_role_id}
             value = await self.database().student_profiles.find_one_and_update(
                 {"student_id": student_id},
-                {"$set": changes, "$inc": {"version": 1}},
+                update,
+                projection={"_id": 0, "resume_sequence": 0},
+                return_document=ReturnDocument.AFTER,
+            )
+            return StudentProfile.model_validate(value) if value else None
+        except PyMongoError as exc:
+            raise ApplicationError() from exc
+
+    async def complete_onboarding(
+        self,
+        student_id: str,
+        role_ids: list[str],
+        primary_role_id: str,
+        avatar_data_url: str | None,
+    ) -> StudentProfile | None:
+        try:
+            value = await self.database().student_profiles.find_one_and_update(
+                {"student_id": student_id},
+                {
+                    "$set": {
+                        "interested_role_ids": role_ids,
+                        "target_role_id": primary_role_id,
+                        "avatar_data_url": avatar_data_url,
+                        "onboarding_completed": True,
+                        "updated_at": datetime.now(UTC),
+                    },
+                    "$inc": {"version": 1},
+                },
                 projection={"_id": 0, "resume_sequence": 0},
                 return_document=ReturnDocument.AFTER,
             )

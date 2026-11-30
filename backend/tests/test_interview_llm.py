@@ -1,0 +1,61 @@
+import json
+import urllib.error
+from typing import Any
+
+import pytest
+
+from app.core.errors import ApplicationError
+from app.modules.interview import llm_followups
+
+
+def test_generation_sends_reviewed_context_to_local_model(monkeypatch: Any) -> None:
+    captured: dict[str, Any] = {}
+
+    class Response:
+        def __enter__(self) -> "Response":
+            return self
+
+        def __exit__(self, *args: Any) -> None:
+            pass
+
+        def read(self, size: int) -> bytes:
+            return json.dumps(
+                {"message": {"content": json.dumps({"question": "Why do writes slow down?"})}}
+            ).encode()
+
+    class Opener:
+        def open(self, request: Any, timeout: int) -> Response:
+            captured["url"] = request.full_url
+            captured["body"] = json.loads(request.data)
+            return Response()
+
+    monkeypatch.setattr(llm_followups.urllib.request, "build_opener", lambda *args: Opener())
+    monkeypatch.setattr(
+        llm_followups.service,
+        "questions",
+        lambda: [{"id": "sql_index", "question": "What is an index?"}],
+    )
+    result = llm_followups.generate(
+        "sql_index", "It slows writes", "What is an index?", [], "qwen2.5:1.5b"
+    )
+    assert result["question"] == "Why do writes slow down?"
+    assert captured["url"] == "http://127.0.0.1:11434/api/chat"
+    assert (
+        json.loads(captured["body"]["messages"][1]["content"])["answer_transcript"]
+        == "It slows writes"
+    )
+    assert captured["body"]["stream"] is False
+
+
+def test_missing_server_has_explicit_error(monkeypatch: Any) -> None:
+    class Opener:
+        def open(self, *args: Any, **kwargs: Any) -> None:
+            raise urllib.error.URLError("unavailable")
+
+    monkeypatch.setattr(llm_followups.urllib.request, "build_opener", lambda *args: Opener())
+    monkeypatch.setattr(
+        llm_followups.service, "questions", lambda: [{"id": "sql_index", "question": "Index?"}]
+    )
+    with pytest.raises(ApplicationError) as exc:
+        llm_followups.generate("sql_index", "Answer", "Index?", [], "qwen2.5:1.5b")
+    assert exc.value.code == "INTERVIEW_LLM_UNAVAILABLE"

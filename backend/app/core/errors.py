@@ -52,6 +52,18 @@ ErrorCode = Literal[
     "INVALID_SKILL_MAPPING",
     "SKILL_NOT_FOUND",
     "GAP_ANALYSIS_NOT_FOUND",
+    "INTERVIEW_UNAVAILABLE",
+    "INTERVIEW_BUSY",
+    "INTERVIEW_INVALID_AUDIO",
+    "INTERVIEW_AUDIO_TOO_LARGE",
+    "INTERVIEW_QUESTION_NOT_FOUND",
+    "INTERVIEW_LLM_UNAVAILABLE",
+    "INTERVIEW_LLM_INVALID_OUTPUT",
+    "INTERVIEW_ROLE_REQUIRED",
+    "INTERVIEW_RESUME_REQUIRED",
+    "INTERVIEW_RESUME_UNAVAILABLE",
+    "INTERVIEW_CONTEXT_CHANGED",
+    "INTERVIEW_SESSION_NOT_FOUND",
 ]
 
 
@@ -84,6 +96,27 @@ async def application_error_handler(request: Request, exc: Exception) -> JSONRes
         "INVALID_SKILL_MAPPING": (422, "The evidence decision requires a valid canonical skill."),
         "SKILL_NOT_FOUND": (404, "The selected canonical skill does not exist."),
         "GAP_ANALYSIS_NOT_FOUND": (404, "The requested gap analysis does not exist."),
+        "INTERVIEW_UNAVAILABLE": (503, "Local interview models are unavailable."),
+        "INTERVIEW_BUSY": (503, "Interview models are busy; try again shortly."),
+        "INTERVIEW_SESSION_NOT_FOUND": (404, "The interview session does not exist."),
+        "INTERVIEW_INVALID_AUDIO": (422, "Use a valid PCM WAV recording of up to 120 seconds."),
+        "INTERVIEW_AUDIO_TOO_LARGE": (413, "The recording exceeds 20 MiB."),
+        "INTERVIEW_QUESTION_NOT_FOUND": (404, "The interview question does not exist."),
+        "INTERVIEW_LLM_UNAVAILABLE": (503, "The local language model is unavailable."),
+        "INTERVIEW_LLM_INVALID_OUTPUT": (
+            502,
+            "The language model could not generate a usable question.",
+        ),
+        "INTERVIEW_ROLE_REQUIRED": (422, "Choose a target role before starting the interview."),
+        "INTERVIEW_RESUME_REQUIRED": (422, "Upload a resume before starting the interview."),
+        "INTERVIEW_RESUME_UNAVAILABLE": (
+            422,
+            "The active resume could not be read for the interview.",
+        ),
+        "INTERVIEW_CONTEXT_CHANGED": (
+            409,
+            "The selected role or active resume changed; start again.",
+        ),
     }
     status, message = statuses[exc.code]
     return error_response(status, exc.code, message)

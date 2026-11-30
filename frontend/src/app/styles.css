@@ -440,6 +440,48 @@ footer {
 footer > span {
   letter-spacing: 0.4px;
 }
+.interview-panel {
+  border-top: 1px solid #dce2dc;
+  margin-top: 32px;
+  padding-top: 28px;
+}
+.interview-panel > label,
+.interview-review > label:not(.interview-confirm) {
+  display: grid;
+  gap: 8px;
+  margin: 16px 0;
+}
+.interview-panel select,
+.interview-panel textarea {
+  width: 100%;
+  padding: 10px;
+  border: 1px solid #c9d6ce;
+  border-radius: 5px;
+  font: inherit;
+}
+.interview-confirm {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 0;
+}
+.interview-recorder {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 18px;
+}
+.interview-recorder span {
+  color: #436455;
+  font-size: 13px;
+}
+.interview-feedback {
+  margin-top: 20px;
+  padding: 16px;
+  background: #f1f6f2;
+  border-radius: 6px;
+}
 @media (max-width: 600px) {
   .shell {
     padding: 0 22px;

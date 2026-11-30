@@ -1,0 +1,432 @@
+.onboarding {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr);
+  overflow: auto;
+  padding: 0;
+  background: #f9f7f3;
+  color: #17213b;
+  font-family: Inter, "Segoe UI", sans-serif;
+}
+.onboarding *,
+.onboarding *::before,
+.onboarding *::after {
+  box-sizing: border-box;
+}
+.onboarding button {
+  font-family: inherit;
+  white-space: normal;
+}
+.onboarding-side {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  min-height: 650px;
+  display: flex;
+  flex-direction: column;
+  padding: 32px 25px 24px;
+  color: #f9f5ef;
+  background: radial-gradient(
+    ellipse at 10% 100%,
+    #2c396b,
+    #111a36 55%,
+    #0b1127
+  );
+}
+.onboarding-brand {
+  font:
+    600 25px Georgia,
+    serif;
+  white-space: nowrap;
+}
+.onboarding-brand span {
+  color: #a7f3d0;
+  font: 25px sans-serif;
+}
+.onboarding-side-copy {
+  margin: 80px 4px 40px;
+}
+.onboarding-side-copy > p:first-child {
+  color: #aab6d1;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 1.6px;
+}
+.onboarding .onboarding-side h1 {
+  color: #f9f5ef;
+  font:
+    400 38px/1.1 Georgia,
+    serif;
+  letter-spacing: -1px;
+  margin: 15px 0;
+}
+.onboarding-side h1 em {
+  color: #a8f3d0;
+}
+.onboarding-side-copy > p:last-child {
+  color: #aab6d1;
+  font-size: 12px;
+  line-height: 1.7;
+}
+.onboarding-steps {
+  display: grid;
+  gap: 12px;
+}
+.onboarding-steps > div {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 10px;
+  border-radius: 8px;
+  color: #9eabc9;
+}
+.onboarding-steps > div.current {
+  background: #343d7c;
+  color: #fff;
+}
+.onboarding-steps > div > span {
+  display: grid;
+  place-items: center;
+  flex: 0 0 30px;
+  height: 30px;
+  border: 1px solid #b0bad04a;
+  border-radius: 50%;
+  font-size: 10px;
+}
+.onboarding-steps > div.complete > span {
+  background: #a8f3d0;
+  border-color: #a8f3d0;
+  color: #142d32;
+}
+.onboarding-steps > div div {
+  display: grid;
+  gap: 4px;
+}
+.onboarding-steps strong {
+  font-size: 11px;
+}
+.onboarding-steps small {
+  color: #a7b4ce;
+  font-size: 10px;
+}
+.onboarding .onboarding-signout {
+  margin: auto 10px 0;
+  padding: 0;
+  border: 0;
+  text-align: left;
+  background: transparent;
+  color: #a3afc9;
+  font-size: 11px;
+}
+.onboarding-content {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.onboarding-content > header {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 24px clamp(24px, 5vw, 70px);
+  border-bottom: 1px solid #e8e6e1;
+  color: #929bac;
+  font-size: 9px;
+  font-weight: 750;
+  letter-spacing: 1.3px;
+}
+.onboarding-main {
+  width: 100%;
+  max-width: 780px;
+  margin: 0 auto;
+  padding: 55px clamp(24px, 5vw, 70px) 30px;
+}
+.onboarding-kicker {
+  color: #8e99ae;
+  font-size: 9px;
+  font-weight: 750;
+  letter-spacing: 1.5px;
+  overflow-wrap: anywhere;
+}
+.onboarding h2#onboarding-title {
+  margin: 12px 0 10px;
+  color: #15203b;
+  font:
+    400 clamp(31px, 3.8vw, 43px)/1.1 Georgia,
+    serif;
+  letter-spacing: -1px;
+}
+.onboarding-main > p:not(.onboarding-kicker):not(.onboarding-message) {
+  margin: 0 0 23px;
+  color: #788497;
+  font-size: 13px;
+  line-height: 1.7;
+}
+.onboarding-roles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 24px;
+}
+.onboarding-roles label {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  padding: 15px;
+  border: 1px solid #e1e2e7;
+  border-radius: 10px;
+  background: #fffefa;
+  cursor: pointer;
+}
+.onboarding-roles label.selected {
+  border-color: #8c87f0;
+  background: #f1efff;
+  box-shadow: 0 0 0 1px #8c87f044;
+}
+.onboarding-roles input {
+  margin-top: 4px;
+  accent-color: #5148df;
+}
+.onboarding-role-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: #eeeaff;
+  color: #6057dd;
+  font-size: 17px;
+}
+.onboarding-roles label > span:last-child {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+.onboarding-roles strong {
+  color: #25314b;
+  font-size: 12px;
+}
+.onboarding-roles small {
+  color: #8994a3;
+  font-size: 10px;
+  line-height: 1.5;
+}
+.onboarding-field {
+  display: grid;
+  gap: 7px;
+  margin-top: 20px;
+  color: #59667f;
+  font-size: 11px;
+  font-weight: 650;
+}
+.onboarding-field select {
+  min-height: 43px;
+  padding: 10px;
+  border: 1px solid #d8dce5;
+  border-radius: 7px;
+  background: white;
+  color: #24314b;
+  font:
+    12px Inter,
+    "Segoe UI",
+    sans-serif;
+}
+.onboarding-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 15px;
+  margin-top: 28px;
+}
+.onboarding-actions > span {
+  color: #8d97a7;
+  font-size: 11px;
+}
+.onboarding .onboarding-actions button:not(.onboarding-back) {
+  padding: 13px 19px;
+  background: #4943df;
+  border: 0;
+  border-radius: 7px;
+  color: white;
+}
+.onboarding .onboarding-actions button:not(.onboarding-back):hover {
+  background: #342ebc;
+}
+.onboarding .onboarding-actions .onboarding-back,
+.onboarding .onboarding-text {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #5756b8;
+  font-size: 11px;
+}
+.onboarding-photo,
+.onboarding-resume {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 23px;
+  border: 1px solid #e4e3e0;
+  border-radius: 11px;
+  background: #fffefa;
+}
+.onboarding-photo > img,
+.onboarding-photo > span {
+  flex: 0 0 88px;
+  width: 88px;
+  height: 88px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.onboarding-photo > span {
+  display: grid;
+  place-items: center;
+  background: #ece9ff;
+  color: #5b55d9;
+  font:
+    32px Georgia,
+    serif;
+}
+.onboarding-photo > div,
+.onboarding-resume > div {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+}
+.onboarding-photo strong,
+.onboarding-resume strong {
+  color: #29354d;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.onboarding-photo small,
+.onboarding-resume small {
+  color: #8995a4;
+  font-size: 11px;
+}
+.onboarding-resume > span {
+  display: grid;
+  place-items: center;
+  flex: 0 0 45px;
+  height: 45px;
+  border-radius: 10px;
+  background: #efedff;
+  color: #6059df;
+  font-size: 22px;
+}
+.onboarding-resume .onboarding-upload {
+  margin-left: auto;
+}
+.onboarding-upload {
+  display: inline-block;
+  width: max-content;
+  max-width: 100%;
+  padding: 9px 11px;
+  border: 1px solid #d9d9ee;
+  border-radius: 7px;
+  background: #f3f1ff;
+  color: #514cc3;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.onboarding-upload input {
+  display: block;
+  max-width: 100%;
+  margin-top: 8px;
+  color: #68758d;
+  font-size: 10px;
+}
+.onboarding .onboarding-note {
+  margin-top: 18px !important;
+  font-size: 11px !important;
+  color: #8692a1 !important;
+}
+.onboarding-message {
+  padding: 12px;
+  background: #fff1e4;
+  border: 1px solid #f0d4b6;
+  border-radius: 8px;
+  color: #81552a;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.onboarding-empty {
+  padding: 20px;
+  background: #fffefa;
+  border: 1px solid #e5e3e0;
+  border-radius: 9px;
+}
+.onboarding-empty p {
+  color: #758095;
+  font-size: 12px;
+}
+.onboarding-empty button {
+  background: #efedff;
+  border: 0;
+  color: #534dce;
+}
+.onboarding-content > footer {
+  display: block;
+  margin: auto clamp(24px, 5vw, 70px) 0;
+  padding: 18px 0;
+  border-top: 1px solid #e9e7e3;
+  color: #a1aab6;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 1px;
+}
+@media (max-width: 800px) {
+  .onboarding {
+    display: block;
+  }
+  .onboarding-side {
+    position: relative;
+    height: auto;
+    min-height: 0;
+    padding: 20px 22px;
+  }
+  .onboarding-brand {
+    font-size: 20px;
+  }
+  .onboarding-side-copy {
+    margin: 22px 0 18px;
+  }
+  .onboarding .onboarding-side h1 {
+    font-size: 31px;
+  }
+  .onboarding-side-copy > p:last-child {
+    margin-bottom: 0;
+  }
+  .onboarding-steps {
+    display: flex;
+    overflow: auto;
+    gap: 4px;
+  }
+  .onboarding-steps > div {
+    flex: 0 0 auto;
+  }
+  .onboarding-steps small {
+    display: none;
+  }
+  .onboarding .onboarding-signout {
+    margin: 15px 10px 0;
+  }
+  .onboarding-content > header {
+    padding: 18px 22px;
+  }
+  .onboarding-main {
+    padding: 30px 22px;
+  }
+  .onboarding-roles {
+    grid-template-columns: 1fr;
+  }
+  .onboarding-resume {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+  .onboarding-resume .onboarding-upload {
+    margin-left: 0;
+  }
+}

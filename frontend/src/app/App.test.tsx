@@ -33,8 +33,9 @@ it("renders accessible loading state", () => {
     vi.fn(() => new Promise(() => {})),
   );
   render(<App />);
+  fireEvent.click(screen.getByText("System status and career knowledge"));
   expect(
-    screen.getByRole("heading", { name: /Evidence first/ }),
+    screen.getByRole("heading", { name: /Everything working/ }),
   ).toBeInTheDocument();
   expect(screen.getAllByRole("status")[0]).toHaveTextContent("Checking");
   expect(screen.getByRole("button", { name: /Refresh/ })).toBeDisabled();
@@ -43,6 +44,7 @@ it("displays successful connectivity and refreshes", async () => {
   const fetcher = healthyFetch();
   vi.stubGlobal("fetch", fetcher);
   render(<App />);
+  fireEvent.click(screen.getByText("System status and career knowledge"));
   expect(
     await screen.findByText("All foundation services are available."),
   ).toBeInTheDocument();
@@ -53,6 +55,7 @@ it("displays successful connectivity and refreshes", async () => {
 it("distinguishes dependency outage from backend outage", async () => {
   vi.stubGlobal("fetch", healthyFetch("up", "down"));
   render(<App />);
+  fireEvent.click(screen.getByText("System status and career knowledge"));
   expect(await screen.findByText(/The backend is alive/)).toBeInTheDocument();
   expect(screen.getAllByText("Available")).toHaveLength(2);
   expect(screen.getByText("Unavailable")).toBeInTheDocument();
@@ -63,10 +66,64 @@ it("shows unreachable backend and unknown dependency state", async () => {
     vi.fn().mockRejectedValue(new TypeError("private-network-error")),
   );
   render(<App />);
+  fireEvent.click(screen.getByText("System status and career knowledge"));
   expect(
     await screen.findByText("The backend could not be reached."),
   ).toBeInTheDocument();
   expect(screen.getAllByText("Unknown")).toHaveLength(2);
   expect(screen.queryByText(/private-network-error/)).not.toBeInTheDocument();
   expect(screen.getByRole("button", { name: /Refresh/ })).toBeEnabled();
+});
+
+it("shows the dashboard after sign-in and restores the sign-in page on sign-out", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (input: string | URL | Request) => {
+      const url = String(input);
+      if (url.endsWith("/auth/token"))
+        return new Response(JSON.stringify({ access_token: "token" }));
+      if (url.endsWith("/student/profile"))
+        return new Response(
+          JSON.stringify({
+            student_id: "student_123",
+            display_name: "Student",
+            target_role_id: null,
+            version: 1,
+          }),
+        );
+      if (url.endsWith("/student/resumes")) return new Response("[]");
+      if (url.includes("/knowledge/"))
+        return new Response(
+          JSON.stringify({ items: [], limit: 50, offset: 0 }),
+        );
+      if (url.endsWith("/live"))
+        return new Response(JSON.stringify({ status: "alive" }));
+      if (url.endsWith("/ready"))
+        return new Response(
+          JSON.stringify({
+            status: "ready",
+            dependencies: { mongodb: "up", neo4j: "up" },
+          }),
+        );
+      throw new Error(`Unexpected request ${url}`);
+    }),
+  );
+  render(<App />);
+  fireEvent.change(screen.getByLabelText("Email"), {
+    target: { value: "person@example.test" },
+  });
+  fireEvent.change(screen.getByLabelText("Password"), {
+    target: { value: "password" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+  expect(
+    await screen.findByRole("heading", { name: /Your next opportunity/ }),
+  ).toBeInTheDocument();
+  expect(
+    screen.queryByText("System status and career knowledge"),
+  ).not.toBeInTheDocument();
+  fireEvent.click(screen.getAllByRole("button", { name: /Sign out/ })[0]!);
+  expect(
+    await screen.findByRole("heading", { name: "Welcome back." }),
+  ).toBeInTheDocument();
 });

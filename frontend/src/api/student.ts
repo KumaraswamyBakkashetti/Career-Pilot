@@ -4,6 +4,9 @@ export type Profile = {
   student_id: string;
   display_name: string;
   target_role_id: string | null;
+  interested_role_ids: string[];
+  onboarding_completed: boolean;
+  avatar_data_url: string | null;
   version: number;
 };
 export type Resume = {
@@ -91,6 +94,15 @@ export async function getProfile(
     student_id: text(body.student_id),
     display_name: text(body.display_name),
     target_role_id: nullableText(body.target_role_id),
+    interested_role_ids: Array.isArray(body.interested_role_ids)
+      ? body.interested_role_ids.map(text)
+      : [],
+    onboarding_completed:
+      typeof body.onboarding_completed === "boolean"
+        ? body.onboarding_completed
+        : true,
+    avatar_data_url:
+      body.avatar_data_url == null ? null : text(body.avatar_data_url),
     version: Number(body.version),
   };
 }
@@ -117,6 +129,52 @@ export async function updateProfile(
     student_id: text(body.student_id),
     display_name: text(body.display_name),
     target_role_id: nullableText(body.target_role_id),
+    interested_role_ids: Array.isArray(body.interested_role_ids)
+      ? body.interested_role_ids.map(text)
+      : [],
+    onboarding_completed:
+      typeof body.onboarding_completed === "boolean"
+        ? body.onboarding_completed
+        : true,
+    avatar_data_url:
+      body.avatar_data_url == null ? null : text(body.avatar_data_url),
+    version: Number(body.version),
+  };
+}
+
+export async function completeOnboarding(
+  token: string,
+  interests: string[],
+  primary: string,
+  avatar: string | null,
+): Promise<Profile> {
+  const body = object(
+    (
+      await apiClient.send(
+        "PUT",
+        "/api/v1/student/onboarding",
+        json({
+          interested_role_ids: interests,
+          primary_role_id: primary,
+          avatar_data_url: avatar,
+        }),
+        token,
+        undefined,
+        [200],
+        "application/json",
+      )
+    ).body,
+  );
+  return {
+    student_id: text(body.student_id),
+    display_name: text(body.display_name),
+    target_role_id: nullableText(body.target_role_id),
+    interested_role_ids: Array.isArray(body.interested_role_ids)
+      ? body.interested_role_ids.map(text)
+      : [],
+    onboarding_completed: body.onboarding_completed === true,
+    avatar_data_url:
+      body.avatar_data_url == null ? null : text(body.avatar_data_url),
     version: Number(body.version),
   };
 }

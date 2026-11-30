@@ -21,6 +21,7 @@ from app.modules.student.models import (
     GapAnalysisRun,
     GapItem,
     LoginRequest,
+    OnboardingUpdate,
     ProcessingRun,
     RegisterRequest,
     ResumeRecord,
@@ -68,6 +69,7 @@ class StudentService:
         profile = StudentProfile(
             student_id=student_id,
             display_name=request.display_name,
+            onboarding_completed=False,
             created_at=now,
             updated_at=now,
             version=1,
@@ -100,6 +102,19 @@ class StudentService:
             if role is None:
                 raise ApplicationError("TARGET_ROLE_NOT_FOUND")
         value = await self.repository.update_profile(student_id, display_name, target_role_id)
+        if value is None:
+            raise ApplicationError("PROFILE_NOT_FOUND")
+        return value
+
+    async def complete_onboarding(self, student_id: str, body: OnboardingUpdate) -> StudentProfile:
+        if body.primary_role_id not in body.interested_role_ids:
+            raise ApplicationError("TARGET_ROLE_NOT_FOUND")
+        for role_id in body.interested_role_ids:
+            if await self.knowledge.entity(role_id, "Role") is None:
+                raise ApplicationError("TARGET_ROLE_NOT_FOUND")
+        value = await self.repository.complete_onboarding(
+            student_id, body.interested_role_ids, body.primary_role_id, body.avatar_data_url
+        )
         if value is None:
             raise ApplicationError("PROFILE_NOT_FOUND")
         return value

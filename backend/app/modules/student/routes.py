@@ -8,6 +8,7 @@ from app.modules.student.models import (
     EvidenceDecision,
     GapAnalysisRun,
     LoginRequest,
+    OnboardingUpdate,
     ProfileUpdate,
     RegisterRequest,
     ResumeView,
@@ -62,6 +63,11 @@ async def profile(owner: Identity, value: Service) -> StudentProfile:
 @router.put("/student/profile", response_model=StudentProfile)
 async def update_profile(body: ProfileUpdate, owner: Identity, value: Service) -> StudentProfile:
     return await value.update_profile(owner.student_id, body.display_name, body.target_role_id)
+
+
+@router.put("/student/onboarding", response_model=StudentProfile)
+async def onboarding(body: OnboardingUpdate, owner: Identity, value: Service) -> StudentProfile:
+    return await value.complete_onboarding(owner.student_id, body)
 
 
 @router.post("/student/resumes", response_model=ResumeView)
