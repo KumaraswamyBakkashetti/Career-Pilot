@@ -1,9 +1,12 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { InterviewRecorder } from "./InterviewRecorder";
-import { toPcmWav } from "./interviewAudio";
+import { samplesToPcmWav, toPcmWav } from "./interviewAudio";
 
-vi.mock("./interviewAudio", () => ({ toPcmWav: vi.fn() }));
+vi.mock("./interviewAudio", () => ({
+  toPcmWav: vi.fn(),
+  samplesToPcmWav: vi.fn(),
+}));
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
@@ -80,7 +83,7 @@ it("reports microphone permission failure", async () => {
   );
 });
 
-it("waits for the local live preview to finish before submitting the final recording", async () => {
+it("sends a PCM preview before stopping and waits before final submission", async () => {
   vi.stubGlobal("navigator", {
     mediaDevices: {
       getUserMedia: vi
@@ -88,18 +91,40 @@ it("waits for the local live preview to finish before submitting the final recor
         .mockResolvedValue({ getTracks: () => [{ stop: vi.fn() }] }),
     },
   });
-  vi.stubGlobal("AudioContext", class {});
+  let processAudio!: (event: {
+    inputBuffer: { getChannelData: () => Float32Array };
+  }) => void;
+  class Audio {
+    sampleRate = 16000;
+    destination = {};
+    createMediaStreamSource() {
+      return { connect() {} };
+    }
+    createAnalyser() {
+      return { fftSize: 0, getFloatTimeDomainData() {} };
+    }
+    createScriptProcessor() {
+      return {
+        connect() {},
+        set onaudioprocess(fn: typeof processAudio) {
+          processAudio = fn;
+        },
+      };
+    }
+    createGain() {
+      return { gain: { value: 1 }, connect() {} };
+    }
+    close() {
+      return Promise.resolve();
+    }
+  }
+  vi.stubGlobal("AudioContext", Audio);
   vi.stubGlobal("OfflineAudioContext", class {});
-  const instances: FakeRecorder[] = [];
   class FakeRecorder {
     state = "inactive";
     mimeType = "audio/webm";
     ondataavailable: ((event: { data: Blob }) => void) | null = null;
     onstop: (() => void) | null = null;
-    onerror: (() => void) | null = null;
-    constructor() {
-      instances.push(this);
-    }
     start() {
       this.state = "recording";
     }
@@ -110,8 +135,19 @@ it("waits for the local live preview to finish before submitting the final recor
     }
   }
   vi.stubGlobal("MediaRecorder", FakeRecorder);
+  class Utterance {
+    onend: (() => void) | null = null;
+    onstart: (() => void) | null = null;
+    lang = "";
+  }
+  vi.stubGlobal("SpeechSynthesisUtterance", Utterance);
+  vi.stubGlobal("speechSynthesis", {
+    speak: (u: Utterance) => u.onend?.(),
+    cancel: vi.fn(),
+  });
   const wav = new File(["wave"], "answer.wav", { type: "audio/wav" });
   vi.mocked(toPcmWav).mockResolvedValue(wav);
+  vi.mocked(samplesToPcmWav).mockResolvedValue(wav);
   let finishLive!: () => void;
   const onLiveFile = vi.fn(
     () =>
@@ -120,19 +156,31 @@ it("waits for the local live preview to finish before submitting the final recor
       }),
   );
   const onFile = vi.fn();
+  let now = 1000;
+  vi.spyOn(Date, "now").mockImplementation(() => now);
   render(
     <InterviewRecorder
       disabled={false}
+      questionText="Tell me about yourself?"
       onRecording={vi.fn()}
       onFile={onFile}
       onLiveFile={onLiveFile}
     />,
   );
-  fireEvent.click(screen.getByRole("button", { name: /Start recording/ }));
-  await screen.findByRole("button", { name: /Stop recording/ });
-  instances[0]!.ondataavailable?.({ data: new Blob(["partial"]) });
-  await waitFor(() => expect(onLiveFile).toHaveBeenCalledOnce());
-  fireEvent.click(screen.getByRole("button", { name: /Stop recording/ }));
+  fireEvent.click(
+    screen.getByRole("button", { name: "Start voice interview" }),
+  );
+  await screen.findByRole("button", { name: "Done speaking" });
+  now += 2600;
+  processAudio({
+    inputBuffer: { getChannelData: () => new Float32Array([0.1, 0.2]) },
+  });
+  await waitFor(() => expect(onLiveFile).toHaveBeenCalledWith(wav));
+  expect(samplesToPcmWav).toHaveBeenCalledWith(
+    [expect.any(Float32Array)],
+    16000,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Done speaking" }));
   expect(onFile).not.toHaveBeenCalled();
   finishLive();
   await waitFor(() => expect(onFile).toHaveBeenCalledWith(wav));

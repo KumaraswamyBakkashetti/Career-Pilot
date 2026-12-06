@@ -95,7 +95,10 @@ async def context(student: StudentService, owner: str) -> dict[str, Any]:
     try:
         content = await student.storage.read(active.storage_key)
         _, kind = validate_document(
-            active.original_filename, active.media_type, content, student.settings.resume_max_bytes
+            active.original_filename,
+            active.media_type,
+            content,
+            student.settings.resume_max_bytes,
         )
         text = await run_in_threadpool(
             extract_text,
@@ -114,8 +117,12 @@ async def context(student: StudentService, owner: str) -> dict[str, Any]:
             if item.verification_status == "CONFIRMED" and item.skill_name
         )
     )[:20]
-    relations = await student.knowledge.related(role.id, "Role", "REQUIRES_SKILL", False, 30, 0)
-    role_skills = [item.entity.name for item in relations.items][:15] if relations else []
+    relations = await student.knowledge.related(
+        role.id, "Role", "REQUIRES_SKILL", False, 30, 0
+    )
+    role_skills = (
+        [item.entity.name for item in relations.items][:15] if relations else []
+    )
     return {
         "role_id": role.id,
         "role_name": role.name,
@@ -137,9 +144,7 @@ def next_question(
         return {
             "done": False,
             "stage": stage,
-            "question": (
-                "Could you introduce yourself and tell me what interests you about this role?"
-            ),
+            "question": ("Could you introduce yourself?"),
         }
     if stage == "project" and not ctx["project_excerpt"]:
         return {
@@ -198,7 +203,11 @@ def next_question(
         "resume_project_excerpt_unverified": ctx["project_excerpt"],
         "final_round": final_round,
         "recent_turns": [
-            {"stage": item["stage"], "question": item["question"], "answer": item["answer"][:1000]}
+            {
+                "stage": item["stage"],
+                "question": item["question"],
+                "answer": item["answer"][:1000],
+            }
             for item in history[-MAX_TURNS:]
         ],
     }

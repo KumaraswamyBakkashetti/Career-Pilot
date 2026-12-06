@@ -1,9 +1,79 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { InterviewReflection } from "./InterviewReflection";
-import { evaluateInterview } from "../api/interview";
+import { evaluateInterview, getStructuredFeedback } from "../api/interview";
 
-vi.mock("../api/interview", () => ({ evaluateInterview: vi.fn() }));
+vi.mock("../api/interview", () => ({
+  evaluateInterview: vi.fn(),
+  getStructuredFeedback: vi.fn(),
+}));
+
+it("requires transcript review, shows practice scores and invalidates them when edited", async () => {
+  vi.mocked(getStructuredFeedback).mockResolvedValue({
+    model: "local",
+    categories: [
+      {
+        key: "introduction",
+        label: "Self-introduction",
+        basis: "Transcript-based estimate",
+        score: 7,
+        evidence: "I build APIs",
+        recommendation: "Give an example.",
+      },
+      {
+        key: "backend",
+        label: "Backend knowledge",
+        basis: "Transcript-based estimate",
+        score: null,
+        evidence: "",
+        recommendation: "Practice a backend question.",
+      },
+    ],
+  });
+  render(
+    <InterviewReflection
+      token="token"
+      questionId=""
+      openingQuestion=""
+      allowEvaluation={false}
+      roleName="Backend Developer"
+      onBack={vi.fn()}
+      initialTurns={[
+        {
+          stage: "introduction",
+          question: "Introduce yourself?",
+          answer: "I build APIs",
+        },
+      ]}
+    />,
+  );
+  const button = screen.getByRole("button", {
+    name: "Generate practice feedback",
+  });
+  expect(button).toBeDisabled();
+  fireEvent.click(
+    screen.getByLabelText("I reviewed and corrected the interview transcript."),
+  );
+  fireEvent.click(button);
+  expect(await screen.findByText("7 / 10")).toBeInTheDocument();
+  expect(screen.getByText("Not scored")).toBeInTheDocument();
+  expect(getStructuredFeedback).toHaveBeenCalledWith(
+    "token",
+    "Backend Developer",
+    [
+      {
+        stage: "introduction",
+        question: "Introduce yourself?",
+        answer: "I build APIs",
+      },
+    ],
+  );
+  fireEvent.change(screen.getByLabelText("YOUR ANSWER · EDIT TRANSCRIPT"), {
+    target: { value: "Changed answer" },
+  });
+  expect(screen.queryByText("7 / 10")).not.toBeInTheDocument();
+  expect(button).toBeDisabled();
+});
 
 it("evaluates only the explicitly reviewed opening answer and invalidates feedback after edits", async () => {
   vi.mocked(evaluateInterview).mockResolvedValue({

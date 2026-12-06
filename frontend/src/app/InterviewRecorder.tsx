@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { toPcmWav } from "./interviewAudio";
+import { samplesToPcmWav, toPcmWav } from "./interviewAudio";
 
 const MAX_SECONDS = 120;
 export type VoiceStatus =
@@ -18,6 +18,7 @@ export function InterviewRecorder({
   onLevelChange,
   onLiveError,
   finishRequested = 0,
+  startDelay = 0,
 }: {
   disabled: boolean;
   onRecording: (active: boolean) => void;
@@ -31,6 +32,7 @@ export function InterviewRecorder({
   onLevelChange?: (level: number) => void;
   onLiveError?: () => void;
   finishRequested?: number;
+  startDelay?: number;
 }) {
   const [status, setStatus] = useState<VoiceStatus>("idle");
   const [error, setError] = useState("");
@@ -99,27 +101,11 @@ export function InterviewRecorder({
       const instance = new MediaRecorder(media);
       recorder.current = instance;
       const chunks: Blob[] = [];
+      const liveSamples: Float32Array[] = [];
       let failed = false;
       let liveTask: Promise<void> = Promise.resolve();
       instance.ondataavailable = (event) => {
         if (event.data.size) chunks.push(event.data);
-        if (
-          onLiveFile &&
-          instance.state === "recording" &&
-          chunks.length &&
-          !liveBusy.current
-        ) {
-          liveBusy.current = true;
-          const snapshot = new Blob([...chunks], { type: instance.mimeType });
-          liveTask = toPcmWav(snapshot)
-            .then((file) => (mounted.current ? onLiveFile(file) : undefined))
-            .catch(() => {
-              if (mounted.current) onLiveError?.();
-            })
-            .finally(() => {
-              liveBusy.current = false;
-            });
-        }
       };
       instance.onerror = () => {
         failed = true;
@@ -155,7 +141,7 @@ export function InterviewRecorder({
           }
         }
       };
-      instance.start(onLiveFile ? 4000 : undefined);
+      instance.start();
       setStatus("recording");
       if (questionText) {
         // Only end on silence after speech has been heard; a manual finish remains available.
@@ -166,6 +152,36 @@ export function InterviewRecorder({
           const analyser = audio.createAnalyser();
           analyser.fftSize = 1024;
           input.connect(analyser);
+          if (onLiveFile) {
+            // Capture raw PCM, since an incomplete MediaRecorder container may not decode.
+            const processor = audio.createScriptProcessor(4096, 1, 1);
+            const mute = audio.createGain();
+            mute.gain.value = 0;
+            input.connect(processor);
+            processor.connect(mute);
+            mute.connect(audio.destination);
+            let lastPreview = Date.now();
+            processor.onaudioprocess = (event) => {
+              if (instance.state !== "recording") return;
+              liveSamples.push(
+                new Float32Array(event.inputBuffer.getChannelData(0)),
+              );
+              if (Date.now() - lastPreview < 2500 || liveBusy.current) return;
+              lastPreview = Date.now();
+              liveBusy.current = true;
+              const snapshot = [...liveSamples];
+              liveTask = samplesToPcmWav(snapshot, audio.sampleRate)
+                .then((file) =>
+                  mounted.current ? onLiveFile(file) : undefined,
+                )
+                .catch(() => {
+                  if (mounted.current) onLiveError?.();
+                })
+                .finally(() => {
+                  liveBusy.current = false;
+                });
+            };
+          }
           const samples = new Float32Array(analyser.fftSize);
           let lastSpeech = 0;
           let noiseFloor = 0.006;
@@ -193,6 +209,7 @@ export function InterviewRecorder({
           }, 100);
         } catch {
           // If voice activity detection is unavailable, the Finish answer button still works.
+          if (onLiveFile) onLiveError?.();
           if (monitor.current) void monitor.current.close();
           monitor.current = null;
         }
@@ -269,7 +286,7 @@ export function InterviewRecorder({
   useEffect(() => {
     if (!autoStart) return;
     // Delay until after mount so React's development remount can cancel the first attempt.
-    const pending = setTimeout(() => askQuestion(), 0);
+    const pending = setTimeout(() => askQuestion(), startDelay);
     return () => clearTimeout(pending);
     // A keyed recorder represents one turn; it must only start once for that turn.
     // eslint-disable-next-line react-hooks/exhaustive-deps

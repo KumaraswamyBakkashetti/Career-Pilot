@@ -49,15 +49,18 @@ export function StructuredInterview({
   token,
   onClose,
   onSinglePractice,
+  displayName = "",
 }: {
   token: string;
   onClose: () => void;
   onSinglePractice: () => void;
+  displayName?: string;
 }) {
   const [context, setContext] = useState<InterviewContext | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [confirmed, setConfirmed] = useState(false);
+  const [speechTerms, setSpeechTerms] = useState("");
   const [finalRound, setFinalRound] = useState<"dsa" | "ai">("dsa");
   const [current, setCurrent] = useState<{
     stage: StructuredStage;
@@ -162,7 +165,14 @@ export function StructuredInterview({
       return;
     }
     if (!next.question || !next.stage) throw new Error("Missing next question");
-    setCurrent({ question: next.question, stage: next.stage });
+    const greeting = displayName.trim()
+      ? `Hello, ${displayName.trim()}.`
+      : "Hello.";
+    const question =
+      history.length === 0
+        ? `${greeting} I'm your AI interviewer for this session. Take your time and feel free to speak naturally. ${next.question}`
+        : `Thank you for sharing. ${next.question}`;
+    setCurrent({ question, stage: next.stage });
     setLiveTranscript("");
     setLiveUnavailable(false);
     setVoiceLevel(0);
@@ -207,7 +217,7 @@ export function StructuredInterview({
     setError("");
     let completed: StructuredTurn | null = null;
     try {
-      const answer = await transcribeInterview(token, file);
+      const answer = await transcribeInterview(token, file, speechHints());
       if (!running.current || run !== epoch.current) return;
       if (!answer.trim() || answer.length > 4000) {
         if (endingRef.current) {
@@ -246,7 +256,7 @@ export function StructuredInterview({
   async function updateLiveTranscript(file: File) {
     const run = epoch.current;
     try {
-      const text = await transcribeInterview(token, file);
+      const text = await transcribeInterview(token, file, speechHints());
       if (running.current && run === epoch.current) {
         setLiveTranscript(text);
         setLiveUnavailable(false);
@@ -254,6 +264,13 @@ export function StructuredInterview({
     } catch {
       if (running.current && run === epoch.current) setLiveUnavailable(true);
     }
+  }
+
+  function speechHints(): string {
+    return [displayName, ...(context?.confirmed_skills ?? []), speechTerms]
+      .filter(Boolean)
+      .join(", ")
+      .slice(0, 500);
   }
 
   async function retry() {
@@ -291,6 +308,7 @@ export function StructuredInterview({
         questionId=""
         openingQuestion=""
         allowEvaluation={false}
+        roleName={context?.role_name}
         backLabel="Back to interview setup"
         saveNotice={saveNotice}
         onSave={async (edited) => {
@@ -306,6 +324,7 @@ export function StructuredInterview({
           question: turn.question,
           answer: turn.answer,
           label: labels[turn.stage],
+          stage: turn.stage,
         }))}
         onClose={onClose}
         onBack={() => {
@@ -435,6 +454,22 @@ export function StructuredInterview({
                       prepared problem; follow-ups are generated locally. This
                       session does not execute code.
                     </p>
+                    <label htmlFor="speech-terms">
+                      Names and terms for transcription (optional)
+                    </label>
+                    <input
+                      id="speech-terms"
+                      type="text"
+                      maxLength={300}
+                      value={speechTerms}
+                      onChange={(event) => setSpeechTerms(event.target.value)}
+                      placeholder="e.g. project or company names"
+                    />
+                    <p>
+                      Your profile name, confirmed skills, and these terms are
+                      sent to the local speech model as hints. It can still make
+                      mistakes.
+                    </p>
                     <label className="interview-confirm">
                       <input
                         type="checkbox"
@@ -514,6 +549,7 @@ export function StructuredInterview({
                     <InterviewRecorder
                       key={recorderKey}
                       autoStart
+                      startDelay={current.stage === "introduction" ? 2500 : 0}
                       questionText={current.question}
                       disabled={busy || !!pending}
                       onStatusChange={setVoiceStatus}

@@ -82,3 +82,13 @@ Reference-term overlap is the fraction of unique reference tokens also present i
 The first NLI run requires internet access and should omit `--local-files-only`. It downloads the pinned `cross-encoder/nli-deberta-v3-small` revision `fa2804872c3b4bd748f38c0185cc85775361e735` from Hugging Face. The model was pretrained on SNLI/MultiNLI; its outputs are not automatically valid for technical interviews. Answer is the NLI premise and reference answer is the hypothesis. The script validates the model label order, applies softmax to logits, and uses contradiction and entailment signals for training-only score calibration and fixed-alpha ridge models. `content_nli` combines lexical content-word coverage and NLI; `content_nli_minilm` additionally uses MiniLM. A separate MiniLM baseline is recomputed on exactly the same test records.
 
 The content-word proxy removes English stop words and measures exact reference-token overlap. It is **not** an expert-annotated concept model: it misses synonyms, does not recognize negation, and can overcount irrelevant words. The NLI output is likewise a model score, not a verified contradiction label. Mohler provides no ground-truth contradiction labels, so this experiment measures correctness MAE rather than contradiction precision/recall. Scores are exploratory: this test set was already inspected during baseline work. Prepare a new held-out set with independently labeled contradictions and expert concept rubrics before drawing claims.
+
+## Local scoring smoke test
+
+`score_smoke.py` sends 11 fictional answers to a local Ollama model. It checks illustrative score ranges and whether quoted evidence appears in the answer. Start Ollama and install a model first, then run:
+
+```powershell
+python research/iaem/score_smoke.py qwen2.5:3b
+```
+
+The prompts in this diagnostic are experimental and are not the production scoring implementation. The cases and expected ranges have not been independently rated. Passing a range check does not verify feedback correctness, generalization, fairness, or reliability. Review the suggested feedback separately and evaluate on independently rated, held-out interviews before enabling scores. Audio, real names and user interviews are not included in this smoke test. Model output can vary between runs.

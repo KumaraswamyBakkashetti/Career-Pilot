@@ -1,12 +1,19 @@
 import { useState } from "react";
 import { ApiError } from "../api/client";
-import { evaluateInterview, type InterviewFeedback } from "../api/interview";
+import {
+  evaluateInterview,
+  getStructuredFeedback,
+  type InterviewFeedback,
+  type StructuredFeedback,
+  type StructuredStage,
+} from "../api/interview";
 import "./interview-reflection.css";
 
 export type ReflectionTurn = {
   question: string;
   answer: string;
   label?: string;
+  stage?: StructuredStage;
 };
 
 export function InterviewReflection({
@@ -20,6 +27,7 @@ export function InterviewReflection({
   onSave,
   saveNotice = "",
   backLabel = "Back to interview",
+  roleName = "",
 }: {
   token: string;
   questionId: string;
@@ -31,11 +39,14 @@ export function InterviewReflection({
   onSave?: (turns: ReflectionTurn[]) => Promise<void>;
   saveNotice?: string;
   backLabel?: string;
+  roleName?: string;
 }) {
   const [turns, setTurns] = useState(initialTurns);
   const [selected, setSelected] = useState(0);
   const [reviewed, setReviewed] = useState(false);
   const [feedback, setFeedback] = useState<InterviewFeedback | null>(null);
+  const [structuredFeedback, setStructuredFeedback] =
+    useState<StructuredFeedback | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [saveStatus, setSaveStatus] = useState("");
@@ -73,6 +84,41 @@ export function InterviewReflection({
     } catch {
       setSaveStatus(
         "Could not save the transcript. Please try again before leaving.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function evaluateStructured() {
+    if (
+      !reviewed ||
+      !roleName ||
+      !turns.length ||
+      turns.some((turn) => !turn.stage || !turn.answer.trim())
+    )
+      return;
+    setBusy(true);
+    setError("");
+    setStructuredFeedback(null);
+    try {
+      setStructuredFeedback(
+        await getStructuredFeedback(
+          token,
+          roleName,
+          turns.map((turn) => ({
+            stage: turn.stage!,
+            question: turn.question,
+            answer: turn.answer,
+          })),
+        ),
+      );
+    } catch (failure) {
+      setError(
+        failure instanceof ApiError &&
+          failure.code === "INTERVIEW_LLM_UNAVAILABLE"
+          ? "The local language model is unavailable. Start Ollama and try again."
+          : "Feedback could not be generated. Please try again.",
       );
     } finally {
       setBusy(false);
@@ -151,7 +197,7 @@ export function InterviewReflection({
                 <br />
                 {allowEvaluation
                   ? "Similarity and keyword matches are exploratory signals, not a correctness score or hiring decision."
-                  : "Structured interview scoring is not available yet. Review your transcript and reflect on your answers."}
+                  : "Practice estimates are generated from your reviewed transcript and are not validated scores or hiring decisions. English feedback covers wording only, not pronunciation or accent."}
               </p>
             </div>
             <section className="reflection-feature">
@@ -174,8 +220,68 @@ export function InterviewReflection({
                     ? "Review your transcript, correct anything the microphone missed, then confirm it to explore research feedback."
                     : allowEvaluation
                       ? "No completed opening answer is available yet. Return to the interview to practice a question."
-                      : "Review and correct your transcript. Research scoring is not available for this structured interview."}
+                      : "Review and correct every answer, then request feedback for this conversation."}
               </p>
+              {!allowEvaluation && turns.length > 0 && (
+                <div className="reflection-evaluate">
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={reviewed}
+                      disabled={busy}
+                      onChange={(event) => {
+                        setReviewed(event.target.checked);
+                        if (!event.target.checked) setStructuredFeedback(null);
+                      }}
+                    />{" "}
+                    I reviewed and corrected the interview transcript.
+                  </label>
+                  <button
+                    type="button"
+                    disabled={
+                      busy ||
+                      !reviewed ||
+                      !roleName ||
+                      turns.some((turn) => !turn.stage || !turn.answer.trim())
+                    }
+                    onClick={() => void evaluateStructured()}
+                  >
+                    {busy
+                      ? "Generating feedback…"
+                      : "Generate practice feedback"}
+                  </button>
+                  <small>
+                    Feedback is generated locally and can be regenerated from
+                    interview history. It is not saved.
+                  </small>
+                </div>
+              )}
+              {structuredFeedback && (
+                <div
+                  className="structured-feedback"
+                  aria-label="Interview practice feedback"
+                >
+                  {structuredFeedback.categories.map((item) => (
+                    <article key={item.key}>
+                      <h3>{item.label}</h3>
+                      <small>{item.basis}</small>
+                      <strong>
+                        {item.score === null
+                          ? "Not scored"
+                          : `${item.score} / 10`}
+                      </strong>
+                      {item.evidence && (
+                        <p>
+                          <b>From your answer:</b> “{item.evidence}”
+                        </p>
+                      )}
+                      <p>
+                        <b>Practice next:</b> {item.recommendation}
+                      </p>
+                    </article>
+                  ))}
+                </div>
+              )}
               {feedback && (
                 <div className="reflection-metrics">
                   <div>
@@ -369,6 +475,10 @@ export function InterviewReflection({
                             index === selected ? { ...turn, answer } : turn,
                           ),
                         );
+                        if (!allowEvaluation) {
+                          setReviewed(false);
+                          setStructuredFeedback(null);
+                        }
                         if (selected === openingIndex) {
                           setReviewed(false);
                           setFeedback(null);

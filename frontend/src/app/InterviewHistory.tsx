@@ -59,6 +59,7 @@ export function InterviewHistory({
         questionId=""
         openingQuestion=""
         allowEvaluation={false}
+        roleName={selected.role_name}
         backLabel="Back to history"
         initialTurns={selected.turns}
         onBack={() => setSelected(null)}
@@ -94,8 +95,7 @@ export function InterviewHistory({
         </h1>
         <p>
           Revisit your conversations, including interviews you ended early.
-          Transcripts may need correction; structured interview scores are not
-          available yet.
+          Review and correct transcripts before requesting practice feedback.
         </p>
         {loading && <p role="status">Loading your interviews…</p>}
         {error && <p role="alert">{error}</p>}

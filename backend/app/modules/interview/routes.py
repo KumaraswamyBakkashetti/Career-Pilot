@@ -2,12 +2,12 @@ from datetime import UTC, datetime
 from typing import Annotated, Any, Literal
 from uuid import uuid4
 
-from fastapi import APIRouter, File, Header, Path, Request, Response, UploadFile
+from fastapi import APIRouter, File, Form, Header, Path, Request, Response, UploadFile
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
 from app.core.errors import ApplicationError
-from app.modules.interview import service, structured
+from app.modules.interview import feedback, service, structured
 from app.modules.interview.llm_followups import generate as generate_followup
 from app.modules.student.routes import Identity
 
@@ -43,7 +43,15 @@ class StructuredRequest(BaseModel):
     role_id: str = Field(pattern=r"^role_[a-z0-9_]+$", max_length=120)
     resume_id: str = Field(pattern=r"^resume_[a-f0-9]{32}$")
     final_round: Literal["dsa", "ai"]
-    history: list[StructuredTurn] = Field(default_factory=list, max_length=structured.MAX_TURNS)
+    history: list[StructuredTurn] = Field(
+        default_factory=list, max_length=structured.MAX_TURNS
+    )
+
+
+class StructuredFeedbackRequest(BaseModel):
+    role_name: str = Field(min_length=1, max_length=120)
+    confirmed_reviewed: Literal[True]
+    history: list[StructuredTurn] = Field(min_length=1, max_length=structured.MAX_TURNS)
 
 
 class SessionCreate(BaseModel):
@@ -89,7 +97,9 @@ async def create_session(
 
 
 @router.get("/sessions", response_model=list[SessionView])
-async def list_sessions(owner: Identity, request: Request, response: Response) -> list[SessionView]:
+async def list_sessions(
+    owner: Identity, request: Request, response: Response
+) -> list[SessionView]:
     response.headers["Cache-Control"] = "no-store"
     records = await request.app.state.student.repository.interviews(owner.student_id)
     return [SessionView.model_validate(record) for record in records]
@@ -130,7 +140,9 @@ async def delete_session(
 
 
 @router.get("/questions")
-async def questions(owner: Identity, request: Request, response: Response) -> list[dict[str, str]]:
+async def questions(
+    owner: Identity, request: Request, response: Response
+) -> list[dict[str, str]]:
     response.headers["Cache-Control"] = "no-store"
     if request.app.state.student.settings.app_env == "production":
         raise ApplicationError("INTERVIEW_UNAVAILABLE")
@@ -143,6 +155,7 @@ async def transcribe(
     request: Request,
     response: Response,
     file: Annotated[UploadFile, File()],
+    hints: Annotated[str, Form(max_length=500)] = "",
     content_length: Annotated[int | None, Header(ge=0)] = None,
 ) -> dict[str, str]:
     response.headers["Cache-Control"] = "no-store"
@@ -151,7 +164,7 @@ async def transcribe(
     if content_length is not None and content_length > service.MAX_BYTES + 100_000:
         raise ApplicationError("INTERVIEW_AUDIO_TOO_LARGE")
     content = await file.read(service.MAX_BYTES + 1)
-    return await run_in_threadpool(service.transcribe, content)
+    return await run_in_threadpool(service.transcribe, content, hints)
 
 
 @router.post("/evaluate")
@@ -215,4 +228,21 @@ async def structured_next(
         [turn.model_dump() for turn in body.history],
         body.final_round,
         student.settings.interview_llm_model,
+    )
+
+
+@router.post("/structured/feedback")
+async def structured_feedback(
+    body: StructuredFeedbackRequest,
+    owner: Identity,
+    request: Request,
+    response: Response,
+) -> dict[str, Any]:
+    response.headers["Cache-Control"] = "no-store"
+    student = request.app.state.student
+    if student.settings.app_env == "production":
+        raise ApplicationError("INTERVIEW_UNAVAILABLE")
+    history = [turn.model_dump() for turn in body.history]
+    return await run_in_threadpool(
+        feedback.evaluate, body.role_name, history, student.settings.interview_llm_model
     )

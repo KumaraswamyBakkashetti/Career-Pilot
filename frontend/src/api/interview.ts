@@ -1,6 +1,7 @@
 import { ApiClient } from "./client";
 
 const client = new ApiClient(undefined, 200_000);
+const feedbackClient = new ApiClient(undefined, 500_000);
 
 export type InterviewQuestion = {
   id: string;
@@ -43,6 +44,39 @@ export type StructuredNext = {
   stage: StructuredStage | null;
   question: string | null;
 };
+export type StructuredFeedback = {
+  categories: {
+    key: string;
+    label: string;
+    basis: string;
+    score: number | null;
+    evidence: string;
+    recommendation: string;
+  }[];
+  model: string;
+};
+
+export async function getStructuredFeedback(
+  token: string,
+  roleName: string,
+  history: StructuredTurn[],
+): Promise<StructuredFeedback> {
+  return (
+    await feedbackClient.send(
+      "POST",
+      "/api/v1/interview/structured/feedback",
+      JSON.stringify({
+        role_name: roleName,
+        history,
+        confirmed_reviewed: true,
+      }),
+      token,
+      undefined,
+      [200],
+      "application/json",
+    )
+  ).body as StructuredFeedback;
+}
 export type InterviewSession = {
   session_id: string;
   role_name: string;
@@ -156,9 +190,11 @@ export async function getInterviewQuestions(
 export async function transcribeInterview(
   token: string,
   file: File,
+  hints = "",
 ): Promise<string> {
   const form = new FormData();
   form.append("file", file);
+  if (hints) form.append("hints", hints.slice(0, 500));
   const response = await client.send(
     "POST",
     "/api/v1/interview/transcribe",

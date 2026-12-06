@@ -8,6 +8,32 @@
   color: #f8f5f0;
   font-family: Inter, "Segoe UI", sans-serif;
 }
+.structured-feedback {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+  margin-top: 24px;
+}
+.structured-feedback article {
+  padding: 16px;
+  border: 1px solid #ffffff25;
+  border-radius: 12px;
+  background: #ffffff0a;
+}
+.structured-feedback h3 {
+  margin: 0 0 8px;
+  color: #f8f5f0;
+  font-size: 14px;
+}
+.structured-feedback strong {
+  color: #a7f4d0;
+  font-size: 20px;
+}
+.structured-feedback p {
+  color: #d5dbea;
+  font-size: 13px;
+  line-height: 1.5;
+}
 .reflection *,
 .reflection *::before,
 .reflection *::after {

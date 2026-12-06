@@ -37,7 +37,7 @@ it("opens and deletes an early-ended saved transcript", async () => {
   fireEvent.click(screen.getByRole("button", { name: /View transcript/ }));
   expect(screen.getByDisplayValue("I build APIs.")).toBeInTheDocument();
   expect(
-    screen.getByText(/Structured interview scoring is not available/),
+    screen.getByText(/Practice estimates are generated/),
   ).toBeInTheDocument();
   fireEvent.click(
     screen.getAllByRole("button", { name: /Back to history/ })[0]!,

@@ -38,25 +38,35 @@ def test_auth_review_and_wav_validation(
         monkeypatch.setattr(
             service,
             "transcribe",
-            lambda content: (service.validate_audio(content), {"transcript": "draft"})[1],
+            lambda content, hints="": (
+                service.validate_audio(content),
+                {"transcript": "draft"},
+            )[1],
         )
         monkeypatch.setattr(
             service,
             "evaluate",
-            lambda question, text: {"question_id": question, "reviewed_transcript": text},
+            lambda question, text: {
+                "question_id": question,
+                "reviewed_transcript": text,
+            },
         )
         monkeypatch.setattr(
-            routes, "generate_followup", lambda *args: {"question": "Why?", "model": "test"}
+            routes,
+            "generate_followup",
+            lambda *args: {"question": "Why?", "model": "test"},
         )
         assert client.get("/api/v1/interview/questions").json()[0]["id"] == "sql_index"
         assert (
             client.post(
-                "/api/v1/interview/transcribe", files={"file": ("x.wav", b"invalid", "audio/wav")}
+                "/api/v1/interview/transcribe",
+                files={"file": ("x.wav", b"invalid", "audio/wav")},
             ).status_code
             == 422
         )
         response = client.post(
-            "/api/v1/interview/transcribe", files={"file": ("x.wav", wav_bytes(), "audio/wav")}
+            "/api/v1/interview/transcribe",
+            files={"file": ("x.wav", wav_bytes(), "audio/wav")},
         )
         assert response.json() == {"transcript": "draft"}
         payload = {
@@ -64,10 +74,14 @@ def test_auth_review_and_wav_validation(
             "transcript": "corrected",
             "confirmed_reviewed": False,
         }
-        assert client.post("/api/v1/interview/evaluate", json=payload).status_code == 422
+        assert (
+            client.post("/api/v1/interview/evaluate", json=payload).status_code == 422
+        )
         payload["confirmed_reviewed"] = True
         assert (
-            client.post("/api/v1/interview/evaluate", json=payload).json()["reviewed_transcript"]
+            client.post("/api/v1/interview/evaluate", json=payload).json()[
+                "reviewed_transcript"
+            ]
             == "corrected"
         )
         followup_payload = {**payload, "current_question": "Index?", "history": []}

@@ -628,6 +628,7 @@ export function StudentWorkspace({
         ) : (
           <StructuredInterview
             token={token}
+            displayName={profile?.display_name}
             onClose={() => setInterviewOpen(false)}
             onSinglePractice={() => setSinglePractice(true)}
           />

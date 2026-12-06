@@ -25,6 +25,7 @@ from app.infrastructure.mongodb import MongoDBAdapter
 from app.infrastructure.neo4j import Neo4jAdapter
 from app.infrastructure.student import MongoStudentRepository
 from app.modules.interview.routes import router as interview_router
+from app.modules.interview.service import close_speech_worker
 from app.modules.knowledge.repository import KnowledgeRepository
 from app.modules.knowledge.routes import router as knowledge_router
 from app.modules.knowledge.service import KnowledgeService
@@ -78,8 +79,12 @@ def create_app(
         async with AsyncExitStack() as stack:
             for name, dependency in resources.items():
                 stack.push_async_callback(shutdown, name, dependency)
-            await asyncio.gather(*(initialize(name, dep) for name, dep in resources.items()))
-            application.state.health = HealthService(resources, config.dependency_timeout_seconds)
+            await asyncio.gather(
+                *(initialize(name, dep) for name, dep in resources.items())
+            )
+            application.state.health = HealthService(
+                resources, config.dependency_timeout_seconds
+            )
             neo = resources["neo4j"]
             repository = (
                 knowledge_repository
@@ -94,7 +99,9 @@ def create_app(
                 student_repository
                 if student_repository is not None
                 else MongoStudentRepository(
-                    mongo if isinstance(mongo, MongoDBAdapter) else MongoDBAdapter(config)
+                    mongo
+                    if isinstance(mongo, MongoDBAdapter)
+                    else MongoDBAdapter(config)
                 )
             )
             student = StudentService(
@@ -118,6 +125,7 @@ def create_app(
             try:
                 yield
             finally:
+                close_speech_worker()
                 logger.info("application_stopping")
         logger.info("application_stopped")
 
