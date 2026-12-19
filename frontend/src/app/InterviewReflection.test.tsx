@@ -56,6 +56,8 @@ it("requires transcript review, shows practice scores and invalidates them when 
   );
   fireEvent.click(button);
   expect(await screen.findByText("7 / 10")).toBeInTheDocument();
+  expect(screen.getByText("7.0")).toBeInTheDocument();
+  expect(screen.getByText(/Partial session/)).toBeInTheDocument();
   expect(screen.getByText("Not scored")).toBeInTheDocument();
   expect(getStructuredFeedback).toHaveBeenCalledWith(
     "token",

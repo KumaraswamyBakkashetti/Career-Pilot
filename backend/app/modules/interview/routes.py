@@ -43,9 +43,7 @@ class StructuredRequest(BaseModel):
     role_id: str = Field(pattern=r"^role_[a-z0-9_]+$", max_length=120)
     resume_id: str = Field(pattern=r"^resume_[a-f0-9]{32}$")
     final_round: Literal["dsa", "ai"]
-    history: list[StructuredTurn] = Field(
-        default_factory=list, max_length=structured.MAX_TURNS
-    )
+    history: list[StructuredTurn] = Field(default_factory=list, max_length=structured.MAX_TURNS)
 
 
 class StructuredFeedbackRequest(BaseModel):
@@ -97,9 +95,7 @@ async def create_session(
 
 
 @router.get("/sessions", response_model=list[SessionView])
-async def list_sessions(
-    owner: Identity, request: Request, response: Response
-) -> list[SessionView]:
+async def list_sessions(owner: Identity, request: Request, response: Response) -> list[SessionView]:
     response.headers["Cache-Control"] = "no-store"
     records = await request.app.state.student.repository.interviews(owner.student_id)
     return [SessionView.model_validate(record) for record in records]
@@ -140,9 +136,7 @@ async def delete_session(
 
 
 @router.get("/questions")
-async def questions(
-    owner: Identity, request: Request, response: Response
-) -> list[dict[str, str]]:
+async def questions(owner: Identity, request: Request, response: Response) -> list[dict[str, str]]:
     response.headers["Cache-Control"] = "no-store"
     if request.app.state.student.settings.app_env == "production":
         raise ApplicationError("INTERVIEW_UNAVAILABLE")
@@ -156,6 +150,7 @@ async def transcribe(
     response: Response,
     file: Annotated[UploadFile, File()],
     hints: Annotated[str, Form(max_length=500)] = "",
+    mode: Annotated[Literal["final", "preview"], Form()] = "final",
     content_length: Annotated[int | None, Header(ge=0)] = None,
 ) -> dict[str, str]:
     response.headers["Cache-Control"] = "no-store"
@@ -164,6 +159,8 @@ async def transcribe(
     if content_length is not None and content_length > service.MAX_BYTES + 100_000:
         raise ApplicationError("INTERVIEW_AUDIO_TOO_LARGE")
     content = await file.read(service.MAX_BYTES + 1)
+    if mode == "preview":
+        return await run_in_threadpool(service.transcribe, content, hints, "preview")
     return await run_in_threadpool(service.transcribe, content, hints)
 
 

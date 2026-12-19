@@ -2,9 +2,20 @@ import { useState, type ReactNode } from "react";
 import type { Entity } from "../api/knowledge";
 import type { Evidence, Profile, Resume } from "../api/student";
 import { KnowledgeExplorer } from "./KnowledgeExplorer";
+import {
+  ArrowRightIcon,
+  ArrowUpRightIcon,
+  CompassIcon,
+  DashboardIcon,
+  DocumentIcon,
+  HistoryIcon,
+  MicIcon,
+  SparkleIcon,
+  UserIcon,
+} from "./ui/Icons";
 import "./student-dashboard.css";
 
-type View = "home" | "profile" | "knowledge";
+export type DashboardView = "home" | "profile" | "knowledge";
 type Props = {
   profile: Profile | null;
   roles: Entity[];
@@ -15,6 +26,8 @@ type Props = {
   resumeReady: boolean;
   knowledgeAvailable: boolean;
   error: string;
+  view?: DashboardView;
+  onViewChange?: (view: DashboardView) => void;
   onSignOut: () => void;
   onOpenInterview: () => void;
   onOpenInterviewHistory: () => void;
@@ -31,12 +44,19 @@ export function StudentDashboard({
   resumeReady,
   knowledgeAvailable,
   error,
+  view: controlledView,
+  onViewChange,
   onSignOut,
   onOpenInterview,
   onOpenInterviewHistory,
   children,
 }: Props) {
-  const [view, setView] = useState<View>("home");
+  const [internalView, setInternalView] = useState<DashboardView>("home");
+  const view = controlledView ?? internalView;
+  const setView = (next: DashboardView) => {
+    setInternalView(next);
+    onViewChange?.(next);
+  };
   const activeResume = resumes.find((item) => item.active);
   const confirmed = evidence.filter(
     (item) => item.verification_status === "CONFIRMED",
@@ -44,6 +64,10 @@ export function StudentDashboard({
   const awaiting = evidence.filter(
     (item) => item.verification_status === "EXTRACTED",
   ).length;
+  const totalReviewable = confirmed + awaiting;
+  const confirmedPercent = totalReviewable
+    ? Math.round((confirmed / totalReviewable) * 100)
+    : 0;
   const role = roles.find((item) => item.id === profile?.target_role_id);
   const roleLabel = !profile
     ? "Profile unavailable"
@@ -56,7 +80,10 @@ export function StudentDashboard({
     <div className="student-dashboard">
       <aside className="dash-nav" aria-label="Student navigation">
         <div className="dash-brand">
-          <span aria-hidden="true">✦</span> CareerPilot
+          <span aria-hidden="true">
+            <SparkleIcon size={20} />
+          </span>{" "}
+          CareerPilot
         </div>
         <div className="dash-nav-label">YOUR CAREER SPACE</div>
         <nav>
@@ -64,32 +91,47 @@ export function StudentDashboard({
             className={view === "home" ? "selected" : ""}
             onClick={() => setView("home")}
           >
-            <span aria-hidden="true">⌂</span> Dashboard
+            <span aria-hidden="true">
+              <DashboardIcon size={17} />
+            </span>{" "}
+            Dashboard
           </button>
           <button
             className={view === "knowledge" ? "selected" : ""}
             onClick={() => setView("knowledge")}
           >
-            <span aria-hidden="true">◇</span> Career knowledge
+            <span aria-hidden="true">
+              <CompassIcon size={17} />
+            </span>{" "}
+            Career knowledge
           </button>
           <button onClick={onOpenInterview}>
-            <span aria-hidden="true">◉</span> Practice interviews
+            <span aria-hidden="true">
+              <MicIcon size={17} />
+            </span>{" "}
+            Practice interviews
           </button>
           <button onClick={onOpenInterviewHistory}>
-            <span aria-hidden="true">≋</span> Interview history
+            <span aria-hidden="true">
+              <HistoryIcon size={17} />
+            </span>{" "}
+            Interview history
           </button>
           <button
             className={view === "profile" ? "selected" : ""}
             onClick={() => setView("profile")}
           >
-            <span aria-hidden="true">♙</span> My profile
+            <span aria-hidden="true">
+              <UserIcon size={17} />
+            </span>{" "}
+            My profile
           </button>
         </nav>
         <div className="dash-nav-goal">
           <span>YOUR DIRECTION</span>
           <strong>{loading ? "Loading profile…" : roleLabel}</strong>
           <button onClick={() => setView("profile")}>
-            Update your profile ↗
+            Update your profile <ArrowUpRightIcon size={13} />
           </button>
         </div>
         <button className="dash-signout" onClick={onSignOut}>
@@ -178,7 +220,9 @@ export function StudentDashboard({
             <div className="dash-cards">
               <article className="dash-card dash-direction">
                 <div className="dash-card-head">
-                  <div className="dash-icon dash-icon-violet">◇</div>
+                  <div className="dash-icon dash-icon-violet">
+                    <CompassIcon size={18} />
+                  </div>
                   <span>01 / DIRECTION</span>
                 </div>
                 <h3>Your career direction</h3>
@@ -194,12 +238,16 @@ export function StudentDashboard({
                   {profile?.target_role_id
                     ? "View your profile"
                     : "Choose a target role"}{" "}
-                  <span>↗</span>
+                  <span>
+                    <ArrowUpRightIcon size={14} />
+                  </span>
                 </button>
               </article>
               <article className="dash-card dash-practice">
                 <div className="dash-card-head">
-                  <div className="dash-icon dash-icon-mint">✦</div>
+                  <div className="dash-icon dash-icon-mint">
+                    <MicIcon size={18} />
+                  </div>
                   <span>02 / PRACTICE</span>
                 </div>
                 <h3>Practice out loud.</h3>
@@ -208,19 +256,30 @@ export function StudentDashboard({
                   questions.
                 </p>
                 <div className="dash-practice-note">
-                  <span>◉</span>
+                  <span className="dash-mini-orb" aria-hidden="true" />
                   <div>
                     <strong>Interview studio</strong>
-                    <small>Local voice practice · Research preview</small>
+                    <small>Live voice orb · Real-time transcript</small>
+                  </div>
+                  <div className="dash-mini-bars" aria-hidden="true">
+                    <i />
+                    <i />
+                    <i />
+                    <i />
                   </div>
                 </div>
                 <button className="dash-card-primary" onClick={onOpenInterview}>
-                  Open interview studio <span>→</span>
+                  Open interview studio{" "}
+                  <span>
+                    <ArrowRightIcon size={15} />
+                  </span>
                 </button>
               </article>
               <article className="dash-card dash-evidence">
                 <div className="dash-card-head">
-                  <div className="dash-icon dash-icon-peach">▧</div>
+                  <div className="dash-icon dash-icon-peach">
+                    <DocumentIcon size={18} />
+                  </div>
                   <span>03 / EVIDENCE</span>
                 </div>
                 <h3>Your skill evidence</h3>
@@ -239,11 +298,22 @@ export function StudentDashboard({
                     <small>To review</small>
                   </div>
                 </div>
+                {evidenceReady && totalReviewable > 0 && (
+                  <div
+                    className="dash-evidence-bar"
+                    aria-label={`${confirmedPercent}% confirmed`}
+                  >
+                    <span style={{ width: `${confirmedPercent}%` }} />
+                  </div>
+                )}
                 <button
                   className="dash-link"
                   onClick={() => setView("profile")}
                 >
-                  Review evidence <span>↗</span>
+                  Review evidence{" "}
+                  <span>
+                    <ArrowUpRightIcon size={14} />
+                  </span>
                 </button>
               </article>
             </div>

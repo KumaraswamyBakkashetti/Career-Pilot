@@ -8,6 +8,12 @@ import {
   type Resume,
 } from "../api/student";
 import { preparePhoto } from "./profilePhoto";
+import {
+  ArrowRightIcon,
+  CompassIcon,
+  DocumentIcon,
+  SparkleIcon,
+} from "./ui/Icons";
 import "./onboarding.css";
 
 export function Onboarding({
@@ -98,7 +104,10 @@ export function Onboarding({
     <main className="onboarding">
       <aside className="onboarding-side">
         <div className="onboarding-brand">
-          <span>✦</span> CareerPilot
+          <span>
+            <SparkleIcon size={20} />
+          </span>{" "}
+          CareerPilot
         </div>
         <div className="onboarding-side-copy">
           <p>YOUR CAREER SPACE</p>
@@ -195,7 +204,9 @@ export function Onboarding({
                         checked={selected.includes(role.id)}
                         onChange={() => toggleRole(role.id)}
                       />
-                      <span className="onboarding-role-icon">◇</span>
+                      <span className="onboarding-role-icon">
+                        <CompassIcon size={17} />
+                      </span>
                       <span>
                         <strong>{role.name}</strong>
                         <small>{role.description}</small>
@@ -230,7 +241,7 @@ export function Onboarding({
                   disabled={!selected.length || busy}
                   onClick={() => setStep(1)}
                 >
-                  Continue →
+                  Continue <ArrowRightIcon size={15} />
                 </button>
               </div>
             </>
@@ -306,7 +317,9 @@ export function Onboarding({
                 relevant project questions. You can add it later.
               </p>
               <div className="onboarding-resume">
-                <span>▧</span>
+                <span>
+                  <DocumentIcon size={20} />
+                </span>
                 <div>
                   <strong>
                     {resume ? resume.original_filename : "Add your resume"}

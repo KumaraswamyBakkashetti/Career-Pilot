@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { ApiError } from "../api/client";
 import {
   getStructuredContext,
@@ -12,6 +12,7 @@ import {
 } from "../api/interview";
 import { InterviewRecorder, type VoiceStatus } from "./InterviewRecorder";
 import { InterviewReflection } from "./InterviewReflection";
+import { CloseIcon, MicIcon, SparkleIcon } from "./ui/Icons";
 import "./interview-studio.css";
 import "./structured-interview.css";
 
@@ -25,6 +26,47 @@ const labels: Record<StructuredStage, string> = {
   final: "Final round",
   final_followup: "Final follow-up",
 };
+const ROUNDS = [
+  { key: "introduction", title: "Introduction", detail: "Background & fit" },
+  { key: "project", title: "Projects", detail: "Ownership & design" },
+  { key: "technical", title: "Technical", detail: "Role & core skills" },
+  { key: "final", title: "Final round", detail: "DSA or AI reasoning" },
+] as const;
+
+function roundIndexForStage(stage: StructuredStage): number {
+  if (stage.startsWith("introduction")) return 1;
+  if (stage.startsWith("project")) return 2;
+  if (stage.startsWith("technical")) return 3;
+  return 4;
+}
+
+function formatQuestion(
+  stage: StructuredStage,
+  question: string,
+  historyLength: number,
+  displayName: string,
+  roleName: string,
+): string {
+  if (historyLength === 0) {
+    const greeting = displayName.trim()
+      ? `Hello, ${displayName.trim()}.`
+      : "Hello.";
+    return `${greeting} I'm your AI interviewer for this session. Take your time and feel free to speak naturally. ${question}`;
+  }
+  if (stage.endsWith("_followup")) return question;
+  if (stage === "project")
+    return `Let's talk about your project experience. ${question}`;
+  if (stage === "technical")
+    return `Now let's cover technical concepts for ${roleName}. ${question}`;
+  if (stage === "final") return `For our final round: ${question}`;
+  return question;
+}
+
+function formatDuration(seconds: number): string {
+  const mins = Math.floor(seconds / 60);
+  const secs = String(seconds % 60).padStart(2, "0");
+  return `${mins}:${secs}`;
+}
 function message(error: unknown): string {
   if (error instanceof ApiError) {
     if (error.code === "INTERVIEW_ROLE_REQUIRED")
@@ -65,6 +107,10 @@ export function StructuredInterview({
   const [current, setCurrent] = useState<{
     stage: StructuredStage;
     question: string;
+    roundIndex: number;
+    totalRounds: number;
+    roundTitle: string;
+    focus: string | null;
   } | null>(null);
   const [turns, setTurns] = useState<StructuredTurn[]>([]);
   const [pending, setPending] = useState<StructuredTurn | null>(null);
@@ -75,6 +121,7 @@ export function StructuredInterview({
   const [voiceStatus, setVoiceStatus] = useState<VoiceStatus>("idle");
   const [liveTranscript, setLiveTranscript] = useState("");
   const [liveUnavailable, setLiveUnavailable] = useState(false);
+  const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [voiceLevel, setVoiceLevel] = useState(0);
   const [reflection, setReflection] = useState<StructuredTurn[] | null>(null);
   const [finishRequested, setFinishRequested] = useState(0);
@@ -165,16 +212,28 @@ export function StructuredInterview({
       return;
     }
     if (!next.question || !next.stage) throw new Error("Missing next question");
-    const greeting = displayName.trim()
-      ? `Hello, ${displayName.trim()}.`
-      : "Hello.";
-    const question =
-      history.length === 0
-        ? `${greeting} I'm your AI interviewer for this session. Take your time and feel free to speak naturally. ${next.question}`
-        : `Thank you for sharing. ${next.question}`;
-    setCurrent({ question, stage: next.stage });
+    const roundIndex = next.round_index ?? roundIndexForStage(next.stage);
+    const totalRounds = next.total_rounds ?? ROUNDS.length;
+    const roundTitle =
+      next.round_title ?? ROUNDS[roundIndex - 1]?.title ?? labels[next.stage];
+    const question = formatQuestion(
+      next.stage,
+      next.question,
+      history.length,
+      displayName,
+      context.role_name,
+    );
+    setCurrent({
+      question,
+      stage: next.stage,
+      roundIndex,
+      totalRounds,
+      roundTitle,
+      focus: next.focus ?? null,
+    });
     setLiveTranscript("");
     setLiveUnavailable(false);
+    setElapsedSeconds(0);
     setVoiceLevel(0);
     setRecorderKey((key) => key + 1);
   }
@@ -233,7 +292,11 @@ export function StructuredInterview({
         );
         return;
       }
-      completed = { ...current, answer };
+      completed = {
+        stage: current.stage,
+        question: current.question,
+        answer,
+      };
       setPending(completed);
       await advance([...turns, completed], run);
     } catch (failure) {
@@ -253,16 +316,29 @@ export function StructuredInterview({
     }
   }
 
-  async function updateLiveTranscript(file: File) {
+  async function updateLiveTranscript(file: File): Promise<string> {
     const run = epoch.current;
     try {
-      const text = await transcribeInterview(token, file, speechHints());
+      const text = await transcribeInterview(
+        token,
+        file,
+        speechHints(),
+        "preview",
+      );
       if (running.current && run === epoch.current) {
-        setLiveTranscript(text);
+        if (text) setLiveTranscript(text);
         setLiveUnavailable(false);
       }
-    } catch {
-      if (running.current && run === epoch.current) setLiveUnavailable(true);
+      return text;
+    } catch (failure) {
+      if (
+        running.current &&
+        run === epoch.current &&
+        !(failure instanceof ApiError && failure.code === "INTERVIEW_BUSY")
+      ) {
+        setLiveUnavailable(true);
+      }
+      return "";
     }
   }
 
@@ -308,6 +384,7 @@ export function StructuredInterview({
         questionId=""
         openingQuestion=""
         allowEvaluation={false}
+        autoEvaluate={reflection.length > 0}
         roleName={context?.role_name}
         backLabel="Back to interview setup"
         saveNotice={saveNotice}
@@ -348,54 +425,76 @@ export function StructuredInterview({
           : voiceStatus === "processing"
             ? "Preparing your recording"
             : "Ready when you are";
+  const inSession = started || Boolean(current);
   return (
     <section
-      className="voice-studio structured-interview"
+      className={`voice-studio structured-interview${inSession ? " structured-live-page" : ""}`}
       aria-labelledby="structured-title"
     >
-      <aside className="studio-nav">
-        <div className="studio-brand">
-          <span>✦</span> CareerPilot
-        </div>
-        <div className="studio-nav-caption">YOUR PRACTICE SPACE</div>
-        <button type="button" className="studio-back" onClick={onClose}>
-          ← Back to workspace
-        </button>
-        <div className="studio-nav-active">◉ &nbsp; Structured interview</div>
-        <div className="studio-nav-note">
-          <span>✳</span>
-          <strong>Make room to grow.</strong>
-          <p>Practice out loud, one conversation at a time.</p>
-        </div>
-      </aside>
+      {!inSession && (
+        <aside className="studio-nav">
+          <div className="studio-brand">
+            <span>✦</span> CareerPilot
+          </div>
+          <div className="studio-nav-caption">YOUR PRACTICE SPACE</div>
+          <button type="button" className="studio-back" onClick={onClose}>
+            ← Back to workspace
+          </button>
+          <div className="studio-nav-active">◉ &nbsp; Structured interview</div>
+          <div className="studio-nav-note">
+            <span>✳</span>
+            <strong>Make room to grow.</strong>
+            <p>Practice out loud, one conversation at a time.</p>
+          </div>
+        </aside>
+      )}
       <div className="studio-content">
         <header className="studio-header">
-          <div>
+          <div className="studio-header-left">
+            {inSession && (
+              <button
+                type="button"
+                className="studio-header-back"
+                onClick={onClose}
+              >
+                ← Workspace
+              </button>
+            )}
             <span className="studio-dot" /> INTERVIEW PRACTICE{" "}
-            <span className="studio-header-separator">/</span> RESEARCH PREVIEW
+            <span className="studio-header-separator">/</span>{" "}
+            {inSession && current
+              ? `ROUND ${current.roundIndex} OF ${current.totalRounds} · ${current.roundTitle.toUpperCase()}`
+              : "RESEARCH PREVIEW"}
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close interview studio"
           >
-            ×
+            <CloseIcon size={20} />
           </button>
         </header>
         <div className="studio-layout">
           <div className="studio-main">
-            <div className="studio-intro">
-              <div>
-                <p className="studio-kicker">A CONVERSATION BUILT AROUND YOU</p>
-                <h2 id="structured-title">
-                  Your interview<span>.</span>
-                </h2>
-                <p>
-                  Introduction, projects, technical questions and a final round.
-                </p>
+            {!inSession && (
+              <div className="studio-intro">
+                <div>
+                  <p className="studio-kicker">
+                    A CONVERSATION BUILT AROUND YOU
+                  </p>
+                  <h2 id="structured-title">
+                    Your interview<span>.</span>
+                  </h2>
+                  <p>
+                    Introduction, projects, technical questions and a final
+                    round.
+                  </p>
+                </div>
+                <span className="studio-session-tag">
+                  ✦ &nbsp; VOICE SESSION
+                </span>
               </div>
-              <span className="studio-session-tag">✦ &nbsp; VOICE SESSION</span>
-            </div>
+            )}
             {!started && !current && (
               <div className="structured-setup">
                 <p className="studio-kicker">BEFORE WE BEGIN</p>
@@ -417,6 +516,53 @@ export function StructuredInterview({
                         <strong>{context.resume_name}</strong>
                       </div>
                     </div>
+                    <div
+                      className="structured-stage-list"
+                      aria-label="Interview structure"
+                    >
+                      {ROUNDS.map((round, index) => (
+                        <div key={round.key}>
+                          <span>{index + 1}</span>
+                          <div>
+                            <strong>{round.title}</strong>
+                            <small>
+                              {round.key === "final"
+                                ? finalRound === "dsa"
+                                  ? "Two-sum problem & complexity"
+                                  : "AI & ML reasoning"
+                                : round.detail}
+                            </small>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                    {(context.confirmed_skills.length > 0 ||
+                      context.role_skills.length > 0) && (
+                      <div className="structured-skills">
+                        {context.confirmed_skills.length > 0 && (
+                          <div>
+                            <span>CONFIRMED RESUME SKILLS</span>
+                            <div className="structured-skill-tags">
+                              {context.confirmed_skills
+                                .slice(0, 8)
+                                .map((skill) => (
+                                  <em key={skill}>{skill}</em>
+                                ))}
+                            </div>
+                          </div>
+                        )}
+                        {context.role_skills.length > 0 && (
+                          <div>
+                            <span>ROLE FOCUS AREAS</span>
+                            <div className="structured-skill-tags">
+                              {context.role_skills.slice(0, 8).map((skill) => (
+                                <em key={skill}>{skill}</em>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    )}
                     <p>
                       The interviewer uses your selected role, role skills,
                       confirmed skills, and the projects section of your active
@@ -502,28 +648,92 @@ export function StructuredInterview({
             )}
             {(started || current) && (
               <>
+                {current && (
+                  <div
+                    className="structured-stage-list structured-stage-live"
+                    aria-label="Interview progress"
+                  >
+                    {ROUNDS.map((round, index) => {
+                      const number = index + 1;
+                      const complete = number < current.roundIndex;
+                      const active = number === current.roundIndex;
+                      const isFollowup = current.stage.endsWith("_followup");
+                      return (
+                        <div
+                          key={round.key}
+                          className={
+                            complete
+                              ? "complete"
+                              : active
+                                ? "current"
+                                : undefined
+                          }
+                        >
+                          <span>{complete ? "✓" : number}</span>
+                          <div>
+                            <strong>{round.title}</strong>
+                            <small>
+                              {active
+                                ? isFollowup
+                                  ? "Follow-up"
+                                  : current.focus || round.detail
+                                : round.detail}
+                            </small>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
                 <div
                   className={`studio-stage voice-${busy ? "thinking" : voiceStatus}`}
+                  style={
+                    {
+                      "--voice-level": voiceLevel,
+                    } as CSSProperties
+                  }
                 >
                   <div className="studio-stage-top">
-                    <span>✳ &nbsp; CAREERPILOT INTERVIEWER</span>
+                    <span>
+                      ✳ &nbsp;{" "}
+                      {current
+                        ? `ROUND ${current.roundIndex} OF ${current.totalRounds} · ${current.roundTitle.toUpperCase()}`
+                        : "CAREERPILOT INTERVIEWER"}
+                    </span>
                     <span className="studio-stage-index">
-                      {current ? "LIVE CONVERSATION" : "GETTING READY"}
+                      {current
+                        ? current.stage.endsWith("_followup")
+                          ? "FOLLOW-UP"
+                          : (current.focus?.toUpperCase() ??
+                            "LIVE CONVERSATION")
+                        : "GETTING READY"}
                     </span>
                   </div>
                   <div className="studio-orb" aria-hidden="true">
+                    <div className="studio-orb-aura" />
+                    <div className="studio-pulse-ring" />
+                    <div className="studio-pulse-ring studio-pulse-ring-delay" />
                     <div className="studio-orb-core">
-                      <span>✦</span>
+                      <span>
+                        <SparkleIcon size={30} />
+                      </span>
                     </div>
                     <div className="studio-orbit studio-orbit-one" />
                     <div className="studio-orbit studio-orbit-two" />
+                    <div className="studio-orbit studio-orbit-three" />
                   </div>
                   <p className="studio-question-label">
-                    {current ? "YOUR INTERVIEWER" : "YOUR INTERVIEW"}
+                    {current
+                      ? labels[current.stage].toUpperCase()
+                      : "YOUR INTERVIEW"}
                   </p>
-                  <h3 className="studio-question">
+                  <h1
+                    key={current?.question ?? "preparing"}
+                    id="structured-title"
+                    className="studio-question studio-question-animate"
+                  >
                     {current?.question ?? "Preparing your interview…"}
-                  </h3>
+                  </h1>
                   <div className="studio-wave" aria-hidden="true">
                     {Array.from({ length: 36 }, (_, index) => (
                       <i
@@ -536,25 +746,67 @@ export function StructuredInterview({
                   </div>
                   <div className="studio-state" role="status">
                     <span className="studio-state-dot" />
-                    {voiceStatus === "recording"
-                      ? "🎙  "
-                      : voiceStatus === "speaking"
-                        ? "◖))  "
-                        : ""}
+                    {voiceStatus === "recording" && (
+                      <MicIcon size={14} className="studio-state-icon" />
+                    )}
                     {phase}
+                    {voiceStatus === "recording" && (
+                      <span className="studio-timer">
+                        {" "}
+                        · {formatDuration(elapsedSeconds)} / 2:00
+                      </span>
+                    )}
                   </div>
+                  {current && started && !pending && (
+                    <div
+                      className={`studio-live-box${voiceStatus === "recording" ? " active" : ""}`}
+                    >
+                      <div className="studio-live-box-head">
+                        <span>
+                          {voiceStatus === "recording"
+                            ? "● LIVE TRANSCRIPT"
+                            : "TRANSCRIPT PREVIEW"}
+                        </span>
+                        <span>
+                          {liveTranscript
+                            ? `${liveTranscript.trim().split(/\s+/).length} words`
+                            : voiceStatus === "recording"
+                              ? "Listening…"
+                              : "Waiting"}
+                        </span>
+                      </div>
+                      <p>
+                        {liveTranscript ||
+                          (liveUnavailable
+                            ? "Live preview unavailable — your full answer will be transcribed when you finish."
+                            : voiceStatus === "recording"
+                              ? "Start speaking and your words will appear here…"
+                              : "Your live transcript will appear here once listening starts.")}
+                        {voiceStatus === "recording" && (
+                          <span
+                            className="studio-live-cursor"
+                            aria-hidden="true"
+                          >
+                            ▌
+                          </span>
+                        )}
+                      </p>
+                    </div>
+                  )}
                 </div>
                 <div className="studio-controls">
                   {current && started && (
                     <InterviewRecorder
                       key={recorderKey}
                       autoStart
-                      startDelay={current.stage === "introduction" ? 2500 : 0}
+                      startDelay={current.stage === "introduction" ? 450 : 0}
                       questionText={current.question}
                       disabled={busy || !!pending}
                       onStatusChange={setVoiceStatus}
                       onLevelChange={setVoiceLevel}
+                      onElapsedChange={setElapsedSeconds}
                       onLiveFile={updateLiveTranscript}
+                      onLiveTranscript={setLiveTranscript}
                       onLiveError={() => setLiveUnavailable(true)}
                       finishRequested={finishRequested}
                       onAbort={() => {
@@ -640,7 +892,16 @@ export function StructuredInterview({
                 </div>
               ))}
               {pending && (
-                <p className="studio-answer-bubble">{pending.answer}</p>
+                <div className="studio-turn">
+                  <div className="studio-speaker">
+                    <span>✦</span> INTERVIEWER
+                  </div>
+                  <p className="studio-question-bubble">{pending.question}</p>
+                  <div className="studio-speaker studio-you">
+                    <span>○</span> YOU
+                  </div>
+                  <p className="studio-answer-bubble">{pending.answer}</p>
+                </div>
               )}
               {current && started && !pending && (
                 <div className="studio-turn">
@@ -655,10 +916,11 @@ export function StructuredInterview({
                     className="studio-answer-bubble live-answer"
                     aria-live="polite"
                   >
-                    {liveTranscript ||
-                      (voiceStatus === "recording"
+                    {liveTranscript
+                      ? `Drafting (${liveTranscript.trim().split(/\s+/).length} words)…`
+                      : voiceStatus === "recording"
                         ? "Listening for your answer…"
-                        : "Your answer will appear here.")}
+                        : "Your answer will appear here."}
                   </p>
                 </div>
               )}

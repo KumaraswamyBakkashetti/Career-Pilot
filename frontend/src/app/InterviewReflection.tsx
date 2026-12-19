@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ApiError } from "../api/client";
 import {
   evaluateInterview,
   getStructuredFeedback,
   type InterviewFeedback,
+  type PracticeReadiness,
   type StructuredFeedback,
   type StructuredStage,
 } from "../api/interview";
@@ -16,6 +17,85 @@ export type ReflectionTurn = {
   stage?: StructuredStage;
 };
 
+function computeReadiness(
+  data: StructuredFeedback,
+  turns: ReflectionTurn[],
+): PracticeReadiness {
+  if (data.readiness) return data.readiness;
+  const roundGroups: StructuredStage[][] = [
+    ["introduction", "introduction_followup"],
+    ["project", "project_followup"],
+    ["technical", "technical_followup"],
+    ["final", "final_followup"],
+  ];
+  const roundsCompleted = roundGroups.filter((group) =>
+    turns.some(
+      (turn) => turn.stage && group.includes(turn.stage) && turn.answer.trim(),
+    ),
+  ).length;
+  const scored = data.categories.filter(
+    (item): item is typeof item & { score: number } =>
+      typeof item.score === "number",
+  );
+  if (!scored.length) {
+    return {
+      overall_score: null,
+      overall_percent: null,
+      level: "Insufficient evidence",
+      summary:
+        "Complete more interview answers to generate a practice readiness estimate.",
+      rounds_completed: roundsCompleted,
+      total_rounds: 4,
+      strengths: [],
+      focus_areas: [],
+    };
+  }
+  const overall =
+    Math.round(
+      (scored.reduce((sum, item) => sum + item.score, 0) / scored.length) * 10,
+    ) / 10;
+  const level =
+    roundsCompleted < 3
+      ? "Partial session"
+      : overall >= 7.5
+        ? "Interview-ready"
+        : overall >= 5.5
+          ? "Developing"
+          : "Needs practice";
+  const summary =
+    roundsCompleted < 3
+      ? `Completed ${roundsCompleted} of 4 rounds. Finish all four rounds for a fuller readiness picture.`
+      : overall >= 7.5
+        ? "Strong clarity and grounded examples across the completed rounds."
+        : overall >= 5.5
+          ? "Solid baseline with specific technical or trade-off areas to sharpen."
+          : "Focus on concrete mechanisms, trade-offs, and structured examples.";
+  return {
+    overall_score: overall,
+    overall_percent: Math.round(overall * 10),
+    level,
+    summary,
+    rounds_completed: roundsCompleted,
+    total_rounds: 4,
+    strengths: scored
+      .filter((item) => item.score >= 7)
+      .map((item) => item.label)
+      .slice(0, 3),
+    focus_areas: [...scored]
+      .sort((a, b) => a.score - b.score)
+      .filter((item) => item.score < 7)
+      .map((item) => item.label)
+      .slice(0, 3),
+  };
+}
+
+function scoreTier(score: number | null): string {
+  if (score === null) return "tier-none";
+  if (score >= 7) return "tier-high";
+  if (score >= 5) return "tier-mid";
+  return "tier-low";
+}
+
 export function InterviewReflection({
   token,
   questionId,
@@ -24,6 +104,7 @@ export function InterviewReflection({
   onBack,
   onClose,
   allowEvaluation = true,
+  autoEvaluate = false,
   onSave,
   saveNotice = "",
   backLabel = "Back to interview",
@@ -36,6 +117,7 @@ export function InterviewReflection({
   onBack: (turns: ReflectionTurn[]) => void;
   onClose?: () => void;
   allowEvaluation?: boolean;
+  autoEvaluate?: boolean;
   onSave?: (turns: ReflectionTurn[]) => Promise<void>;
   saveNotice?: string;
   backLabel?: string;
@@ -43,18 +125,65 @@ export function InterviewReflection({
 }) {
   const [turns, setTurns] = useState(initialTurns);
   const [selected, setSelected] = useState(0);
-  const [reviewed, setReviewed] = useState(false);
+  const [reviewed, setReviewed] = useState(autoEvaluate);
   const [feedback, setFeedback] = useState<InterviewFeedback | null>(null);
   const [structuredFeedback, setStructuredFeedback] =
     useState<StructuredFeedback | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [saveStatus, setSaveStatus] = useState("");
+  const autoEvaluated = useRef(false);
   const current = turns[selected];
   const openingIndex = allowEvaluation
     ? turns.findIndex((turn) => turn.question === openingQuestion)
     : -1;
   const opening = turns[openingIndex];
+
+  useEffect(() => {
+    if (
+      !autoEvaluate ||
+      autoEvaluated.current ||
+      allowEvaluation ||
+      !roleName ||
+      !initialTurns.length ||
+      initialTurns.some((turn) => !turn.stage || !turn.answer.trim())
+    )
+      return;
+    autoEvaluated.current = true;
+    let active = true;
+    setBusy(true);
+    setError("");
+    void getStructuredFeedback(
+      token,
+      roleName,
+      initialTurns.map((turn) => ({
+        stage: turn.stage!,
+        question: turn.question,
+        answer: turn.answer,
+      })),
+    )
+      .then(
+        (result) => {
+          if (active && result) setStructuredFeedback(result);
+        },
+        (failure: unknown) => {
+          if (active) {
+            setError(
+              failure instanceof ApiError &&
+                failure.code === "INTERVIEW_LLM_UNAVAILABLE"
+                ? "The local language model is unavailable. Start Ollama and try again."
+                : "Feedback could not be generated. Please try again.",
+            );
+          }
+        },
+      )
+      .finally(() => {
+        if (active) setBusy(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [allowEvaluation, autoEvaluate, initialTurns, roleName, token]);
 
   async function evaluate() {
     if (!opening || !reviewed || !opening.answer.trim()) return;
@@ -211,16 +340,24 @@ export function InterviewReflection({
               <h2>
                 {feedback
                   ? "A closer look at your answer."
-                  : "Start with what you said."}
+                  : structuredFeedback
+                    ? "Your scores and practice readiness."
+                    : busy && autoEvaluate
+                      ? "Calculating your scores and readiness…"
+                      : "Start with what you said."}
               </h2>
               <p>
                 {feedback
                   ? "These signals compare your reviewed opening answer with a draft reference. Use them as prompts for reflection."
-                  : opening
-                    ? "Review your transcript, correct anything the microphone missed, then confirm it to explore research feedback."
-                    : allowEvaluation
-                      ? "No completed opening answer is available yet. Return to the interview to practice a question."
-                      : "Review and correct every answer, then request feedback for this conversation."}
+                  : structuredFeedback
+                    ? "Generated locally from your interview transcript. Edit any answer on the right and regenerate anytime."
+                    : opening
+                      ? "Review your transcript, correct anything the microphone missed, then confirm it to explore research feedback."
+                      : allowEvaluation
+                        ? "No completed opening answer is available yet. Return to the interview to practice a question."
+                        : busy && autoEvaluate
+                          ? "Evaluating all completed rounds in one pass (typically 5–15 seconds)."
+                          : "Review and correct every answer, then request feedback for this conversation."}
               </p>
               {!allowEvaluation && turns.length > 0 && (
                 <div className="reflection-evaluate">
@@ -248,40 +385,147 @@ export function InterviewReflection({
                   >
                     {busy
                       ? "Generating feedback…"
-                      : "Generate practice feedback"}
+                      : structuredFeedback
+                        ? "Re-score interview"
+                        : "Generate practice feedback"}
                   </button>
                   <small>
                     Feedback is generated locally and can be regenerated from
-                    interview history. It is not saved.
+                    interview history.
                   </small>
                 </div>
               )}
-              {structuredFeedback && (
-                <div
-                  className="structured-feedback"
-                  aria-label="Interview practice feedback"
-                >
-                  {structuredFeedback.categories.map((item) => (
-                    <article key={item.key}>
-                      <h3>{item.label}</h3>
-                      <small>{item.basis}</small>
-                      <strong>
-                        {item.score === null
-                          ? "Not scored"
-                          : `${item.score} / 10`}
-                      </strong>
-                      {item.evidence && (
-                        <p>
-                          <b>From your answer:</b> “{item.evidence}”
-                        </p>
-                      )}
-                      <p>
-                        <b>Practice next:</b> {item.recommendation}
-                      </p>
-                    </article>
-                  ))}
-                </div>
-              )}
+              {structuredFeedback &&
+                (() => {
+                  const readiness = computeReadiness(structuredFeedback, turns);
+                  const radius = 44;
+                  const circumference = 2 * Math.PI * radius;
+                  const percent = readiness.overall_percent ?? 0;
+                  const dashOffset =
+                    circumference - (percent / 100) * circumference;
+                  return (
+                    <>
+                      <div
+                        className="readiness-hero"
+                        aria-label="Practice readiness summary"
+                      >
+                        <div className="readiness-gauge">
+                          <svg viewBox="0 0 110 110" aria-hidden="true">
+                            <defs>
+                              <linearGradient
+                                id="cp-readiness-grad"
+                                x1="0%"
+                                y1="0%"
+                                x2="100%"
+                                y2="100%"
+                              >
+                                <stop offset="0%" stopColor="#a7f4d0" />
+                                <stop offset="100%" stopColor="#7f8cff" />
+                              </linearGradient>
+                            </defs>
+                            <circle
+                              className="readiness-track"
+                              cx="55"
+                              cy="55"
+                              r={radius}
+                            />
+                            <circle
+                              className="readiness-progress"
+                              cx="55"
+                              cy="55"
+                              r={radius}
+                              strokeDasharray={circumference}
+                              strokeDashoffset={dashOffset}
+                            />
+                          </svg>
+                          <div className="readiness-score-value">
+                            <strong>
+                              {readiness.overall_score === null
+                                ? "—"
+                                : readiness.overall_score.toFixed(1)}
+                            </strong>
+                            <span>
+                              {readiness.overall_score === null
+                                ? "Pending"
+                                : "/ 10"}
+                            </span>
+                          </div>
+                        </div>
+                        <div className="readiness-details">
+                          <div className="readiness-badges">
+                            <span className="readiness-level">
+                              ✦ {readiness.level}
+                            </span>
+                            <span className="readiness-rounds">
+                              {readiness.rounds_completed} /{" "}
+                              {readiness.total_rounds} rounds
+                            </span>
+                            {roleName && (
+                              <span className="readiness-role">{roleName}</span>
+                            )}
+                          </div>
+                          <h3>Practice readiness</h3>
+                          <p>{readiness.summary}</p>
+                          {(readiness.strengths.length > 0 ||
+                            readiness.focus_areas.length > 0) && (
+                            <div className="readiness-tags">
+                              {readiness.strengths.map((item) => (
+                                <span key={item} className="tag-strength">
+                                  ✓ {item}
+                                </span>
+                              ))}
+                              {readiness.focus_areas.map((item) => (
+                                <span key={item} className="tag-focus">
+                                  ↗ Focus: {item}
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                      <div
+                        className="structured-feedback"
+                        aria-label="Interview practice feedback"
+                      >
+                        {structuredFeedback.categories.map((item) => {
+                          const width =
+                            item.score === null
+                              ? 0
+                              : Math.min(100, item.score * 10);
+                          return (
+                            <article
+                              key={item.key}
+                              className={scoreTier(item.score)}
+                            >
+                              <div className="score-card-top">
+                                <div>
+                                  <h3>{item.label}</h3>
+                                  <small>{item.basis}</small>
+                                </div>
+                                <strong>
+                                  {item.score === null
+                                    ? "Not scored"
+                                    : `${item.score} / 10`}
+                                </strong>
+                              </div>
+                              <div className="score-bar" aria-hidden="true">
+                                <span style={{ width: `${width}%` }} />
+                              </div>
+                              {item.evidence && (
+                                <p className="score-evidence">
+                                  <b>From your answer:</b> “{item.evidence}”
+                                </p>
+                              )}
+                              <p className="score-rec">
+                                <b>Practice next:</b> {item.recommendation}
+                              </p>
+                            </article>
+                          );
+                        })}
+                      </div>
+                    </>
+                  );
+                })()}
               {feedback && (
                 <div className="reflection-metrics">
                   <div>

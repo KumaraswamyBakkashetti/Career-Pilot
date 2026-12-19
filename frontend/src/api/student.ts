@@ -215,6 +215,20 @@ export async function getResumes(
     );
   return body.map(resume);
 }
+export async function deleteResume(
+  token: string,
+  resumeId: string,
+  client: ApiClient = apiClient,
+): Promise<void> {
+  await client.send(
+    "DELETE",
+    `/api/v1/student/resumes/${encodeURIComponent(resumeId)}`,
+    undefined,
+    token,
+    undefined,
+    [204],
+  );
+}
 const evidence = (value: unknown): Evidence => {
   const body = object(value);
   return {

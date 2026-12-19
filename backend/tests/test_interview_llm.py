@@ -20,11 +20,7 @@ def test_generation_sends_reviewed_context_to_local_model(monkeypatch: Any) -> N
 
         def read(self, size: int) -> bytes:
             return json.dumps(
-                {
-                    "message": {
-                        "content": json.dumps({"question": "Why do writes slow down?"})
-                    }
-                }
+                {"message": {"content": json.dumps({"question": "Why do writes slow down?"})}}
             ).encode()
 
     class Opener:
@@ -33,9 +29,7 @@ def test_generation_sends_reviewed_context_to_local_model(monkeypatch: Any) -> N
             captured["body"] = json.loads(request.data)
             return Response()
 
-    monkeypatch.setattr(
-        llm_followups.urllib.request, "build_opener", lambda *args: Opener()
-    )
+    monkeypatch.setattr(llm_followups.urllib.request, "build_opener", lambda *args: Opener())
     monkeypatch.setattr(
         llm_followups.service,
         "questions",
@@ -58,9 +52,7 @@ def test_missing_server_has_explicit_error(monkeypatch: Any) -> None:
         def open(self, *args: Any, **kwargs: Any) -> None:
             raise urllib.error.URLError("unavailable")
 
-    monkeypatch.setattr(
-        llm_followups.urllib.request, "build_opener", lambda *args: Opener()
-    )
+    monkeypatch.setattr(llm_followups.urllib.request, "build_opener", lambda *args: Opener())
     monkeypatch.setattr(
         llm_followups.service,
         "questions",
@@ -96,14 +88,40 @@ def test_invalid_output_is_retried_with_schema(monkeypatch: Any) -> None:
             requests.append(json.loads(request.data))
             return Response()
 
-    monkeypatch.setattr(
-        llm_followups.urllib.request, "build_opener", lambda *args: Opener()
+    monkeypatch.setattr(llm_followups.urllib.request, "build_opener", lambda *args: Opener())
+    assert llm_followups.ask_model("system", {"answer": "I built a project"}, "model") == (
+        "What did you learn from that project?"
     )
-    assert llm_followups.ask_model(
-        "system", {"answer": "I built a project"}, "model"
-    ) == ("What did you learn from that project?")
     assert len(requests) == 3
     assert requests[0]["format"]["required"] == ["question"]
+
+
+def test_generic_followup_is_retried(monkeypatch: Any) -> None:
+    outputs = iter(
+        [
+            json.dumps({"question": "Can you elaborate?"}),
+            json.dumps({"question": "How did you optimize the PostgreSQL query?"}),
+        ]
+    )
+
+    class Response:
+        def __enter__(self) -> "Response":
+            return self
+
+        def __exit__(self, *args: Any) -> None:
+            pass
+
+        def read(self, size: int) -> bytes:
+            return json.dumps({"message": {"content": next(outputs)}}).encode()
+
+    class Opener:
+        def open(self, request: Any, timeout: int) -> Response:
+            return Response()
+
+    monkeypatch.setattr(llm_followups.urllib.request, "build_opener", lambda *args: Opener())
+    assert llm_followups.ask_model(
+        "system", {"latest_answer": "I optimized a PostgreSQL query"}, "model"
+    ) == ("How did you optimize the PostgreSQL query?")
 
 
 def test_repeated_invalid_output_fails_after_bounded_retries(monkeypatch: Any) -> None:
@@ -125,9 +143,7 @@ def test_repeated_invalid_output_fails_after_bounded_retries(monkeypatch: Any) -
             calls += 1
             return Response()
 
-    monkeypatch.setattr(
-        llm_followups.urllib.request, "build_opener", lambda *args: Opener()
-    )
+    monkeypatch.setattr(llm_followups.urllib.request, "build_opener", lambda *args: Opener())
     with pytest.raises(ApplicationError) as exc:
         llm_followups.ask_model("system", {}, "model")
     assert exc.value.code == "INTERVIEW_LLM_INVALID_OUTPUT"

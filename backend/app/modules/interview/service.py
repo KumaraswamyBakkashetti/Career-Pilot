@@ -10,7 +10,7 @@ import tempfile
 import threading
 import wave
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from app.core.errors import ApplicationError
 
@@ -22,9 +22,7 @@ BANK = IAEM / "questions.json"
 MAX_BYTES = 20 * 1024 * 1024
 _slot = threading.BoundedSemaphore(1)
 SPEECH = ROOT / "research" / "speech"
-SPEECH_PYTHON = (
-    SPEECH / ".venv" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
-)
+SPEECH_PYTHON = SPEECH / ".venv" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
 _worker: subprocess.Popen[str] | None = None
 _responses: queue.Queue[str] | None = None
 
@@ -52,7 +50,9 @@ def close_speech_worker() -> None:
 atexit.register(close_speech_worker)
 
 
-def speech_transcript(path: Path, hints: str = "") -> str:
+def speech_transcript(
+    path: Path, hints: str = "", mode: Literal["final", "preview"] = "final"
+) -> str:
     global _worker, _responses
     if _worker is None or _worker.poll() is not None:
         close_speech_worker()
@@ -78,7 +78,10 @@ def speech_transcript(path: Path, hints: str = "") -> str:
         threading.Thread(target=read_responses, daemon=True).start()
     assert _worker.stdin is not None and _responses is not None
     try:
-        _worker.stdin.write(json.dumps({"audio": str(path), "hints": hints}) + "\n")
+        payload: dict[str, str] = {"audio": str(path), "hints": hints}
+        if mode == "preview":
+            payload["mode"] = "preview"
+        _worker.stdin.write(json.dumps(payload) + "\n")
         _worker.stdin.flush()
         result = json.loads(_responses.get(timeout=180))
         transcript = result.get("transcript")
@@ -145,15 +148,23 @@ def run_model(args: list[str]) -> None:
         _slot.release()
 
 
-def transcribe(content: bytes, hints: str = "") -> dict[str, str]:
+def transcribe(
+    content: bytes, hints: str = "", mode: Literal["final", "preview"] = "final"
+) -> dict[str, str]:
     validate_audio(content)
-    if not _slot.acquire(blocking=False):
+    acquired = _slot.acquire(blocking=False) if mode == "preview" else _slot.acquire(timeout=15)
+    if not acquired:
         raise ApplicationError("INTERVIEW_BUSY")
     try:
         with tempfile.TemporaryDirectory(prefix="careerpilot-interview-") as directory:
             audio = Path(directory) / "audio.wav"
             audio.write_bytes(content)
-            return {"transcript": speech_transcript(audio, hints[:500]).strip()}
+            transcript = (
+                speech_transcript(audio, hints[:500], mode=mode)
+                if mode == "preview"
+                else speech_transcript(audio, hints[:500])
+            )
+            return {"transcript": transcript.strip()}
     except OSError as exc:
         raise ApplicationError("INTERVIEW_UNAVAILABLE") from exc
     finally:

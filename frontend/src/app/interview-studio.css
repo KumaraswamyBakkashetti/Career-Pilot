@@ -305,15 +305,14 @@
   font-weight: 700;
   letter-spacing: 2px;
 }
-.studio-stage h3.studio-question {
-  max-width: 650px;
+.studio-stage h3.studio-question,
+.studio-stage h1.studio-question {
+  max-width: 680px;
   margin: 0;
   text-align: center;
   color: #fbf5ed;
-  font:
-    400 clamp(24px, 2.8vw, 38px)/1.15 Georgia,
-    serif;
-  letter-spacing: -0.8px;
+  font: 400 clamp(24px, 2.8vw, 36px)/1.18 var(--cp-font-display);
+  letter-spacing: -0.7px;
 }
 .studio-wave {
   display: flex;

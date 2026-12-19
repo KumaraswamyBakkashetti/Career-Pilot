@@ -43,7 +43,22 @@ export type StructuredNext = {
   done: boolean;
   stage: StructuredStage | null;
   question: string | null;
+  round_index?: number | null;
+  total_rounds?: number | null;
+  round_title?: string | null;
+  focus?: string | null;
 };
+export type PracticeReadiness = {
+  overall_score: number | null;
+  overall_percent: number | null;
+  level: string;
+  summary: string;
+  rounds_completed: number;
+  total_rounds: number;
+  strengths: string[];
+  focus_areas: string[];
+};
+
 export type StructuredFeedback = {
   categories: {
     key: string;
@@ -53,6 +68,8 @@ export type StructuredFeedback = {
     evidence: string;
     recommendation: string;
   }[];
+  readiness?: PracticeReadiness;
+  role?: string;
   model: string;
 };
 
@@ -191,10 +208,12 @@ export async function transcribeInterview(
   token: string,
   file: File,
   hints = "",
+  mode?: "final" | "preview",
 ): Promise<string> {
   const form = new FormData();
   form.append("file", file);
   if (hints) form.append("hints", hints.slice(0, 500));
+  if (mode === "preview") form.append("mode", "preview");
   const response = await client.send(
     "POST",
     "/api/v1/interview/transcribe",

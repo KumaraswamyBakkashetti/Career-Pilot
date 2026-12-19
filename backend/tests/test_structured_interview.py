@@ -96,6 +96,8 @@ def test_round_order_and_missing_project_fallback(monkeypatch: pytest.MonkeyPatc
     for index, stage in enumerate(structured.STAGES):
         result = structured.next_question(ctx, history, "ai", "test")
         assert result["stage"] == stage
+        assert result["total_rounds"] == 4
+        assert result["round_index"] == (index // 2) + 1
         if index == 2:
             assert "describe a project" in result["question"]
         history.append(
@@ -106,10 +108,58 @@ def test_round_order_and_missing_project_fallback(monkeypatch: pytest.MonkeyPatc
             }
         )
     assert structured.next_question(ctx, history, "ai", "test")["done"] is True
-    assert any(item["stage"] == "technical" and item["role_skills"] == ["SQL"] for item in seen)
+    technical_data = next(item for item in seen if item["stage"] == "technical")
+    assert technical_data["role_skills"] == ["SQL"]
+    assert technical_data["target_skill_focus"] == "SQL"
     assert any(item["stage"] == "final" and item["final_round"] == "ai" for item in seen)
     dsa = structured.next_question(ctx, history[:6], "dsa", "test")
     assert "list of integers" in dsa["question"]
+    assert dsa["round_index"] == 4
+
+
+def test_followup_receives_latest_answer_and_rejects_near_duplicate(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    ctx = {
+        "project_excerpt": "Built a FastAPI service",
+        "role_name": "Backend Developer",
+        "role_skills": ["Python", "SQL"],
+        "confirmed_skills": ["Python"],
+    }
+    captured: list[dict[str, object]] = []
+    outputs = iter(
+        [
+            "What database indexing approach did you use in your FastAPI project?",
+            "How did you handle connection pooling under load in FastAPI?",
+        ]
+    )
+    monkeypatch.setattr(
+        structured,
+        "ask_model",
+        lambda system, data, model: (captured.append(data), next(outputs))[1],
+    )
+    history = [
+        {
+            "stage": "introduction",
+            "question": "Could you introduce yourself?",
+            "answer": "I am a backend developer focusing on APIs.",
+        },
+        {
+            "stage": "introduction_followup",
+            "question": "Why backend?",
+            "answer": "I enjoy designing reliable services and databases.",
+        },
+        {
+            "stage": "project",
+            "question": "What database indexing approach did you use in your FastAPI project?",
+            "answer": "We used PostgreSQL indexes and Redis caching.",
+        },
+    ]
+    result = structured.next_question(ctx, history, "dsa", "test")
+    assert result["stage"] == "project_followup"
+    assert result["question"] == "How did you handle connection pooling under load in FastAPI?"
+    assert captured[0]["latest_answer"] == "We used PostgreSQL indexes and Redis caching."
+    assert len(captured) == 2
 
 
 def test_short_followup_gets_one_clarification_then_moves_on() -> None:

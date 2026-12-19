@@ -3,14 +3,23 @@ import { ApiError } from "../api/client";
 import { InterviewPractice } from "./InterviewPractice";
 import { StructuredInterview } from "./StructuredInterview";
 import { InterviewHistory } from "./InterviewHistory";
-import { StudentDashboard } from "./StudentDashboard";
+import { StudentDashboard, type DashboardView } from "./StudentDashboard";
 import { Onboarding } from "./Onboarding";
 import { RoleInterests } from "./RoleInterests";
+import {
+  ArrowRightIcon,
+  CompassIcon,
+  DocumentIcon,
+  ShieldIcon,
+  SparkleIcon,
+  TrashIcon,
+} from "./ui/Icons";
 import "./auth.css";
 import { getRoles, getSkills, type Entity } from "../api/knowledge";
 import {
   authenticate,
   decideEvidence,
+  deleteResume,
   getEvidence,
   getProfile,
   getResumes,
@@ -55,6 +64,38 @@ export function StudentWorkspace({
   const [resumeReady, setResumeReady] = useState(false);
   const [knowledgeAvailable, setKnowledgeAvailable] = useState(true);
   const [rolesAvailable, setRolesAvailable] = useState(true);
+  const [dashboardView, setDashboardView] = useState<DashboardView>("home");
+  const [evidenceFilter, setEvidenceFilter] = useState<
+    "ALL" | "EXTRACTED" | "CONFIRMED" | "REJECTED"
+  >("ALL");
+
+  useEffect(() => {
+    const onPopState = () => {
+      const hash = window.location.hash;
+      if (hash === "#interview") {
+        setHistoryOpen(false);
+        setInterviewOpen(true);
+      } else if (hash === "#history") {
+        setInterviewOpen(false);
+        setHistoryOpen(true);
+      } else {
+        setInterviewOpen(false);
+        setHistoryOpen(false);
+        setSinglePractice(false);
+        if (hash === "#profile") setDashboardView("profile");
+        else if (hash === "#knowledge") setDashboardView("knowledge");
+        else setDashboardView("home");
+      }
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
+
+  const pushHash = (hash: string) => {
+    if (window.location.hash !== hash) {
+      window.history.pushState(null, "", hash || "#dashboard");
+    }
+  };
 
   useEffect(() => {
     if (!token) return;
@@ -141,6 +182,11 @@ export function StudentWorkspace({
     setRolesAvailable(true);
     setInterviewOpen(false);
     setSinglePractice(false);
+    setHistoryOpen(false);
+    setDashboardView("home");
+    if (window.location.hash) {
+      window.history.replaceState(null, "", window.location.pathname);
+    }
     onAuthChange?.(false);
   };
 
@@ -149,7 +195,10 @@ export function StudentWorkspace({
       <main className="auth-page">
         <aside className="auth-story">
           <div className="auth-brand">
-            <span aria-hidden="true">✦</span> CareerPilot
+            <span aria-hidden="true">
+              <SparkleIcon size={20} />
+            </span>{" "}
+            CareerPilot
           </div>
           <div className="auth-story-content">
             <p className="auth-kicker">
@@ -166,7 +215,9 @@ export function StudentWorkspace({
             </p>
             <div className="auth-story-rule" />
             <div className="auth-story-quote">
-              <span>✦</span>
+              <span aria-hidden="true">
+                <SparkleIcon size={20} />
+              </span>
               <div>
                 <strong>A little practice changes everything.</strong>
                 <small>YOUR SPACE TO LEARN AND GROW</small>
@@ -180,11 +231,14 @@ export function StudentWorkspace({
         </aside>
         <section className="auth-main" aria-labelledby="student-title">
           <div className="auth-mobile-brand">
-            <span>✦</span> CareerPilot
+            <span aria-hidden="true">
+              <SparkleIcon size={18} />
+            </span>{" "}
+            CareerPilot
           </div>
           <div className="auth-form-wrap">
             <div className="auth-emblem" aria-hidden="true">
-              ✧
+              <SparkleIcon size={22} />
             </div>
             <p className="auth-form-kicker">YOUR CAREER SPACE</p>
             <h2 id="student-title">
@@ -247,7 +301,9 @@ export function StudentWorkspace({
                   : mode === "register"
                     ? "Create private workspace"
                     : "Sign in"}{" "}
-                <span aria-hidden="true">→</span>
+                <span aria-hidden="true">
+                  <ArrowRightIcon size={16} />
+                </span>
               </button>
             </form>
             <button
@@ -262,7 +318,9 @@ export function StudentWorkspace({
                 : "New to CareerPilot? Create an account"}
             </button>
             <div className="auth-privacy">
-              <span>◈</span>
+              <span aria-hidden="true">
+                <ShieldIcon size={18} />
+              </span>
               <p>
                 <strong>A space that's yours.</strong>
                 <br />
@@ -402,6 +460,44 @@ export function StudentWorkspace({
     }
   };
 
+  const removeResume = async (resumeId: string) => {
+    setBusy(true);
+    setError("");
+    try {
+      await deleteResume(token, resumeId);
+      const list = await getResumes(token);
+      setResumes(list);
+      const active = list.find((item) => item.active);
+      setEvidence(active ? await getEvidence(token, active.resume_id) : []);
+      setGap(null);
+    } catch (failure) {
+      setError(errorMessage(failure));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const filteredEvidence =
+    evidenceFilter === "ALL"
+      ? evidence
+      : evidence.filter((item) => item.verification_status === evidenceFilter);
+  const confirmedCount = evidence.filter(
+    (item) => item.verification_status === "CONFIRMED",
+  ).length;
+  const extractedCount = evidence.filter(
+    (item) => item.verification_status === "EXTRACTED",
+  ).length;
+  const rejectedCount = evidence.filter(
+    (item) => item.verification_status === "REJECTED",
+  ).length;
+  const gapSupported =
+    gap?.items.filter((item) => item.status === "SUPPORTED").length ?? 0;
+  const gapPartial =
+    gap?.items.filter((item) => item.status === "PARTIALLY_SUPPORTED").length ??
+    0;
+  const gapUnverified =
+    gap?.items.filter((item) => item.status === "UNVERIFIED").length ?? 0;
+  const gapTotal = gap?.items.length ?? 0;
+
   return (
     <>
       <StudentDashboard
@@ -414,11 +510,20 @@ export function StudentWorkspace({
         resumeReady={resumeReady}
         knowledgeAvailable={knowledgeAvailable}
         error={error}
+        view={dashboardView}
+        onViewChange={(next) => {
+          setDashboardView(next);
+          pushHash(next === "home" ? "#dashboard" : `#${next}`);
+        }}
         onSignOut={signOut}
-        onOpenInterviewHistory={() => setHistoryOpen(true)}
+        onOpenInterviewHistory={() => {
+          setHistoryOpen(true);
+          pushHash("#history");
+        }}
         onOpenInterview={() => {
           setSinglePractice(false);
           setInterviewOpen(true);
+          pushHash("#interview");
         }}
       >
         <section className="student-panel" aria-labelledby="student-title">
@@ -431,12 +536,15 @@ export function StudentWorkspace({
               <p>Build a profile that reflects the experience you bring.</p>
             </div>
             <span className="profile-overview-mark" aria-hidden="true">
-              ✦
+              <SparkleIcon size={24} />
             </span>
           </div>
           <p className="privacy-note">
-            <span aria-hidden="true">◈ &nbsp;</span> Your evidence stays
-            private. Review extracted mentions before confirming them.
+            <span aria-hidden="true">
+              <ShieldIcon size={16} />
+            </span>{" "}
+            Your evidence stays private. Review extracted mentions before
+            confirming them.
           </p>
           <div className="profile-setup-grid">
             <section
@@ -444,7 +552,7 @@ export function StudentWorkspace({
               aria-labelledby="resume-card-title"
             >
               <div className="profile-card-icon" aria-hidden="true">
-                ▧
+                <DocumentIcon size={18} />
               </div>
               <p className="profile-card-kicker">01 / YOUR EXPERIENCE</p>
               <h3 id="resume-card-title">Add your resume.</h3>
@@ -465,11 +573,35 @@ export function StudentWorkspace({
                 <button disabled={busy}>Upload and process</button>
               </form>
               {resumes.length > 0 && (
-                <p className="version-note">
-                  Active resume version:{" "}
-                  {resumes.find((item) => item.active)?.version ?? "none"} ·{" "}
-                  {resumes.length} preserved version(s)
-                </p>
+                <>
+                  <p className="version-note">
+                    Active resume version:{" "}
+                    {resumes.find((item) => item.active)?.version ?? "none"} ·{" "}
+                    {resumes.length} preserved version(s)
+                  </p>
+                  <ul className="resume-version-list">
+                    {resumes.map((item) => (
+                      <li key={item.resume_id}>
+                        <div>
+                          <strong>{item.original_filename}</strong>
+                          <small>
+                            v{item.version} ·{" "}
+                            {item.active ? "Active" : "Archived"}
+                          </small>
+                        </div>
+                        <button
+                          type="button"
+                          className="resume-delete-btn"
+                          disabled={busy}
+                          aria-label={`Delete ${item.original_filename} version ${item.version}`}
+                          onClick={() => void removeResume(item.resume_id)}
+                        >
+                          <TrashIcon size={14} />
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </>
               )}
             </section>
             <section
@@ -477,7 +609,7 @@ export function StudentWorkspace({
               aria-labelledby="role-card-title"
             >
               <div className="profile-card-icon" aria-hidden="true">
-                ◇
+                <CompassIcon size={18} />
               </div>
               <p className="profile-card-kicker">02 / YOUR DIRECTION</p>
               <h3 id="role-card-title">Choose a direction.</h3>
@@ -521,19 +653,52 @@ export function StudentWorkspace({
           </div>
           {evidence.length > 0 && (
             <div className="review">
-              <p className="profile-card-kicker">YOUR EVIDENCE / REVIEW</p>
-              <h3>Review detected evidence</h3>
-              <p className="profile-review-intro">
-                Confirm or correct what belongs in your profile.
-              </p>
+              <div className="review-header">
+                <div>
+                  <p className="profile-card-kicker">YOUR EVIDENCE / REVIEW</p>
+                  <h3>Review detected evidence</h3>
+                  <p className="profile-review-intro">
+                    Confirm or correct what belongs in your profile.
+                  </p>
+                </div>
+                <div
+                  className="review-filters"
+                  role="group"
+                  aria-label="Filter evidence"
+                >
+                  {(
+                    [
+                      ["ALL", `All (${evidence.length})`],
+                      ["EXTRACTED", `Pending (${extractedCount})`],
+                      ["CONFIRMED", `Confirmed (${confirmedCount})`],
+                      ["REJECTED", `Rejected (${rejectedCount})`],
+                    ] as const
+                  ).map(([key, label]) => (
+                    <button
+                      key={key}
+                      type="button"
+                      className={evidenceFilter === key ? "active" : ""}
+                      onClick={() => setEvidenceFilter(key)}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
               <ul>
-                {evidence.map((item) => (
+                {filteredEvidence.map((item) => (
                   <li key={item.evidence_id}>
                     <div>
-                      <strong>{item.skill_name ?? item.raw_text}</strong>
+                      <div className="review-item-title">
+                        <strong>{item.skill_name ?? item.raw_text}</strong>
+                        <span
+                          className={`evidence-pill ${item.verification_status.toLowerCase()}`}
+                        >
+                          {item.verification_status}
+                        </span>
+                      </div>
                       <small>
-                        {item.section} · {item.normalization_status} ·{" "}
-                        {item.verification_status}
+                        {item.section} · {item.normalization_status}
                       </small>
                       <p>{item.evidence_text}</p>
                     </div>
@@ -575,7 +740,9 @@ export function StudentWorkspace({
           )}
           {evidenceReady && evidence.length === 0 && (
             <div className="profile-evidence-empty">
-              <span aria-hidden="true">✧</span>
+              <span aria-hidden="true">
+                <SparkleIcon size={20} />
+              </span>
               <div>
                 <strong>
                   {resumes.some((resume) => resume.active)
@@ -592,10 +759,38 @@ export function StudentWorkspace({
           )}
           {gap && (
             <div className="gap-results">
-              <h3>Evidence against this role</h3>
-              <p>
-                {gap.rule_version} · {gap.knowledge_dataset_version}
-              </p>
+              <div className="gap-header">
+                <div>
+                  <p className="profile-card-kicker">GAP COVERAGE</p>
+                  <h3>Evidence against this role</h3>
+                  <p>
+                    {gap.rule_version} · {gap.knowledge_dataset_version}
+                  </p>
+                </div>
+                {gapTotal > 0 && (
+                  <div className="gap-summary-pills">
+                    <span className="pill-supported">
+                      {gapSupported} Supported
+                    </span>
+                    <span className="pill-partial">{gapPartial} Partial</span>
+                    <span className="pill-unverified">
+                      {gapUnverified} Unverified
+                    </span>
+                  </div>
+                )}
+              </div>
+              {gapTotal > 0 && (
+                <div className="gap-coverage-bar" aria-hidden="true">
+                  <span
+                    className="bar-supported"
+                    style={{ width: `${(gapSupported / gapTotal) * 100}%` }}
+                  />
+                  <span
+                    className="bar-partial"
+                    style={{ width: `${(gapPartial / gapTotal) * 100}%` }}
+                  />
+                </div>
+              )}
               <ul>
                 {gap.items.map((item) => (
                   <li key={item.skill_id}>
@@ -623,18 +818,36 @@ export function StudentWorkspace({
         (singlePractice ? (
           <InterviewPractice
             token={token}
-            onClose={() => setInterviewOpen(false)}
+            onClose={() => {
+              setInterviewOpen(false);
+              pushHash(
+                dashboardView === "home" ? "#dashboard" : `#${dashboardView}`,
+              );
+            }}
           />
         ) : (
           <StructuredInterview
             token={token}
             displayName={profile?.display_name}
-            onClose={() => setInterviewOpen(false)}
+            onClose={() => {
+              setInterviewOpen(false);
+              pushHash(
+                dashboardView === "home" ? "#dashboard" : `#${dashboardView}`,
+              );
+            }}
             onSinglePractice={() => setSinglePractice(true)}
           />
         ))}
       {historyOpen && (
-        <InterviewHistory token={token} onClose={() => setHistoryOpen(false)} />
+        <InterviewHistory
+          token={token}
+          onClose={() => {
+            setHistoryOpen(false);
+            pushHash(
+              dashboardView === "home" ? "#dashboard" : `#${dashboardView}`,
+            );
+          }}
+        />
       )}
     </>
   );

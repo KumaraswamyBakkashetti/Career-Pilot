@@ -6,6 +6,7 @@ import {
   type Entity,
   type RelationsPage,
 } from "../api/knowledge";
+import { CompassIcon } from "./ui/Icons";
 
 type RolesState =
   | { kind: "loading" }
@@ -72,7 +73,7 @@ export function KnowledgeExplorer() {
   return (
     <section className="knowledge-panel" aria-labelledby="knowledge-title">
       <div className="knowledge-mark" aria-hidden="true">
-        ◇
+        <CompassIcon size={20} />
       </div>
       <p className="eyebrow">YOUR DIRECTION / EXPLORE</p>
       <h2 id="knowledge-title">Explore a learning profile</h2>

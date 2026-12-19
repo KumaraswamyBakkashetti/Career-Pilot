@@ -74,14 +74,10 @@ def test_auth_review_and_wav_validation(
             "transcript": "corrected",
             "confirmed_reviewed": False,
         }
-        assert (
-            client.post("/api/v1/interview/evaluate", json=payload).status_code == 422
-        )
+        assert client.post("/api/v1/interview/evaluate", json=payload).status_code == 422
         payload["confirmed_reviewed"] = True
         assert (
-            client.post("/api/v1/interview/evaluate", json=payload).json()[
-                "reviewed_transcript"
-            ]
+            client.post("/api/v1/interview/evaluate", json=payload).json()["reviewed_transcript"]
             == "corrected"
         )
         followup_payload = {**payload, "current_question": "Index?", "history": []}
@@ -98,3 +94,30 @@ def test_auth_review_and_wav_validation(
         )
         assert followup.status_code == 200
         assert followup.json()["question"] == "Why?"
+
+
+def test_transcribe_preview_mode_forwards_mode(
+    settings: Any, probes: dict[str, Probe], monkeypatch: Any
+) -> None:
+    app = create_app(settings, dict(probes))
+    seen: list[str] = []
+    with TestClient(app) as client:
+        app.dependency_overrides[identity] = lambda: StudentIdentity(
+            student_id="student_" + "a" * 32
+        )
+        monkeypatch.setattr(
+            service,
+            "transcribe",
+            lambda content, hints="", mode="final": (
+                seen.append(mode),
+                {"transcript": "preview text"},
+            )[1],
+        )
+        response = client.post(
+            "/api/v1/interview/transcribe",
+            data={"hints": "Python", "mode": "preview"},
+            files={"file": ("x.wav", wav_bytes(), "audio/wav")},
+        )
+        assert response.status_code == 200
+        assert response.json() == {"transcript": "preview text"}
+        assert seen == ["preview"]

@@ -3,6 +3,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { StructuredInterview } from "./StructuredInterview";
 import {
   getStructuredContext,
+  getStructuredFeedback,
   getStructuredNext,
   transcribeInterview,
   createInterviewSession,
@@ -12,6 +13,7 @@ import {
 
 vi.mock("../api/interview", () => ({
   getStructuredContext: vi.fn(),
+  getStructuredFeedback: vi.fn(),
   getStructuredNext: vi.fn(),
   transcribeInterview: vi.fn(),
   createInterviewSession: vi.fn(),
@@ -78,6 +80,29 @@ beforeEach(() => {
     created_at: "2026-01-01",
     updated_at: "2026-01-01",
   });
+  vi.mocked(getStructuredFeedback).mockResolvedValue({
+    model: "qwen2.5:1.5b",
+    categories: [
+      {
+        key: "introduction",
+        label: "Self-introduction",
+        basis: "Transcript-based practice estimate",
+        score: 8,
+        evidence: "A spoken answer",
+        recommendation: "Keep sharing concrete examples.",
+      },
+    ],
+    readiness: {
+      overall_score: 8.0,
+      overall_percent: 80,
+      level: "Interview-ready",
+      summary: "Strong clarity across completed rounds.",
+      rounds_completed: 4,
+      total_rounds: 4,
+      strengths: ["Self-introduction"],
+      focus_areas: [],
+    },
+  });
 });
 
 it("saves completed answers when the interview ends early", async () => {
@@ -125,7 +150,7 @@ it("saves completed answers when the interview ends early", async () => {
   await screen.findByText(
     "Spoken: Hello, Kumaraswamy. I'm your AI interviewer for this session. Take your time and feel free to speak naturally. Introduce yourself?",
   );
-  expect(screen.getByText("Start delay: 2500")).toBeInTheDocument();
+  expect(screen.getByText("Start delay: 450")).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Finish test answer" }));
   await waitFor(() =>
     expect(transcribeInterview).toHaveBeenCalledWith(
@@ -134,7 +159,7 @@ it("saves completed answers when the interview ends early", async () => {
       "Kumaraswamy, Tablex, Zeta Global",
     ),
   );
-  await screen.findByText("Spoken: Thank you for sharing. Why backend?");
+  await screen.findByText("Spoken: Why backend?");
   expect(screen.getByText("Start delay: 0")).toBeInTheDocument();
   fireEvent.click(
     screen.getByRole("button", { name: /End interview & view results/ }),
@@ -203,10 +228,18 @@ it("uses the selected role and resume and advances through every voice round", a
     ),
   );
   fireEvent.click(start);
+  const expectedSpoken = (index: number) => {
+    if (index === 1)
+      return "Spoken: Hello. I'm your AI interviewer for this session. Take your time and feel free to speak naturally. Question 1?";
+    if (index === 3)
+      return "Spoken: Let's talk about your project experience. Question 3?";
+    if (index === 5)
+      return "Spoken: Now let's cover technical concepts for Backend Developer. Question 5?";
+    if (index === 7) return "Spoken: For our final round: Question 7?";
+    return `Spoken: Question ${index}?`;
+  };
   for (let index = 1; index <= 8; index++) {
-    await screen.findByText(
-      `Spoken: ${index === 1 ? "Hello. I'm your AI interviewer for this session. Take your time and feel free to speak naturally. " : "Thank you for sharing. "}Question ${index}?`,
-    );
+    await screen.findByText(expectedSpoken(index));
     fireEvent.click(screen.getByRole("button", { name: "Finish test answer" }));
   }
   expect(
@@ -214,6 +247,8 @@ it("uses the selected role and resume and advances through every voice round", a
       name: /Your interview, in perspective/,
     }),
   ).toBeInTheDocument();
+  expect(await screen.findByText("8.0")).toBeInTheDocument();
+  expect(screen.getByText(/Interview-ready/)).toBeInTheDocument();
   expect(
     screen.queryByRole("button", { name: /Explore research feedback/ }),
   ).not.toBeInTheDocument();
@@ -270,8 +305,14 @@ it("shows the live preview and uses the finalized transcript for the next questi
   );
   fireEvent.click(screen.getByRole("button", { name: "Preview test answer" }));
   expect(await screen.findByText("I built an API")).toBeInTheDocument();
+  expect(transcribeInterview).toHaveBeenCalledWith(
+    "token",
+    expect.any(File),
+    "",
+    "preview",
+  );
   fireEvent.click(screen.getByRole("button", { name: "Finish test answer" }));
-  await screen.findByText("Spoken: Thank you for sharing. What did you build?");
+  await screen.findByText("Spoken: What did you build?");
   expect(vi.mocked(getStructuredNext).mock.calls[1]?.[3][0]?.answer).toBe(
     "I built an API with Python",
   );
@@ -324,7 +365,7 @@ it("keeps the completed answer when generation fails and retries without duplica
     await screen.findByRole("button", { name: "Retry next question" }),
   );
   expect(
-    await screen.findByText("Spoken: Thank you for sharing. Why this role?"),
+    await screen.findByText("Spoken: Why this role?"),
   ).toBeInTheDocument();
   const calls = vi.mocked(getStructuredNext).mock.calls;
   expect(calls[1]?.[3]).toHaveLength(1);

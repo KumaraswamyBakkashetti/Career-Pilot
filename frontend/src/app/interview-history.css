@@ -3,45 +3,68 @@
   inset: 0;
   z-index: 105;
   overflow: auto;
-  background: #11172e;
-  color: #f8f5ef;
-  font-family: Inter, "Segoe UI", sans-serif;
+  background:
+    radial-gradient(
+      circle at 80% 8%,
+      rgba(110, 245, 191, 0.08),
+      transparent 40%
+    ),
+    radial-gradient(
+      circle at 20% 20%,
+      rgba(124, 117, 255, 0.12),
+      transparent 45%
+    ),
+    var(--cp-ink-900);
+  color: var(--cp-text-light);
+  font-family: var(--cp-font-sans);
+}
+.history-screen :focus-visible {
+  outline: 2px solid var(--cp-focus-dark);
+  outline-offset: 3px;
 }
 .history-wrap {
   max-width: 980px;
   margin: auto;
   padding: clamp(24px, 6vw, 72px);
+  animation: cp-rise 380ms var(--cp-ease-spring) both;
 }
 .history-screen button {
   cursor: pointer;
   border: 0;
-  border-radius: 8px;
-  padding: 12px 16px;
-  color: #132738;
-  background: #a8f5d1;
+  border-radius: 9px;
+  padding: 11px 16px;
+  color: var(--cp-ink-900);
+  background: var(--cp-mint-400);
+  font-weight: 600;
+  transition:
+    transform 160ms var(--cp-ease-spring),
+    background-color 160ms ease;
+}
+.history-screen button:hover:not(:disabled) {
+  transform: translateY(-1px);
+  background: var(--cp-mint-300);
 }
 .history-screen > div > button {
   background: transparent;
-  color: #b7c3df;
+  color: var(--cp-text-light-muted);
   padding: 0;
 }
 .history-kicker {
-  color: #a8f5d1 !important;
-  font-size: 10px;
-  letter-spacing: 2px;
-  margin-top: 50px;
+  color: var(--cp-mint-400) !important;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1.8px;
+  margin-top: 44px;
 }
 .history-screen h1 {
-  font:
-    46px Georgia,
-    serif;
+  font: 46px var(--cp-font-display);
   margin: 10px 0 15px;
 }
 .history-screen h1 span {
-  color: #a8f5d1;
+  color: var(--cp-mint-400);
 }
 .history-screen p {
-  color: #aebad2;
+  color: var(--cp-text-light-muted);
   line-height: 1.6;
 }
 .history-list {
@@ -54,10 +77,20 @@
   justify-content: space-between;
   gap: 20px;
   align-items: center;
-  background: #1b2642;
-  border: 1px solid #ffffff1c;
-  padding: 20px;
-  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--cp-border-dark);
+  padding: 20px 22px;
+  border-radius: 14px;
+  animation: cp-rise 380ms var(--cp-ease-spring) both;
+  transition:
+    transform 180ms var(--cp-ease-spring),
+    border-color 180ms ease,
+    background-color 180ms ease;
+}
+.history-list article:hover {
+  transform: translateY(-2px);
+  border-color: var(--cp-border-mint);
+  background: rgba(255, 255, 255, 0.06);
 }
 .history-list article h2 {
   font:

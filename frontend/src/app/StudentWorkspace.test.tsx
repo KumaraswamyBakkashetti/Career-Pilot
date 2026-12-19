@@ -104,6 +104,8 @@ it("runs the visible auth, evidence review, role and gap workflow", async () => 
         };
       } else if (url.endsWith("/student/resumes") && method === "POST") {
         body = resume;
+      } else if (url.includes("/student/resumes/") && method === "DELETE") {
+        status = 204;
       } else if (url.endsWith("/student/resumes")) {
         body = [resume];
       } else if (url.includes("/evidence/") && method === "PUT") {
@@ -130,7 +132,9 @@ it("runs the visible auth, evidence review, role and gap workflow", async () => 
       } else {
         throw new Error(`Unexpected request: ${method} ${url}`);
       }
-      return new Response(JSON.stringify(body), { status });
+      return status === 204
+        ? new Response(null, { status })
+        : new Response(JSON.stringify(body), { status });
     }),
   );
 
@@ -178,8 +182,12 @@ it("runs the visible auth, evidence review, role and gap workflow", async () => 
     screen.getByRole("button", { name: "Run evidence gap analysis" }),
   );
   expect(await screen.findByText("SUPPORTED")).toBeInTheDocument();
+  expect(screen.getByText("1 Supported")).toBeInTheDocument();
   expect(
     screen.getByText("Supported by confirmed direct evidence."),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByRole("button", { name: "Delete synthetic.pdf version 1" }),
   ).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Practice interviews" }));
   fireEvent.click(

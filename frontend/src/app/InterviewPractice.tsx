@@ -62,6 +62,8 @@ export function InterviewPractice({
   const [recorderKey, setRecorderKey] = useState(0);
   const [error, setError] = useState("");
   const [voiceStatus, setVoiceStatus] = useState<VoiceStatus>("idle");
+  const [liveTranscript, setLiveTranscript] = useState("");
+  const [liveUnavailable, setLiveUnavailable] = useState(false);
   const [processingStep, setProcessingStep] = useState<
     "transcribing" | "thinking" | null
   >(null);
@@ -85,9 +87,25 @@ export function InterviewPractice({
     setFile(value);
     setTranscript("");
     setHasTranscript(false);
+    setLiveTranscript("");
+    setLiveUnavailable(false);
     setReviewed(false);
     setFeedback(null);
     setError("");
+  }
+
+  async function updateLiveTranscript(previewFile: File): Promise<string> {
+    try {
+      const text = await transcribeInterview(token, previewFile, "", "preview");
+      if (text) setLiveTranscript(text);
+      setLiveUnavailable(false);
+      return text;
+    } catch (failure) {
+      if (!(failure instanceof ApiError && failure.code === "INTERVIEW_BUSY")) {
+        setLiveUnavailable(true);
+      }
+      return "";
+    }
   }
 
   useEffect(() => {
@@ -424,6 +442,9 @@ export function InterviewPractice({
                 key={recorderKey}
                 autoStart={autoStart}
                 onStatusChange={setVoiceStatus}
+                onLiveFile={updateLiveTranscript}
+                onLiveTranscript={setLiveTranscript}
+                onLiveError={() => setLiveUnavailable(true)}
                 onAbort={() => {
                   if (conversationActive.current) {
                     conversationId.current += 1;
@@ -641,24 +662,30 @@ export function InterviewPractice({
               </div>
             </div>
             <div className="studio-transcript-header">
-              <h4>Conversation transcript</h4>
-              <span>AFTER EACH ANSWER</span>
+              <h4>Live transcript</h4>
+              <span>
+                {voiceStatus === "recording" ? "● LISTENING" : "SESSION"}
+              </span>
             </div>
             <p className="studio-transcript-note">
-              Your answers appear here after transcription. They may need
-              corrections.
+              {liveUnavailable
+                ? "Live preview is unavailable. Your answer will be transcribed when you finish."
+                : "Words appear in short updates while you speak and may change when finalized."}
             </p>
             <div className="studio-conversation">
-              {turns.length === 0 && !hasTranscript && (
-                <div className="studio-empty">
-                  <span>✧</span>
-                  <strong>Your conversation starts here</strong>
-                  <p>
-                    Answer the first question and your transcript will appear
-                    here.
-                  </p>
-                </div>
-              )}
+              {turns.length === 0 &&
+                !hasTranscript &&
+                voiceStatus !== "recording" &&
+                !liveTranscript && (
+                  <div className="studio-empty">
+                    <span>✧</span>
+                    <strong>Your conversation starts here</strong>
+                    <p>
+                      Answer the first question and your transcript will appear
+                      here.
+                    </p>
+                  </div>
+                )}
               {turns.map((turn, index) => (
                 <div className="studio-turn" key={index}>
                   <div className="studio-speaker">
@@ -687,6 +714,19 @@ export function InterviewPractice({
                   </button>
                 </div>
               ))}
+              {voiceStatus === "recording" && (
+                <div className="studio-turn">
+                  <div className="studio-speaker studio-you">
+                    <span>●</span> YOU
+                  </div>
+                  <p
+                    className="studio-answer-bubble live-answer"
+                    aria-live="polite"
+                  >
+                    {liveTranscript || "Listening for your answer…"}
+                  </p>
+                </div>
+              )}
               {hasTranscript && transcript && !busy && (
                 <div className="studio-turn">
                   <div className="studio-speaker studio-you">

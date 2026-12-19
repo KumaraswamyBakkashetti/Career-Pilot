@@ -15,6 +15,8 @@ export function InterviewRecorder({
   onAbort,
   onStatusChange,
   onLiveFile,
+  onLiveTranscript,
+  onElapsedChange,
   onLevelChange,
   onLiveError,
   finishRequested = 0,
@@ -28,7 +30,9 @@ export function InterviewRecorder({
   onSessionStart?: () => void;
   onAbort?: () => void;
   onStatusChange?: (status: VoiceStatus) => void;
-  onLiveFile?: (file: File) => Promise<void>;
+  onLiveFile?: (file: File) => Promise<string | void>;
+  onLiveTranscript?: (text: string) => void;
+  onElapsedChange?: (seconds: number) => void;
   onLevelChange?: (level: number) => void;
   onLiveError?: () => void;
   finishRequested?: number;
@@ -42,6 +46,8 @@ export function InterviewRecorder({
   const silenceTimer = useRef<ReturnType<typeof setInterval> | null>(null);
   const speechTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const monitor = useRef<AudioContext | null>(null);
+  const processorNode = useRef<ScriptProcessorNode | null>(null);
+  const muteNode = useRef<GainNode | null>(null);
   const speaking = useRef(false);
   const liveBusy = useRef(false);
   const mounted = useRef(true);
@@ -63,6 +69,10 @@ export function InterviewRecorder({
       if (timer.current) clearTimeout(timer.current);
       if (silenceTimer.current) clearInterval(silenceTimer.current);
       if (speechTimer.current) clearTimeout(speechTimer.current);
+      processorNode.current?.disconnect?.();
+      processorNode.current = null;
+      muteNode.current?.disconnect?.();
+      muteNode.current = null;
       if (monitor.current) void monitor.current.close();
       if (speaking.current) {
         speaking.current = false;
@@ -102,6 +112,11 @@ export function InterviewRecorder({
       recorder.current = instance;
       const chunks: Blob[] = [];
       const liveSamples: Float32Array[] = [];
+      let captureSampleRate = 16000;
+      let committedOffset = 0;
+      let committedText = "";
+      let lastSpeech = 0;
+      let stopped = false;
       let failed = false;
       let liveTask: Promise<void> = Promise.resolve();
       instance.ondataavailable = (event) => {
@@ -111,22 +126,40 @@ export function InterviewRecorder({
         failed = true;
       };
       instance.onstop = async () => {
+        stopped = true;
         if (timer.current) clearTimeout(timer.current);
         if (silenceTimer.current) clearInterval(silenceTimer.current);
+        processorNode.current?.disconnect?.();
+        processorNode.current = null;
+        muteNode.current?.disconnect?.();
+        muteNode.current = null;
         if (monitor.current) void monitor.current.close();
         monitor.current = null;
         media.getTracks().forEach((track) => track.stop());
         stream.current = null;
         recorder.current = null;
         onLevelChange?.(0);
+        onElapsedChange?.(0);
         if (!mounted.current) return;
         setStatus("processing");
         try {
-          if (failed || !chunks.length) throw new Error("Recording failed");
-          const file = await toPcmWav(
-            new Blob(chunks, { type: instance.mimeType }),
-          );
+          if (failed || (!chunks.length && !liveSamples.length))
+            throw new Error("Recording failed");
           await liveTask;
+          let file: File;
+          if (liveSamples.length) {
+            try {
+              file = await samplesToPcmWav(liveSamples, captureSampleRate);
+            } catch {
+              file = await toPcmWav(
+                new Blob(chunks, { type: instance.mimeType }),
+              );
+            }
+          } else {
+            file = await toPcmWav(
+              new Blob(chunks, { type: instance.mimeType }),
+            );
+          }
           if (mounted.current) onFile(file);
         } catch {
           if (mounted.current)
@@ -148,6 +181,10 @@ export function InterviewRecorder({
         try {
           const audio = new AudioContext();
           monitor.current = audio;
+          if (audio.state === "suspended") {
+            await audio.resume();
+          }
+          captureSampleRate = audio.sampleRate;
           const input = audio.createMediaStreamSource(media);
           const analyser = audio.createAnalyser();
           analyser.fftSize = 1024;
@@ -157,33 +194,56 @@ export function InterviewRecorder({
             const processor = audio.createScriptProcessor(4096, 1, 1);
             const mute = audio.createGain();
             mute.gain.value = 0;
+            processorNode.current = processor;
+            muteNode.current = mute;
             input.connect(processor);
             processor.connect(mute);
             mute.connect(audio.destination);
-            let lastPreview = Date.now();
+            let lastPreviewFinished = Date.now();
             processor.onaudioprocess = (event) => {
-              if (instance.state !== "recording") return;
+              if (instance.state !== "recording" || stopped) return;
               liveSamples.push(
                 new Float32Array(event.inputBuffer.getChannelData(0)),
               );
-              if (Date.now() - lastPreview < 2500 || liveBusy.current) return;
-              lastPreview = Date.now();
+              const now = Date.now();
+              if (now - lastPreviewFinished < 1200 || liveBusy.current) return;
+              const endOffset = liveSamples.length;
+              if (endOffset <= committedOffset) return;
+              const snapshot = liveSamples.slice(committedOffset, endOffset);
+              const pauseReady =
+                (lastSpeech > 0 &&
+                  now - lastSpeech >= 850 &&
+                  endOffset - committedOffset >= 4) ||
+                endOffset - committedOffset >= 40;
               liveBusy.current = true;
-              const snapshot = [...liveSamples];
-              liveTask = samplesToPcmWav(snapshot, audio.sampleRate)
+              liveTask = samplesToPcmWav(snapshot, captureSampleRate)
                 .then((file) =>
-                  mounted.current ? onLiveFile(file) : undefined,
+                  mounted.current && !stopped ? onLiveFile(file) : undefined,
                 )
+                .then((partial) => {
+                  if (!mounted.current || stopped) return;
+                  if (typeof partial === "string") {
+                    const trimmed = partial.trim();
+                    const combined = [committedText, trimmed]
+                      .filter(Boolean)
+                      .join(" ");
+                    onLiveTranscript?.(combined);
+                    if (pauseReady && trimmed) {
+                      committedText = combined;
+                      committedOffset = endOffset;
+                    }
+                  }
+                })
                 .catch(() => {
-                  if (mounted.current) onLiveError?.();
+                  if (mounted.current && !stopped) onLiveError?.();
                 })
                 .finally(() => {
+                  lastPreviewFinished = Date.now();
                   liveBusy.current = false;
                 });
             };
           }
           const samples = new Float32Array(analyser.fftSize);
-          let lastSpeech = 0;
           let noiseFloor = 0.006;
           const started = Date.now();
           silenceTimer.current = setInterval(() => {
@@ -195,6 +255,7 @@ export function InterviewRecorder({
             const now = Date.now();
             const level = Math.sqrt(sum / samples.length);
             onLevelChange?.(Math.min(1, level * 12));
+            onElapsedChange?.(Math.floor((now - started) / 1000));
             if (!lastSpeech && now - started < 800) {
               noiseFloor = Math.min(0.018, Math.max(noiseFloor, level));
             }

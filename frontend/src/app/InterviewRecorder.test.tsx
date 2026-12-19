@@ -247,3 +247,139 @@ it("speaks the question before listening and completes the answer", async () => 
   await waitFor(() => expect(onFile).toHaveBeenCalledWith(wav));
   expect(stopTrack).toHaveBeenCalled();
 });
+
+it("commits live transcript chunks across pauses without re-transcribing prior audio", async () => {
+  vi.stubGlobal("navigator", {
+    mediaDevices: {
+      getUserMedia: vi
+        .fn()
+        .mockResolvedValue({ getTracks: () => [{ stop: vi.fn() }] }),
+    },
+  });
+  let processAudio!: (event: {
+    inputBuffer: { getChannelData: () => Float32Array };
+  }) => void;
+  let onTick!: () => void;
+  const origSetInterval = globalThis.setInterval;
+  vi.spyOn(globalThis, "setInterval").mockImplementation(((
+    fn: TimerHandler,
+    ms?: number,
+  ) => {
+    if (ms === 100 && typeof fn === "function") {
+      onTick = fn as () => void;
+      return 1 as unknown as ReturnType<typeof setInterval>;
+    }
+    return origSetInterval(fn, ms);
+  }) as typeof setInterval);
+  vi.spyOn(globalThis, "clearInterval").mockImplementation(() => {});
+
+  let sampleLevel = 0.05;
+  class Audio {
+    sampleRate = 16000;
+    destination = {};
+    createMediaStreamSource() {
+      return { connect() {} };
+    }
+    createAnalyser() {
+      return {
+        fftSize: 4,
+        getFloatTimeDomainData(buf: Float32Array) {
+          buf.fill(sampleLevel);
+        },
+      };
+    }
+    createScriptProcessor() {
+      return {
+        connect() {},
+        set onaudioprocess(fn: typeof processAudio) {
+          processAudio = fn;
+        },
+      };
+    }
+    createGain() {
+      return { gain: { value: 1 }, connect() {} };
+    }
+    close() {
+      return Promise.resolve();
+    }
+  }
+  vi.stubGlobal("AudioContext", Audio);
+  vi.stubGlobal("OfflineAudioContext", class {});
+  class FakeRecorder {
+    state = "inactive";
+    mimeType = "audio/webm";
+    ondataavailable: ((event: { data: Blob }) => void) | null = null;
+    onstop: (() => void) | null = null;
+    start() {
+      this.state = "recording";
+    }
+    stop() {
+      this.state = "inactive";
+      this.ondataavailable?.({ data: new Blob(["final"]) });
+      this.onstop?.();
+    }
+  }
+  vi.stubGlobal("MediaRecorder", FakeRecorder);
+  class Utterance {
+    onend: (() => void) | null = null;
+    onstart: (() => void) | null = null;
+    lang = "";
+  }
+  vi.stubGlobal("SpeechSynthesisUtterance", Utterance);
+  vi.stubGlobal("speechSynthesis", {
+    speak: (u: Utterance) => u.onend?.(),
+    cancel: vi.fn(),
+  });
+  const wav = new File(["wave"], "answer.wav", { type: "audio/wav" });
+  vi.mocked(samplesToPcmWav).mockResolvedValue(wav);
+  const onLiveFile = vi
+    .fn()
+    .mockResolvedValueOnce("First sentence")
+    .mockResolvedValueOnce("second sentence");
+  const onLiveTranscript = vi.fn();
+  let now = 1000;
+  vi.spyOn(Date, "now").mockImplementation(() => now);
+  render(
+    <InterviewRecorder
+      disabled={false}
+      questionText="Tell me about yourself?"
+      onRecording={vi.fn()}
+      onFile={vi.fn()}
+      onLiveFile={onLiveFile}
+      onLiveTranscript={onLiveTranscript}
+    />,
+  );
+  fireEvent.click(
+    screen.getByRole("button", { name: "Start voice interview" }),
+  );
+  await screen.findByRole("button", { name: "Done speaking" });
+  // Simulate speech, then accumulate 3 chunks during pause before crossing the 1500ms preview interval.
+  now += 500;
+  onTick();
+  sampleLevel = 0.0;
+  for (let i = 0; i < 3; i++) {
+    now += 100;
+    processAudio({
+      inputBuffer: { getChannelData: () => new Float32Array([0.1]) },
+    });
+  }
+  now += 1200;
+  processAudio({
+    inputBuffer: { getChannelData: () => new Float32Array([0.1]) },
+  });
+  await waitFor(() =>
+    expect(onLiveTranscript).toHaveBeenCalledWith("First sentence"),
+  );
+  expect(vi.mocked(samplesToPcmWav).mock.calls[0]?.[0]).toHaveLength(4);
+  // Next speech chunk should only transcribe the 5th chunk, appended to "First sentence".
+  now += 1600;
+  processAudio({
+    inputBuffer: { getChannelData: () => new Float32Array([0.2]) },
+  });
+  await waitFor(() =>
+    expect(onLiveTranscript).toHaveBeenCalledWith(
+      "First sentence second sentence",
+    ),
+  );
+  expect(vi.mocked(samplesToPcmWav).mock.calls[1]?.[0]).toHaveLength(1);
+});
