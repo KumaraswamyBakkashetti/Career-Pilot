@@ -27,6 +27,8 @@ class JsonFormatter(logging.Formatter):
             "category",
             "operation",
             "result_count",
+            "outcome",
+            "waited_ms",
         ):
             if hasattr(record, field):
                 payload[field] = getattr(record, field)

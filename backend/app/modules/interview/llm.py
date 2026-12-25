@@ -4,11 +4,10 @@ import json
 import urllib.error
 import urllib.request
 from dataclasses import dataclass
-from time import perf_counter
 from typing import Any
 
 from app.core.errors import ApplicationError
-from app.core.metrics import metrics
+from app.core.tracing import timed
 
 DEFAULT_LLM_URL = "http://127.0.0.1:11434"
 MAX_RESPONSE_BYTES = 65536
@@ -57,16 +56,11 @@ class LanguageModel:
         )
         # Interview text is private: never route it through an environment proxy.
         opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-        start = perf_counter()
-        outcome = "ok"
         try:
-            with opener.open(request, timeout=timeout) as response:
+            with timed("language_model"), opener.open(request, timeout=timeout) as response:
                 raw = response.read(MAX_RESPONSE_BYTES + 1)
         except (urllib.error.URLError, TimeoutError, OSError) as exc:
-            outcome = "unavailable"
             raise ApplicationError("INTERVIEW_LLM_UNAVAILABLE") from exc
-        finally:
-            metrics.observe("careerpilot_llm_seconds", perf_counter() - start, outcome=outcome)
         if len(raw) > MAX_RESPONSE_BYTES:
             raise ValueError("Response too large")
         try:

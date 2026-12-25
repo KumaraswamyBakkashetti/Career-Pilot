@@ -10,6 +10,7 @@ from typing import Any, Protocol
 
 from app.core.errors import ApplicationError
 from app.core.metrics import metrics
+from app.core.tracing import trace
 
 LEASE_SECONDS = 60
 MAX_ATTEMPTS = 4
@@ -23,6 +24,7 @@ class Job:
     payload: dict[str, Any]
     attempts: int
     owner: str
+    request_id: str | None = None  # The request that asked for this work.
 
 
 class JobQueue(Protocol):
@@ -111,45 +113,59 @@ class JobWorker:
         job = await self.queue.claim(list(self.handlers), LEASE_SECONDS)
         if job is None:
             return False
+        with trace(job.request_id) as timings:
+            start = perf_counter()
+            outcome = "released"
+            try:
+                outcome = await self._run(job)
+            finally:
+                duration = perf_counter() - start
+                metrics.count("careerpilot_jobs_total", kind=job.kind, outcome=outcome)
+                metrics.observe("careerpilot_job_seconds", duration, kind=job.kind)
+                self.logger.info(
+                    "job_finished",
+                    extra={
+                        "operation": job.kind,
+                        "outcome": outcome,
+                        "duration_ms": round(duration * 1000, 2),
+                        "waited_ms": timings.milliseconds(),
+                    },
+                )
+        return True
+
+    async def _run(self, job: Job) -> str:
         handler = self.handlers[job.kind]
         if job.attempts > MAX_ATTEMPTS:  # The process died repeatedly while running this job.
             await self._give_up(job, handler, "ATTEMPTS_EXHAUSTED")
-            return True
-        start = perf_counter()
+            return "failed"
 
         async def execute() -> None:
             await handler.run(job.payload)
 
         work = asyncio.create_task(execute())
         lease = asyncio.create_task(self._keep_lease(job, work))
-        outcome = "completed"
         try:
             await asyncio.wait({work})
             if work.cancelled():
-                outcome = "lease_lost"
-                return True
+                return "lease_lost"
             failure = work.exception()
             if failure is None:
                 await self.queue.complete(job)
-            elif not isinstance(failure, Exception):
+                return "completed"
+            if not isinstance(failure, Exception):
                 raise failure
-            elif job.attempts >= MAX_ATTEMPTS:
-                outcome = "failed"
+            if job.attempts >= MAX_ATTEMPTS:
                 await self._give_up(job, handler, error_code(failure))
-            else:
-                outcome = "retried"
-                await self.queue.retry(job, 2.0**job.attempts, error_code(failure))
-            return True
+                return "failed"
+            await self.queue.retry(job, 2.0**job.attempts, error_code(failure))
+            return "retried"
         except asyncio.CancelledError:
-            outcome = "released"
             work.cancel()
             with suppress(Exception):
                 await self.queue.release(job)  # Another replica can continue immediately.
             raise
         finally:
             lease.cancel()
-            metrics.count("careerpilot_jobs_total", kind=job.kind, outcome=outcome)
-            metrics.observe("careerpilot_job_seconds", perf_counter() - start, kind=job.kind)
 
     async def _give_up(self, job: Job, handler: JobHandler, error: str) -> None:
         await handler.failed(job.payload, error)

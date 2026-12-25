@@ -21,6 +21,9 @@ Application APIs live under `/api/v1`. Infrastructure diagnostics use unversione
 
 `POST /auth/register` and `POST /auth/token` issue short-lived bearer JWTs. All `/student` routes require that token and derive ownership exclusively from its signed subject. Private identifiers are opaque and every repository lookup also filters on the authenticated owner.
 
+- `PUT /auth/password` with `current_password` and `new_password`: signs out every other device and returns a new token
+- `POST /auth/password/forgot` with `email`: always 202, so it never reveals whether an account exists. Without a mail server it returns `MAIL_NOT_CONFIGURED`/503
+- `POST /auth/password/reset` with `token` and the new password: a link works once; otherwise `RESET_LINK_INVALID`/400
 - `GET|PUT /student/profile`
 - `POST|GET /student/resumes`
 - `POST /student/resumes/{id}/process`
@@ -91,6 +94,6 @@ Readiness HTTP 503 additionally retains its typed health payload:
 
 No validation-only test endpoint is shipped. Tests install temporary routes into isolated app factories to exercise real FastAPI validation and exception paths. Framework CORS preflight rejections follow the CORS middleware's HTTP 400 behavior, not the application error schema.
 
-`X-Request-ID` accepts only `[A-Za-z0-9_-]{1,64}`; otherwise a new 32-character UUID hex ID is generated. It appears in response headers, error payloads, request state and logs. It is correlation metadata, never authorization. CORS exposes it to permitted browser origins. Responses also carry `Cache-Control: no-store` and `X-Content-Type-Options: nosniff`.
+`X-Request-ID` accepts only `[A-Za-z0-9_-]{1,64}`; otherwise a new 32-character UUID hex ID is generated. It appears in response headers, error payloads, request state and logs. Background jobs keep the ID of the request that started them. It is correlation metadata, never authorization. CORS exposes it to permitted browser origins. Responses also carry `Cache-Control: no-store` and `X-Content-Type-Options: nosniff`.
 
 The frontend validates health, knowledge, and student bodies at runtime, not only via TypeScript assertions. It accepts readiness 503 as a reachable backend with unavailable dependencies. Other HTTP failures become normalized `ApiError` values, retaining status/code/request ID while suppressing raw error messages. Network failures, deadlines and cancellation have distinct codes. Private requests use an in-memory bearer token or the same-origin `HttpOnly` session cookie.

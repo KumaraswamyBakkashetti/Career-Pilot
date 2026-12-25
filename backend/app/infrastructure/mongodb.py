@@ -1,9 +1,29 @@
 from typing import Any
 
 from pymongo import AsyncMongoClient
+from pymongo.monitoring import (
+    CommandFailedEvent,
+    CommandListener,
+    CommandStartedEvent,
+    CommandSucceededEvent,
+)
 
 from app.core.config import Settings
 from app.core.errors import ApplicationError
+from app.core.tracing import record
+
+
+class CommandTimer(CommandListener):
+    """Durations only; commands and replies hold private data."""
+
+    def started(self, event: CommandStartedEvent) -> None:
+        return
+
+    def succeeded(self, event: CommandSucceededEvent) -> None:
+        record("mongodb", event.duration_micros / 1_000_000)
+
+    def failed(self, event: CommandFailedEvent) -> None:
+        record("mongodb", event.duration_micros / 1_000_000, "error")
 
 
 class MongoDBAdapter:
@@ -21,6 +41,7 @@ class MongoDBAdapter:
             timeoutMS=timeout_ms,
             maxPoolSize=20,
             appname="CareerPilot",
+            event_listeners=[CommandTimer()],
             tz_aware=True,  # Without this the API returned UTC times that looked local.
         )
 

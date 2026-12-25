@@ -4,6 +4,7 @@ import asyncio
 import json
 import threading
 import time
+from dataclasses import replace
 from datetime import UTC, datetime
 from typing import Any, cast
 
@@ -14,6 +15,8 @@ from pydantic import SecretStr, ValidationError
 from app.application.jobs import MAX_ATTEMPTS, Job, JobHandler, JobWorker
 from app.core.config import Settings
 from app.core.errors import ApplicationError
+from app.core.logging import JsonFormatter, request_id_context
+from app.core.tracing import timed
 from app.core.workpool import BoundedPool
 from app.main import create_app
 from app.modules.interview import remote_speech
@@ -328,3 +331,38 @@ def test_production_interviews_need_an_explicit_speech_service() -> None:
     assert enabled.interviews_available is True
     assert enabled.interview_speech_url == "http://speech:8000"
     assert datetime.now(UTC).tzinfo is UTC
+
+
+async def test_background_work_keeps_the_request_id_and_reports_where_time_went(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    queue = Queue()
+    assert queue.job is not None
+    queue.job = replace(queue.job, request_id="request-1")
+    pool = BoundedPool("test", workers=1, waiting=1)
+    seen: list[str | None] = []
+
+    def slow() -> None:
+        seen.append(request_id_context.get())
+        with timed("language_model"):
+            time.sleep(0.02)
+
+    async def run(_payload: dict[str, Any]) -> None:
+        await pool.run(slow)
+
+    async def failed(_payload: dict[str, Any], _code: str) -> None: ...
+
+    worker = JobWorker(queue, {"work": JobHandler(run, failed)})
+    lines: list[str] = []
+    monkeypatch.setattr(
+        worker.logger,
+        "handle",
+        lambda record: lines.append(JsonFormatter().format(record)),
+    )
+    monkeypatch.setattr(worker.logger, "isEnabledFor", lambda _level: True)
+    await worker.run_once()
+    pool.close()
+    entry = json.loads(lines[-1])
+    assert seen == ["request-1"] and entry["request_id"] == "request-1"
+    assert entry["outcome"] == "completed" and entry["waited_ms"]["language_model"] >= 15
+    assert request_id_context.get() is None

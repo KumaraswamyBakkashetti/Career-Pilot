@@ -24,7 +24,7 @@ Infrastructure adapters
        +-- Neo4j: canonical career knowledge and role requirements
 ```
 
-Phase 3 retains the Phase 1 platform and Phase 2 graph. It adds short-lived signed JWT identity, Argon2 password hashes, owner-filtered persistence, private resume storage, bounded deterministic extraction, conservative canonical matching, evidence review, and versioned gap snapshots. A local research-preview interview workflow is also available; it does not provide validated proficiency scores. No LLM, vector store, RAG, or roadmap is implemented.
+Phase 3 retains the Phase 1 platform and Phase 2 graph. It adds short-lived signed JWT identity, Argon2 password hashes, owner-filtered persistence, private resume storage, bounded deterministic extraction, conservative canonical matching, evidence review, and versioned gap snapshots. A local research-preview interview workflow is also available; it does not provide validated proficiency scores. A small local language model writes interview questions and checks answers; no vector store, RAG, or roadmap is implemented.
 
 Domain modules will be added when their real use cases arrive; there are no empty placeholder modules. See [architecture](docs/architecture/phase1.md), [ADR-001](docs/architecture/ADR-001-modular-monolith.md), and [API conventions](docs/api-contract.md).
 
@@ -71,6 +71,10 @@ Backend settings use **`CP_`** to avoid machine-wide environment collisions. The
 | `CP_NEO4J_DATABASE` | `neo4j` |
 | `CP_DEPENDENCY_TIMEOUT_SECONDS` | `3`; bounded startup, probes, and cleanup |
 | `CP_JWT_SECRET`, `CP_JWT_TTL_MINUTES` | Required signing secret; 60-minute local token lifetime |
+| `CP_SESSION_MAX_HOURS` | `168`; using the app renews a sign-in, but never past this age |
+| `CP_PASSWORD_RESET_MINUTES` | `30`; how long a reset link works |
+| `CP_PUBLIC_URL` | The address students open; used for links in emails |
+| `CP_MAIL_HOST`, `CP_MAIL_PORT`, `CP_MAIL_STARTTLS`, `CP_MAIL_USERNAME`, `CP_MAIL_PASSWORD`, `CP_MAIL_FROM` | Mail server for password resets. Without a host, development writes emails to `CP_MAIL_FOLDER` and production refuses resets |
 | `CP_RESUME_MAX_BYTES` | 5 MiB upload limit |
 | `CP_RESUME_MAX_PAGES`, `CP_RESUME_MAX_TEXT_CHARS` | 20 pages and 200,000 extracted characters |
 | `CP_RESUME_STORAGE_ROOT` | Private local storage; Docker uses a named volume |
@@ -89,7 +93,7 @@ Backend settings use **`CP_`** to avoid machine-wide environment collisions. The
 | `BACKEND_PROXY_TARGET` | Vite dev proxy only; defaults to `http://127.0.0.1:8000` |
 | `CP_VITE_POLLING` | Frontend dev watcher only; `true` enables polling on locked/synchronized filesystems |
 
-Production requires explicit MongoDB URI/database, Neo4j URI/user/password, JWT secret, private storage root (or MongoDB storage), and HTTPS CORS origins. Debug must be off. Production interviews also need a speech server. Behind a reverse proxy, set Uvicorn's `FORWARDED_ALLOW_IPS` to the proxy address; otherwise every visitor shares one sign-in limit. TLS termination, database credentials/roles, backup, and malware scanning remain deployment work; this local Compose configuration is not a production deployment.
+Production requires explicit MongoDB URI/database, Neo4j URI/user/password, JWT secret, private storage root (or MongoDB storage), and HTTPS CORS origins. Debug must be off. Production interviews also need a speech server. Behind a reverse proxy, set Uvicorn's `FORWARDED_ALLOW_IPS` to the proxy address; otherwise every visitor shares one sign-in limit. TLS termination, database credentials/roles, scheduling backups, and malware scanning remain deployment work; this local Compose configuration is not a production deployment.
 
 ## Database startup
 
@@ -291,7 +295,63 @@ Cleanup the isolated project and its disposable test volumes when finished:
 docker compose -p careerpilot-integration -f compose.yaml -f compose.test.yaml --profile app down --volumes
 ```
 
-CI contains the same unit gate and real isolated integration workflow. GitHub execution is not verified locally; no commit, push or deployment was performed.
+CI contains the same unit gate and real isolated integration workflow. It also runs the browser tests below.
+
+### Browser and accessibility tests
+
+These drive the production build in Chromium, on desktop and phone sizes, against a real backend and the isolated databases. Only the language model and speech server are replaced. Every page is checked with axe, for sideways scrolling, and for text contrast on gradients.
+
+```powershell
+$env:TEST_NEO4J_PASSWORD = $env:NEO4J_LOCAL_PASSWORD
+cd frontend
+npx.cmd playwright install chromium
+npm.cmd run test:browser
+```
+
+## Operations
+
+### Backup and restore
+
+A backup holds every account, resume and interview, so keep the folder private and encrypted. It covers MongoDB and local resume files. It does not hold the career graph, which the knowledge CLI rebuilds.
+
+```powershell
+cd backend
+uv run --frozen python -m app.backup create ..\backups --keep 14
+uv run --frozen python -m app.backup verify ..\backups\careerpilot-<time>.zip
+```
+
+To restore, point `CP_MONGODB_DATABASE` at a new, empty database and `CP_RESUME_STORAGE_ROOT` at an empty folder, then run:
+
+```powershell
+uv run --frozen python -m app.backup restore ..\backups\careerpilot-<time>.zip
+```
+
+The restore checks the whole file first and refuses to write over existing data. Start the backend with the same two settings afterwards.
+
+- **Change `CP_JWT_SECRET` after a restore.** Sign-outs and password changes made since the backup are lost, so old sign-ins could work again.
+- Anything students deleted since the backup comes back.
+- The copy is not frozen at one instant, so run it at a quiet time. A large or busy database should use the snapshots of its MongoDB host instead.
+
+### Following a request
+
+Each log line for a request or background job has a `request_id`, also returned as `X-Request-ID`. A job keeps the ID of the request that started it. `waited_ms` shows the time spent on `mongodb`, `neo4j`, `language_model` and `speech`. `/metrics` has the same timings as `careerpilot_dependency_seconds`. Its values are per process, so let Prometheus scrape every replica separately.
+
+### Load test
+
+Start `uv run --frozen python -m tests.browser_server` in `backend` with the isolated databases running, then:
+
+```powershell
+uv run --frozen python ..\scripts\load-test.py --students 50 --seconds 20
+```
+
+Measured on one 16-thread Windows laptop that also ran the databases and the test itself, with one backend process and no errors:
+
+| Load | Requests per second | Typical (p50) | Slow (p95) |
+| --- | --- | --- | --- |
+| 50 students, about one second between pages | 43 | 13 ms | 106 ms |
+| 45 students, no pauses | 313 | 129 ms | 274 ms |
+
+One process is limited by its single processor core, so add replicas for more. If everyone signs in at the same moment, sign-in takes about a second, because password hashing is slow on purpose. Interviews are not included: their speed depends on the model and speech servers.
 
 ## Troubleshooting
 

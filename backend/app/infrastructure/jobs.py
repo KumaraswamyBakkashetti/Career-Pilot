@@ -7,6 +7,7 @@ from pymongo.errors import DuplicateKeyError, PyMongoError
 
 from app.application.jobs import Job
 from app.core.errors import ApplicationError
+from app.core.logging import request_id_context
 from app.infrastructure.mongodb import MongoDBAdapter
 
 RETENTION = timedelta(days=7)
@@ -30,6 +31,7 @@ class MongoJobQueue:
                     "attempts": 0,
                     "available_at": now,
                     "created_at": now,
+                    "request_id": request_id_context.get(),
                 }
             )
         except DuplicateKeyError:
@@ -63,7 +65,14 @@ class MongoJobQueue:
             raise ApplicationError() from exc
         if value is None:
             return None
-        return Job(value["_id"], value["kind"], value["payload"], value["attempts"], owner)
+        return Job(
+            value["_id"],
+            value["kind"],
+            value["payload"],
+            value["attempts"],
+            owner,
+            value.get("request_id"),
+        )
 
     async def _update(self, job: Job, update: dict[str, Any]) -> bool:
         try:

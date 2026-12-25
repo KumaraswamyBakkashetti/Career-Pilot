@@ -4,6 +4,7 @@ from typing import Literal
 
 from app.application.jobs import JobQueue
 from app.core.config import Settings
+from app.core.tracing import timed
 from app.core.workpool import BoundedPool
 from app.modules.interview import service
 from app.modules.interview.llm import LanguageModel
@@ -42,11 +43,12 @@ class InterviewRuntime:
     async def transcribe(
         self, content: bytes, hints: str, mode: Literal["final", "preview"]
     ) -> dict[str, str]:
-        if self.speech is not None:
-            return await self.speech_pool.run(self.speech.transcribe, content, hints)
-        if mode == "preview":
-            return await self.speech_pool.run(service.transcribe, content, hints, "preview")
-        return await self.speech_pool.run(service.transcribe, content, hints)
+        with timed("speech"):  # Includes waiting for a free worker.
+            if self.speech is not None:
+                return await self.speech_pool.run(self.speech.transcribe, content, hints)
+            if mode == "preview":
+                return await self.speech_pool.run(service.transcribe, content, hints, "preview")
+            return await self.speech_pool.run(service.transcribe, content, hints)
 
     async def warm_speech(self) -> dict[str, bool]:
         # A speech server loads its own models; its first request reports any failure.

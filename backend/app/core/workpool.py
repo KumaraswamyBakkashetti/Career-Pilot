@@ -1,6 +1,7 @@
 """Bounded execution for slow blocking work, isolated from the shared request thread pool."""
 
 import asyncio
+import contextvars
 import threading
 from collections.abc import Callable
 from concurrent.futures import Future, ThreadPoolExecutor
@@ -28,7 +29,8 @@ class BoundedPool:
                 raise ApplicationError("INTERVIEW_BUSY", retry_after=5)
             self._active += 1
         try:
-            future = self._executor.submit(function, *args)
+            # The copied context keeps the request ID and timings inside the thread.
+            future = self._executor.submit(contextvars.copy_context().run, function, *args)
         except RuntimeError as exc:
             self._finished(Future())
             raise ApplicationError("INTERVIEW_UNAVAILABLE") from exc

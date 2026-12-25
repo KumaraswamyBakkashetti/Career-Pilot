@@ -12,6 +12,7 @@ from neo4j.exceptions import AuthError, DriverError, Neo4jError
 from pydantic import ValidationError
 
 from app.core.errors import ApplicationError
+from app.core.tracing import timed
 from app.infrastructure.neo4j import Neo4jAdapter
 from app.modules.knowledge.dataset import dataset_hash
 from app.modules.knowledge.models import (
@@ -43,12 +44,13 @@ class Neo4jKnowledgeRepository:
         try:
             if self.adapter.driver is None:
                 raise ApplicationError()
-            async with asyncio.timeout(self.adapter.settings.dependency_timeout_seconds):
-                async with self.adapter.driver.session(
-                    database=self.adapter.settings.neo4j_database, default_access_mode="READ"
-                ) as session:
-                    result = await session.run(query, parameters)
-                    records = await result.data()
+            with timed("neo4j"):
+                async with asyncio.timeout(self.adapter.settings.dependency_timeout_seconds):
+                    async with self.adapter.driver.session(
+                        database=self.adapter.settings.neo4j_database, default_access_mode="READ"
+                    ) as session:
+                        result = await session.run(query, parameters)
+                        records = await result.data()
             logging.getLogger("careerpilot.knowledge").info(
                 "graph_query_completed",
                 extra={
