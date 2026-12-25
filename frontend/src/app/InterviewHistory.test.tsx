@@ -9,7 +9,8 @@ import {
 vi.mock("../api/interview", () => ({
   listInterviewSessions: vi.fn(),
   deleteInterviewSession: vi.fn(),
-  saveInterviewSession: vi.fn(),
+  correctInterviewTranscript: vi.fn(),
+  getStructuredFeedback: vi.fn(),
   evaluateInterview: vi.fn(),
 }));
 

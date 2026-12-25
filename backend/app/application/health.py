@@ -1,5 +1,6 @@
 import asyncio
 import logging
+from collections.abc import Callable
 from typing import Literal, Protocol
 
 from pydantic import BaseModel
@@ -24,15 +25,21 @@ class ReadinessResponse(BaseModel):
 
 
 class HealthService:
-    def __init__(self, dependencies: dict[str, Dependency], timeout_seconds: float) -> None:
+    def __init__(
+        self,
+        dependencies: dict[str, Dependency],
+        timeout_seconds: float,
+        prepared: dict[str, Callable[[], bool]] | None = None,
+    ) -> None:
         self.dependencies = dependencies
+        self.prepared = prepared or {}  # Reachable is not enough until setup has finished.
         self.timeout_seconds = timeout_seconds
 
     async def _check(self, name: str, dependency: Dependency) -> Literal["up", "down"]:
         try:
             async with asyncio.timeout(self.timeout_seconds):
                 await dependency.ping()
-            return "up"
+            return "up" if self.prepared.get(name, lambda: True)() else "down"
         except Exception as exc:
             logging.getLogger("careerpilot.health").warning(
                 "dependency_unavailable", extra={"dependency": name, "category": type(exc).__name__}

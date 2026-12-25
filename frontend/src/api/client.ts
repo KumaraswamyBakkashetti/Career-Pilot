@@ -79,7 +79,7 @@ export class ApiClient {
       );
       let responseBody: unknown;
       try {
-        responseBody = await response.json();
+        responseBody = response.status === 204 ? null : await response.json();
       } catch (error) {
         if (controller.signal.aborted) throw error;
         throw new ApiError(

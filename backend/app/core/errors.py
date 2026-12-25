@@ -64,12 +64,19 @@ ErrorCode = Literal[
     "INTERVIEW_RESUME_UNAVAILABLE",
     "INTERVIEW_CONTEXT_CHANGED",
     "INTERVIEW_SESSION_NOT_FOUND",
+    "INTERVIEW_STATE_CHANGED",
+    "INTERVIEW_NO_ANSWERS",
+    "RATE_LIMITED",
 ]
 
 
 class ApplicationError(Exception):
-    def __init__(self, code: ErrorCode = "DEPENDENCY_UNAVAILABLE") -> None:
+    def __init__(
+        self, code: ErrorCode = "DEPENDENCY_UNAVAILABLE", retry_after: int | None = None
+    ) -> None:
+        super().__init__(code)
         self.code = code
+        self.retry_after = retry_after
 
 
 async def application_error_handler(request: Request, exc: Exception) -> JSONResponse:
@@ -117,9 +124,15 @@ async def application_error_handler(request: Request, exc: Exception) -> JSONRes
             409,
             "The selected role or active resume changed; start again.",
         ),
+        "INTERVIEW_STATE_CHANGED": (409, "The interview moved on; reload it and try again."),
+        "INTERVIEW_NO_ANSWERS": (422, "Answer at least one question before asking for feedback."),
+        "RATE_LIMITED": (429, "Too many attempts. Wait before trying again."),
     }
     status, message = statuses[exc.code]
-    return error_response(status, exc.code, message)
+    response = error_response(status, exc.code, message)
+    if exc.retry_after is not None:
+        response.headers["Retry-After"] = str(exc.retry_after)
+    return response
 
 
 async def validation_error_handler(request: Request, exc: Exception) -> JSONResponse:

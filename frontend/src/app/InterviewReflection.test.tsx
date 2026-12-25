@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { InterviewReflection } from "./InterviewReflection";
 import { evaluateInterview, getStructuredFeedback } from "../api/interview";
@@ -30,9 +30,12 @@ it("requires transcript review, shows practice scores and invalidates them when 
       },
     ],
   });
+  const onSave = vi.fn().mockResolvedValue(undefined);
   render(
     <InterviewReflection
       token="token"
+      sessionId="interview_test"
+      onSave={onSave}
       questionId=""
       openingQuestion=""
       allowEvaluation={false}
@@ -61,20 +64,27 @@ it("requires transcript review, shows practice scores and invalidates them when 
   expect(screen.getByText("Not scored")).toBeInTheDocument();
   expect(getStructuredFeedback).toHaveBeenCalledWith(
     "token",
-    "Backend Developer",
-    [
-      {
-        stage: "introduction",
-        question: "Introduce yourself?",
-        answer: "I build APIs",
-      },
-    ],
+    "interview_test",
+    false,
   );
+  expect(onSave).not.toHaveBeenCalled();
   fireEvent.change(screen.getByLabelText("YOUR ANSWER · EDIT TRANSCRIPT"), {
     target: { value: "Changed answer" },
   });
   expect(screen.queryByText("7 / 10")).not.toBeInTheDocument();
   expect(button).toBeDisabled();
+  // The server scores its own copy, so the correction is saved before scoring.
+  fireEvent.click(
+    screen.getByLabelText("I reviewed and corrected the interview transcript."),
+  );
+  fireEvent.click(button);
+  await waitFor(() => expect(getStructuredFeedback).toHaveBeenCalledTimes(2));
+  expect(onSave).toHaveBeenCalledWith([
+    expect.objectContaining({ answer: "Changed answer" }),
+  ]);
+  expect(onSave.mock.invocationCallOrder[0]).toBeLessThan(
+    vi.mocked(getStructuredFeedback).mock.invocationCallOrder[1]!,
+  );
 });
 
 it("evaluates only the explicitly reviewed opening answer and invalidates feedback after edits", async () => {

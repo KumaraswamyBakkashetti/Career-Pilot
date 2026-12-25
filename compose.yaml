@@ -50,13 +50,20 @@ services:
       CP_NEO4J_DATABASE: neo4j
       CP_JWT_SECRET: ${CP_JWT_SECRET:?Set CP_JWT_SECRET in .env}
       CP_RESUME_STORAGE_ROOT: /app/private/resumes
+      CP_RESUME_STORAGE_BACKEND: ${CP_RESUME_STORAGE_BACKEND:-local}
+      CP_METRICS_TOKEN: ${CP_METRICS_TOKEN:-}
+      # Ollama and an OpenAI-compatible speech server run outside this container.
+      CP_INTERVIEW_LLM_URL: ${CP_CONTAINER_LLM_URL:-http://host.docker.internal:11434}
+      CP_INTERVIEW_SPEECH_URL: ${CP_CONTAINER_SPEECH_URL:-}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     ports:
       - "127.0.0.1:8000:8000"
     depends_on:
       mongodb:
-        condition: service_started
+        condition: service_healthy
       neo4j:
-        condition: service_started
+        condition: service_healthy
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready', timeout=8)"]
       interval: 15s

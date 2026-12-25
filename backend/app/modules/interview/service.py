@@ -50,9 +50,8 @@ def close_speech_worker() -> None:
 atexit.register(close_speech_worker)
 
 
-def speech_transcript(
-    path: Path, hints: str = "", mode: Literal["final", "preview"] = "final"
-) -> str:
+def _ask_speech_worker(payload: dict[str, Any]) -> dict[str, Any]:
+    """Start the worker when needed and exchange one message. Callers must hold `_slot`."""
     global _worker, _responses
     if _worker is None or _worker.poll() is not None:
         close_speech_worker()
@@ -78,19 +77,44 @@ def speech_transcript(
         threading.Thread(target=read_responses, daemon=True).start()
     assert _worker.stdin is not None and _responses is not None
     try:
-        payload: dict[str, str] = {"audio": str(path), "hints": hints}
-        if mode == "preview":
-            payload["mode"] = "preview"
         _worker.stdin.write(json.dumps(payload) + "\n")
         _worker.stdin.flush()
         result = json.loads(_responses.get(timeout=180))
-        transcript = result.get("transcript")
-        if not isinstance(transcript, str):
+        if not isinstance(result, dict):
             raise ValueError("Speech worker failed")
-        return transcript
+        return result
     except (OSError, ValueError, queue.Empty) as exc:
         close_speech_worker()
         raise ApplicationError("INTERVIEW_UNAVAILABLE") from exc
+
+
+def speech_transcript(
+    path: Path, hints: str = "", mode: Literal["final", "preview"] = "final"
+) -> str:
+    payload = {"audio": str(path), "hints": hints}
+    if mode == "preview":
+        payload["mode"] = "preview"
+    transcript = _ask_speech_worker(payload).get("transcript")
+    if not isinstance(transcript, str):
+        # One bad recording is not a reason to reload the models for the next one.
+        raise ApplicationError("INTERVIEW_UNAVAILABLE")
+    return transcript
+
+
+def warm_speech() -> dict[str, bool]:
+    """Load the speech models before the first answer, and prove that they load."""
+    if not SPEECH_PYTHON.is_file():
+        raise ApplicationError("INTERVIEW_UNAVAILABLE")
+    if not _slot.acquire(timeout=60):
+        raise ApplicationError("INTERVIEW_BUSY")
+    try:
+        if _ask_speech_worker({"warm": True}).get("ready") is not True:
+            raise ApplicationError("INTERVIEW_UNAVAILABLE")
+        return {"ready": True}
+    except OSError as exc:
+        raise ApplicationError("INTERVIEW_UNAVAILABLE") from exc
+    finally:
+        _slot.release()
 
 
 def questions() -> list[dict[str, str]]:

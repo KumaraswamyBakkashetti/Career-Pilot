@@ -1,10 +1,11 @@
 from datetime import UTC, datetime
 from typing import Any, cast
 
-from pymongo import ASCENDING, DESCENDING, IndexModel, ReturnDocument
+from pymongo import ASCENDING, DESCENDING, ReturnDocument
 from pymongo.errors import DuplicateKeyError, PyMongoError
 
 from app.core.errors import ApplicationError
+from app.infrastructure.migrations import migrate
 from app.infrastructure.mongodb import MongoDBAdapter
 from app.modules.student.models import (
     GapAnalysisRun,
@@ -13,6 +14,7 @@ from app.modules.student.models import (
     SkillEvidence,
     StudentProfile,
 )
+from app.modules.student.repository import DeletedResume
 
 
 class MongoStudentRepository:
@@ -20,49 +22,11 @@ class MongoStudentRepository:
         self.adapter = adapter
 
     def database(self) -> Any:
-        if self.adapter.client is None:
-            raise ApplicationError()
-        return self.adapter.client[self.adapter.settings.mongodb_database]
+        return self.adapter.database()
 
     async def initialize(self) -> None:
-        database = self.database()
         try:
-            await database.student_accounts.create_indexes(
-                [IndexModel("student_id", unique=True), IndexModel("email", unique=True)]
-            )
-            await database.student_profiles.create_index("student_id", unique=True)
-            await database.interview_sessions.create_indexes(
-                [
-                    IndexModel("session_id", unique=True),
-                    IndexModel([("student_id", ASCENDING), ("updated_at", DESCENDING)]),
-                ]
-            )
-            await database.resumes.create_indexes(
-                [
-                    IndexModel("resume_id", unique=True),
-                    IndexModel(
-                        [("student_id", ASCENDING), ("content_hash", ASCENDING)], unique=True
-                    ),
-                    IndexModel([("student_id", ASCENDING), ("version", DESCENDING)], unique=True),
-                    IndexModel([("student_id", ASCENDING), ("active", ASCENDING)]),
-                ]
-            )
-            await database.resume_processing_runs.create_indexes(
-                [IndexModel("processing_id", unique=True), IndexModel("resume_id", unique=True)]
-            )
-            await database.skill_evidence.create_indexes(
-                [
-                    IndexModel("evidence_id", unique=True),
-                    IndexModel([("student_id", ASCENDING), ("skill_id", ASCENDING)]),
-                    IndexModel([("student_id", ASCENDING), ("resume_id", ASCENDING)]),
-                ]
-            )
-            await database.gap_analysis_runs.create_indexes(
-                [
-                    IndexModel("run_id", unique=True),
-                    IndexModel([("student_id", ASCENDING), ("created_at", DESCENDING)]),
-                ]
-            )
+            await migrate(self.database())
         except PyMongoError as exc:
             raise ApplicationError() from exc
 
@@ -89,47 +53,6 @@ class MongoStudentRepository:
         try:
             value = await self.database().student_accounts.find_one({"email": email}, {"_id": 0})
             return cast(dict[str, object] | None, value)
-        except PyMongoError as exc:
-            raise ApplicationError() from exc
-
-    async def create_interview(self, record: dict[str, Any]) -> None:
-        try:
-            await self.database().interview_sessions.insert_one(record)
-        except PyMongoError as exc:
-            raise ApplicationError() from exc
-
-    async def update_interview(
-        self, student_id: str, session_id: str, values: dict[str, Any]
-    ) -> dict[str, Any] | None:
-        try:
-            result = await self.database().interview_sessions.find_one_and_update(
-                {"student_id": student_id, "session_id": session_id},
-                {"$set": values},
-                projection={"_id": 0},
-                return_document=ReturnDocument.AFTER,
-            )
-            return cast(dict[str, Any] | None, result)
-        except PyMongoError as exc:
-            raise ApplicationError() from exc
-
-    async def interviews(self, student_id: str) -> list[dict[str, Any]]:
-        try:
-            cursor = (
-                self.database()
-                .interview_sessions.find({"student_id": student_id}, {"_id": 0})
-                .sort("updated_at", DESCENDING)
-                .limit(50)
-            )
-            return cast(list[dict[str, Any]], await cursor.to_list(length=50))
-        except PyMongoError as exc:
-            raise ApplicationError() from exc
-
-    async def delete_interview(self, student_id: str, session_id: str) -> bool:
-        try:
-            result = await self.database().interview_sessions.delete_one(
-                {"student_id": student_id, "session_id": session_id}
-            )
-            return bool(result.deleted_count)
         except PyMongoError as exc:
             raise ApplicationError() from exc
 
@@ -230,7 +153,7 @@ class MongoStudentRepository:
     async def update_resume_status(self, student_id: str, resume_id: str, status: str) -> None:
         try:
             result = await self.database().resumes.update_one(
-                {"student_id": student_id, "resume_id": resume_id},
+                {"student_id": student_id, "resume_id": resume_id, "status": {"$ne": "DELETED"}},
                 {"$set": {"status": status, "updated_at": datetime.now(UTC)}},
             )
             if not result.matched_count:
@@ -240,12 +163,17 @@ class MongoStudentRepository:
 
     async def activate_resume(self, student_id: str, resume_id: str) -> None:
         try:
+            # Activate first: an interruption leaves two active resumes (the newest wins),
+            # never none.
+            result = await self.database().resumes.update_one(
+                {"student_id": student_id, "resume_id": resume_id, "status": {"$ne": "DELETED"}},
+                {"$set": {"active": True}},
+            )
+            if not result.matched_count:
+                raise ApplicationError("RESUME_NOT_FOUND")
             await self.database().resumes.update_many(
                 {"student_id": student_id, "resume_id": {"$ne": resume_id}, "active": True},
                 {"$set": {"active": False}},
-            )
-            await self.database().resumes.update_one(
-                {"student_id": student_id, "resume_id": resume_id}, {"$set": {"active": True}}
             )
         except PyMongoError as exc:
             raise ApplicationError() from exc
@@ -356,20 +284,57 @@ class MongoStudentRepository:
         except PyMongoError as exc:
             raise ApplicationError() from exc
 
-    async def delete_resume_records(self, student_id: str, resume_id: str) -> bool:
+    async def tombstone_resume(self, student_id: str, resume_id: str) -> bool:
+        """Hide the resume at once and free its hash so the same file can be uploaded again."""
         try:
             result = await self.database().resumes.update_one(
                 {"student_id": student_id, "resume_id": resume_id, "status": {"$ne": "DELETED"}},
-                {"$set": {"status": "DELETED", "active": False, "updated_at": datetime.now(UTC)}},
+                {
+                    "$set": {
+                        "status": "DELETED",
+                        "active": False,
+                        "purged": False,
+                        "content_hash": f"deleted:{resume_id}",
+                        "updated_at": datetime.now(UTC),
+                    }
+                },
             )
-            if not result.matched_count:
-                return False
-            await self.database().resume_processing_runs.delete_many(
-                {"student_id": student_id, "resume_id": resume_id}
+            return bool(result.matched_count)
+        except PyMongoError as exc:
+            raise ApplicationError() from exc
+
+    async def unpurged_resumes(self, limit: int) -> list[DeletedResume]:
+        try:
+            cursor = (
+                self.database()
+                .resumes.find({"status": "DELETED", "purged": {"$ne": True}})
+                .limit(limit)
             )
-            await self.database().skill_evidence.delete_many(
-                {"student_id": student_id, "resume_id": resume_id}
+            return [
+                DeletedResume(value["student_id"], value["resume_id"], value["storage_key"])
+                async for value in cursor
+            ]
+        except PyMongoError as exc:
+            raise ApplicationError() from exc
+
+    async def purge_resume_data(self, student_id: str, resume_id: str) -> None:
+        owned = {"student_id": student_id, "resume_id": resume_id}
+        try:
+            await self.database().resume_processing_runs.delete_many(owned)
+            await self.database().skill_evidence.delete_many(owned)
+            # Unfinished interviews hold an excerpt of the resume.
+            await self.database().interview_sessions.update_many(
+                {**owned, "context": {"$ne": None}},
+                {"$set": {"context": None}, "$inc": {"version": 1}},
             )
-            return True
+        except PyMongoError as exc:
+            raise ApplicationError() from exc
+
+    async def mark_purged(self, student_id: str, resume_id: str) -> None:
+        try:
+            await self.database().resumes.update_one(
+                {"student_id": student_id, "resume_id": resume_id, "status": "DELETED"},
+                {"$set": {"purged": True, "original_filename": "deleted"}},
+            )
         except PyMongoError as exc:
             raise ApplicationError() from exc

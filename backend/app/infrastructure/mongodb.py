@@ -3,6 +3,7 @@ from typing import Any
 from pymongo import AsyncMongoClient
 
 from app.core.config import Settings
+from app.core.errors import ApplicationError
 
 
 class MongoDBAdapter:
@@ -20,7 +21,13 @@ class MongoDBAdapter:
             timeoutMS=timeout_ms,
             maxPoolSize=20,
             appname="CareerPilot",
+            tz_aware=True,  # Without this the API returned UTC times that looked local.
         )
+
+    def database(self) -> Any:
+        if self.client is None:
+            raise ApplicationError()
+        return self.client[self.settings.mongodb_database]
 
     async def ping(self) -> None:
         if self.client is None:

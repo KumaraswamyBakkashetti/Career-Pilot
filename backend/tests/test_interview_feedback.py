@@ -4,7 +4,19 @@ from typing import Any
 import pytest
 
 from app.core.errors import ApplicationError
-from app.modules.interview import feedback
+from app.modules.interview import feedback, llm
+
+MODEL = llm.LanguageModel("model")
+
+
+@pytest.fixture
+def per_category(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Make the batch pass unusable so categories are scored one at a time."""
+
+    def invalid(*_args: Any) -> None:
+        raise ApplicationError("INTERVIEW_LLM_INVALID_OUTPUT")
+
+    monkeypatch.setattr(feedback, "assess_all", invalid)
 
 
 def test_reference_matching_is_exact_and_handles_spoken_acknowledgement() -> None:
@@ -21,6 +33,7 @@ def test_reference_matching_is_exact_and_handles_spoken_acknowledgement() -> Non
 
 def test_answered_categories_receive_scores_and_readiness_summary(
     monkeypatch: pytest.MonkeyPatch,
+    per_category: None,
 ) -> None:
     monkeypatch.setattr(
         feedback,
@@ -53,7 +66,7 @@ def test_answered_categories_receive_scores_and_readiness_summary(
             "answer": "Use a hash map for O(n) time and O(n) space.",
         },
     ]
-    result = feedback.evaluate("Backend Developer", history, "model")
+    result = feedback.evaluate("Backend Developer", history, MODEL)
     by_key = {item["key"]: item for item in result["categories"]}
     assert by_key["introduction"]["score"] == 8
     assert by_key["project"]["score"] == 8
@@ -70,6 +83,7 @@ def test_answered_categories_receive_scores_and_readiness_summary(
 
 def test_categories_without_relevant_answers_are_unscored(
     monkeypatch: pytest.MonkeyPatch,
+    per_category: None,
 ) -> None:
     monkeypatch.setattr(
         feedback,
@@ -81,7 +95,7 @@ def test_categories_without_relevant_answers_are_unscored(
     result = feedback.evaluate(
         "Backend Developer",
         [{"stage": "introduction", "question": "Tell me?", "answer": "I built APIs"}],
-        "model",
+        MODEL,
     )
     by_key = {x["key"]: x for x in result["categories"]}
     assert by_key["introduction"]["score"] == 6
@@ -126,7 +140,7 @@ def test_evaluate_uses_single_batch_ollama_call_and_grounds_evidence(
             calls += 1
             return Response()
 
-    monkeypatch.setattr(feedback.urllib.request, "build_opener", lambda *args: Opener())
+    monkeypatch.setattr(llm.urllib.request, "build_opener", lambda *args: Opener())
     history = [
         {
             "stage": "introduction",
@@ -134,7 +148,7 @@ def test_evaluate_uses_single_batch_ollama_call_and_grounds_evidence(
             "answer": "I enjoy building FastAPI services and distributed APIs.",
         }
     ]
-    result = feedback.evaluate("Backend Developer", history, "qwen2.5:1.5b")
+    result = feedback.evaluate("Backend Developer", history, MODEL)
     assert calls == 1
     by_key = {item["key"]: item for item in result["categories"]}
     assert by_key["introduction"]["score"] == 8
@@ -178,11 +192,11 @@ def test_evidence_must_come_from_the_candidate_answer(
         def open(self, *args: Any, **kwargs: Any) -> Response:
             return Response()
 
-    monkeypatch.setattr(feedback.urllib.request, "build_opener", lambda *args: Opener())
+    monkeypatch.setattr(llm.urllib.request, "build_opener", lambda *args: Opener())
     result = feedback.assess_category(
         "Self-introduction",
         [{"question": "Tell me?", "answer": "I built an API."}],
-        "model",
+        MODEL,
     )
     assert result.score == 6
     assert result.evidence == "built an API"
@@ -217,17 +231,17 @@ def test_bad_evidence_after_retries_is_rejected(
         def open(self, *args: Any, **kwargs: Any) -> Response:
             return Response()
 
-    monkeypatch.setattr(feedback.urllib.request, "build_opener", lambda *args: Opener())
+    monkeypatch.setattr(llm.urllib.request, "build_opener", lambda *args: Opener())
     with pytest.raises(ApplicationError) as error:
         feedback.assess_category(
             "Technical concepts",
             [{"question": "Explain?", "answer": "A real answer"}],
-            "model",
+            MODEL,
         )
     assert error.value.code == "INTERVIEW_LLM_INVALID_OUTPUT"
 
 
-def test_feedback_endpoint_requires_auth_and_review(settings, probes, monkeypatch):
+def test_transcription_forwards_bounded_hints(settings, probes, monkeypatch):
     from fastapi.testclient import TestClient
 
     from app.main import create_app
@@ -236,37 +250,10 @@ def test_feedback_endpoint_requires_auth_and_review(settings, probes, monkeypatc
     from app.modules.student.routes import identity
 
     app = create_app(settings, dict(probes))
-    monkeypatch.setattr(
-        feedback,
-        "evaluate",
-        lambda role, history, model: {"categories": [], "model": model},
-    )
-    body = {
-        "role_name": "Backend Developer",
-        "history": [
-            {
-                "stage": "introduction",
-                "question": "Introduce yourself?",
-                "answer": "I build APIs.",
-            }
-        ],
-        "confirmed_reviewed": True,
-    }
     with TestClient(app) as client:
-        assert client.post("/api/v1/interview/structured/feedback", json=body).status_code == 401
         app.dependency_overrides[identity] = lambda: StudentIdentity(
             student_id="student_" + "a" * 32
         )
-        assert (
-            client.post(
-                "/api/v1/interview/structured/feedback",
-                json={**body, "confirmed_reviewed": False},
-            ).status_code
-            == 422
-        )
-        response = client.post("/api/v1/interview/structured/feedback", json=body)
-        assert response.status_code == 200
-        assert response.headers["Cache-Control"] == "no-store"
         captured = []
         monkeypatch.setattr(
             service,

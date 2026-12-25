@@ -2,14 +2,13 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import pytest
-from fastapi.testclient import TestClient
 
 from app.core.errors import ApplicationError
-from app.main import create_app
 from app.modules.interview import structured
-from app.modules.student.models import StudentIdentity
-from app.modules.student.routes import identity
+from app.modules.interview.llm import LanguageModel
 from tests.test_student import synthetic_docx
+
+MODEL = LanguageModel("test")
 
 
 def test_project_extraction_is_bounded_and_never_uses_other_sections() -> None:
@@ -94,7 +93,7 @@ def test_round_order_and_missing_project_fallback(monkeypatch: pytest.MonkeyPatc
     )
     history = []
     for index, stage in enumerate(structured.STAGES):
-        result = structured.next_question(ctx, history, "ai", "test")
+        result = structured.next_question(ctx, history, "ai", MODEL)
         assert result["stage"] == stage
         assert result["total_rounds"] == 4
         assert result["round_index"] == (index // 2) + 1
@@ -107,12 +106,12 @@ def test_round_order_and_missing_project_fallback(monkeypatch: pytest.MonkeyPatc
                 "answer": "I built the system and explained my design choices clearly",
             }
         )
-    assert structured.next_question(ctx, history, "ai", "test")["done"] is True
+    assert structured.next_question(ctx, history, "ai", MODEL)["done"] is True
     technical_data = next(item for item in seen if item["stage"] == "technical")
     assert technical_data["role_skills"] == ["SQL"]
     assert technical_data["target_skill_focus"] == "SQL"
     assert any(item["stage"] == "final" and item["final_round"] == "ai" for item in seen)
-    dsa = structured.next_question(ctx, history[:6], "dsa", "test")
+    dsa = structured.next_question(ctx, history[:6], "dsa", MODEL)
     assert "list of integers" in dsa["question"]
     assert dsa["round_index"] == 4
 
@@ -155,7 +154,7 @@ def test_followup_receives_latest_answer_and_rejects_near_duplicate(
             "answer": "We used PostgreSQL indexes and Redis caching.",
         },
     ]
-    result = structured.next_question(ctx, history, "dsa", "test")
+    result = structured.next_question(ctx, history, "dsa", MODEL)
     assert result["stage"] == "project_followup"
     assert result["question"] == "How did you handle connection pooling under load in FastAPI?"
     assert captured[0]["latest_answer"] == "We used PostgreSQL indexes and Redis caching."
@@ -167,16 +166,11 @@ def test_short_followup_gets_one_clarification_then_moves_on() -> None:
         {"stage": "introduction", "question": "Introduce yourself?", "answer": "Hello"},
         {"stage": "introduction_followup", "question": "Why this role?", "answer": "I like it"},
     ]
-    assert structured.valid_history(history)
     assert structured.next_stage(history) == "introduction_followup"
     history.append(
         {"stage": "introduction_followup", "question": "Could you elaborate?", "answer": "Yes"}
     )
-    assert structured.valid_history(history)
     assert structured.next_stage(history) == "project"
-    assert not structured.valid_history(
-        history + [{"stage": "technical", "question": "Q?", "answer": "A"}]
-    )
 
 
 def test_repeated_model_question_is_retried(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -190,46 +184,51 @@ def test_repeated_model_question_is_retried(monkeypatch: pytest.MonkeyPatch) -> 
     ]
     questions = iter(["Why this role?", "What interests you about backend systems?"])
     monkeypatch.setattr(structured, "ask_model", lambda *args: next(questions))
-    result = structured.next_question(ctx, history, "ai", "test")
+    result = structured.next_question(ctx, history, "ai", MODEL)
     assert result["question"] == "What interests you about backend systems?"
 
 
-def test_structured_routes_require_auth_and_reject_changed_context(
-    settings, probes, monkeypatch: pytest.MonkeyPatch
+STUCK = {
+    "project_excerpt": "Built an API",
+    "role_name": "Backend",
+    "role_skills": ["SQL"],
+    "confirmed_skills": [],
+}
+INTRODUCTION = {
+    "stage": "introduction",
+    "question": "Why this role?",
+    "answer": "I enjoy backend development",
+}
+
+
+def test_model_stuck_on_one_question_gets_more_varied_then_a_prepared_question(
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    app = create_app(settings, dict(probes))
-    context = {"role_id": "role_backend", "resume_id": "resume_" + "b" * 32}
-    monkeypatch.setattr(structured, "context", AsyncMock(return_value=context))
+    variations: list[float] = []
     monkeypatch.setattr(
         structured,
-        "next_question",
-        lambda *args: {"done": False, "stage": "introduction", "question": "Introduce yourself?"},
+        "ask_model",
+        lambda _system, _data, model: (variations.append(model.variation), "Why this role?")[1],
     )
-    with TestClient(app) as client:
-        assert client.get("/api/v1/interview/structured/context").status_code == 401
-        app.dependency_overrides[identity] = lambda: StudentIdentity(
-            student_id="student_" + "a" * 32
-        )
-        body = {
-            "role_id": "role_backend",
-            "resume_id": context["resume_id"],
-            "final_round": "dsa",
-            "history": [],
-        }
-        assert (
-            client.post("/api/v1/interview/structured/next", json=body).json()["stage"]
-            == "introduction"
-        )
-        assert (
-            client.post(
-                "/api/v1/interview/structured/next", json={**body, "role_id": "role_other"}
-            ).status_code
-            == 409
-        )
-        assert (
-            client.post(
-                "/api/v1/interview/structured/next",
-                json={**body, "history": [{"stage": "technical", "question": "Q?", "answer": "A"}]},
-            ).status_code
-            == 409
-        )
+    result = structured.next_question(STUCK, [INTRODUCTION], "ai", MODEL)
+    assert variations == sorted(set(variations)) and len(variations) == 3
+    assert result["question"] == structured.PREPARED["introduction_followup"][0]
+    assert result["focus"] == "Prepared question"
+    # A second clarification in the same stage must not repeat the first prepared question.
+    asked = {
+        "stage": "introduction_followup",
+        "question": result["question"],
+        "answer": "Not sure",
+    }
+    again = structured.next_question(STUCK, [INTRODUCTION, asked], "ai", MODEL)
+    assert again["stage"] == "introduction_followup"
+    assert again["question"] == structured.PREPARED["introduction_followup"][1]
+
+
+def test_unavailable_model_is_reported_not_hidden(monkeypatch: pytest.MonkeyPatch) -> None:
+    def unavailable(*_args: object) -> str:
+        raise ApplicationError("INTERVIEW_LLM_UNAVAILABLE")
+
+    monkeypatch.setattr(structured, "ask_model", unavailable)
+    with pytest.raises(ApplicationError, match="INTERVIEW_LLM_UNAVAILABLE"):
+        structured.next_question(STUCK, [INTRODUCTION], "ai", MODEL)

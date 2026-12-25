@@ -1,9 +1,11 @@
+from hmac import compare_digest
 from typing import Literal
 
-from fastapi import APIRouter, Request, Response
+from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel
 
 from app.application.health import HealthService, LivenessResponse, ReadinessResponse
+from app.core.metrics import metrics
 
 health_router = APIRouter(tags=["Operations"])
 system_router = APIRouter(tags=["System"])
@@ -29,6 +31,16 @@ async def readiness(request: Request, response: Response) -> ReadinessResponse:
     if result.status != "ready":
         response.status_code = 503
     return result
+
+
+@health_router.get("/metrics", include_in_schema=False)
+async def prometheus_metrics(request: Request) -> Response:
+    """Off unless a token is configured; per-process values for a Prometheus scraper."""
+    expected = request.app.state.metrics_token.get_secret_value()
+    supplied = request.headers.get("Authorization", "").encode()
+    if not expected or not compare_digest(supplied, f"Bearer {expected}".encode()):
+        raise HTTPException(404)
+    return Response(metrics.render(), media_type="text/plain; version=0.0.4")
 
 
 class SystemResponse(BaseModel):

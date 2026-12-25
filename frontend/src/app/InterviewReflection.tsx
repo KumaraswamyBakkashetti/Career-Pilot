@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { ApiError } from "../api/client";
 import {
   evaluateInterview,
@@ -109,8 +109,12 @@ export function InterviewReflection({
   saveNotice = "",
   backLabel = "Back to interview",
   roleName = "",
+  sessionId = "",
+  savedFeedback = null,
 }: {
   token: string;
+  sessionId?: string;
+  savedFeedback?: StructuredFeedback | null;
   questionId: string;
   openingQuestion: string;
   initialTurns: ReflectionTurn[];
@@ -125,14 +129,18 @@ export function InterviewReflection({
 }) {
   const [turns, setTurns] = useState(initialTurns);
   const [selected, setSelected] = useState(0);
-  const [reviewed, setReviewed] = useState(autoEvaluate);
+  const [reviewed, setReviewed] = useState(
+    autoEvaluate || savedFeedback !== null,
+  );
   const [feedback, setFeedback] = useState<InterviewFeedback | null>(null);
   const [structuredFeedback, setStructuredFeedback] =
-    useState<StructuredFeedback | null>(null);
-  const [busy, setBusy] = useState(false);
+    useState<StructuredFeedback | null>(savedFeedback);
+  const [unsaved, setUnsaved] = useState(false);
+  const [busy, setBusy] = useState(
+    autoEvaluate && !allowEvaluation && !!sessionId && initialTurns.length > 0,
+  );
   const [error, setError] = useState("");
   const [saveStatus, setSaveStatus] = useState("");
-  const autoEvaluated = useRef(false);
   const current = turns[selected];
   const openingIndex = allowEvaluation
     ? turns.findIndex((turn) => turn.question === openingQuestion)
@@ -140,28 +148,11 @@ export function InterviewReflection({
   const opening = turns[openingIndex];
 
   useEffect(() => {
-    if (
-      !autoEvaluate ||
-      autoEvaluated.current ||
-      allowEvaluation ||
-      !roleName ||
-      !initialTurns.length ||
-      initialTurns.some((turn) => !turn.stage || !turn.answer.trim())
-    )
+    if (!autoEvaluate || allowEvaluation || !sessionId || !initialTurns.length)
       return;
-    autoEvaluated.current = true;
     let active = true;
-    setBusy(true);
-    setError("");
-    void getStructuredFeedback(
-      token,
-      roleName,
-      initialTurns.map((turn) => ({
-        stage: turn.stage!,
-        question: turn.question,
-        answer: turn.answer,
-      })),
-    )
+    const controller = new AbortController();
+    void getStructuredFeedback(token, sessionId, false, controller.signal)
       .then(
         (result) => {
           if (active && result) setStructuredFeedback(result);
@@ -182,8 +173,11 @@ export function InterviewReflection({
       });
     return () => {
       active = false;
+      controller.abort();
     };
-  }, [allowEvaluation, autoEvaluate, initialTurns, roleName, token]);
+    // Runs once per opened interview; later edits are scored on request.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [allowEvaluation, autoEvaluate, sessionId, token]);
 
   async function evaluate() {
     if (!opening || !reviewed || !opening.answer.trim()) return;
@@ -209,6 +203,7 @@ export function InterviewReflection({
     setSaveStatus("");
     try {
       await onSave(turns);
+      setUnsaved(false);
       setSaveStatus("Transcript saved to your interview history.");
     } catch {
       setSaveStatus(
@@ -222,25 +217,23 @@ export function InterviewReflection({
   async function evaluateStructured() {
     if (
       !reviewed ||
-      !roleName ||
+      !sessionId ||
       !turns.length ||
-      turns.some((turn) => !turn.stage || !turn.answer.trim())
+      turns.some((turn) => !turn.answer.trim())
     )
       return;
     setBusy(true);
     setError("");
+    const regenerate = structuredFeedback !== null;
     setStructuredFeedback(null);
     try {
+      // The server scores its saved transcript, so corrections must reach it first.
+      if (unsaved && onSave) {
+        await onSave(turns);
+        setUnsaved(false);
+      }
       setStructuredFeedback(
-        await getStructuredFeedback(
-          token,
-          roleName,
-          turns.map((turn) => ({
-            stage: turn.stage!,
-            question: turn.question,
-            answer: turn.answer,
-          })),
-        ),
+        await getStructuredFeedback(token, sessionId, regenerate),
       );
     } catch (failure) {
       setError(
@@ -378,8 +371,8 @@ export function InterviewReflection({
                     disabled={
                       busy ||
                       !reviewed ||
-                      !roleName ||
-                      turns.some((turn) => !turn.stage || !turn.answer.trim())
+                      !sessionId ||
+                      turns.some((turn) => !turn.answer.trim())
                     }
                     onClick={() => void evaluateStructured()}
                   >
@@ -709,7 +702,7 @@ export function InterviewReflection({
                     <textarea
                       id="reflection-answer"
                       rows={7}
-                      maxLength={20000}
+                      maxLength={allowEvaluation ? 20000 : 4000}
                       disabled={busy}
                       value={current.answer}
                       onChange={(event) => {
@@ -720,6 +713,7 @@ export function InterviewReflection({
                           ),
                         );
                         if (!allowEvaluation) {
+                          setUnsaved(true);
                           setReviewed(false);
                           setStructuredFeedback(null);
                         }

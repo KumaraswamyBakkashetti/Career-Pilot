@@ -1,15 +1,12 @@
-"""Generate interview follow-ups using a locally running Ollama server."""
+"""Generate interview follow-ups with the configured language model."""
 
 import json
-import urllib.error
-import urllib.request
 from typing import Any
 
 from app.core.errors import ApplicationError
 from app.modules.interview import service
+from app.modules.interview.llm import LanguageModel
 
-OLLAMA_URL = "http://127.0.0.1:11434/api/chat"
-MAX_RESPONSE_BYTES = 65536
 MAX_GENERATION_ATTEMPTS = 3
 GENERIC_FOLLOWUPS = frozenset(
     {
@@ -33,7 +30,7 @@ def generate(
     answer: str,
     current_question: str,
     history: list[dict[str, str]],
-    model: str,
+    model: LanguageModel,
 ) -> dict[str, str]:
     matches = [item for item in service.questions() if item["id"] == question_id]
     if not matches:
@@ -62,44 +59,21 @@ def generate(
         "JSON with a single string field named question."
     )
     question = ask_model(system, context, model)
-    return {"question": question, "model": model}
+    return {"question": question, "model": model.name}
 
 
-def ask_model(system: str, context: dict[str, Any], model: str) -> str:
-    payload = json.dumps(
-        {
-            "model": model,
-            "stream": False,
-            "keep_alive": "15m",
-            "format": {
-                "type": "object",
-                "properties": {"question": {"type": "string", "minLength": 5, "maxLength": 270}},
-                "required": ["question"],
-                "additionalProperties": False,
-            },
-            "options": {"temperature": 0.4, "num_predict": 256},
-            "messages": [
-                {"role": "system", "content": system},
-                {"role": "user", "content": json.dumps(context, ensure_ascii=False)},
-            ],
-        }
-    ).encode("utf-8")
-    request = urllib.request.Request(
-        OLLAMA_URL,
-        data=payload,
-        headers={"Content-Type": "application/json"},
-        method="POST",
-    )
-    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+def ask_model(system: str, context: dict[str, Any], model: LanguageModel) -> str:
+    schema = {
+        "type": "object",
+        "properties": {"question": {"type": "string", "minLength": 5, "maxLength": 270}},
+        "required": ["question"],
+        "additionalProperties": False,
+    }
     for attempt in range(MAX_GENERATION_ATTEMPTS):
         try:
-            with opener.open(request, timeout=120) as response:
-                raw = response.read(MAX_RESPONSE_BYTES + 1)
-            if len(raw) > MAX_RESPONSE_BYTES:
-                raise ValueError("Response too large")
-            result: Any = json.loads(raw)
-            content = json.loads(result["message"]["content"])
-            question = content["question"]
+            question = json.loads(model.chat(system, context, schema, 0.4 + 0.2 * attempt, 256))[
+                "question"
+            ]
             if not isinstance(question, str):
                 raise ValueError("Question is not text")
             question = " ".join(question.split())
@@ -111,9 +85,6 @@ def ask_model(system: str, context: dict[str, Any], model: str) -> str:
             ):
                 raise ValueError("Invalid generated question")
             return question
-        except (urllib.error.URLError, TimeoutError, OSError) as exc:
-            raise ApplicationError("INTERVIEW_LLM_UNAVAILABLE") from exc
-        except (ValueError, KeyError, TypeError) as exc:
-            if attempt == MAX_GENERATION_ATTEMPTS - 1:
-                raise ApplicationError("INTERVIEW_LLM_INVALID_OUTPUT") from exc
+        except (ValueError, KeyError, TypeError):
+            continue
     raise ApplicationError("INTERVIEW_LLM_INVALID_OUTPUT")

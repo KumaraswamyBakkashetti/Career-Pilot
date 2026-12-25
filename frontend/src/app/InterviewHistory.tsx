@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import {
+  correctInterviewTranscript,
   deleteInterviewSession,
   listInterviewSessions,
-  saveInterviewSession,
   type InterviewSession,
 } from "../api/interview";
 import { InterviewReflection } from "./InterviewReflection";
@@ -58,6 +58,8 @@ export function InterviewHistory({
         token={token}
         questionId=""
         openingQuestion=""
+        sessionId={selected.session_id}
+        savedFeedback={selected.feedback?.result ?? null}
         allowEvaluation={false}
         roleName={selected.role_name}
         backLabel="Back to history"
@@ -65,14 +67,10 @@ export function InterviewHistory({
         onBack={() => setSelected(null)}
         onClose={onClose}
         onSave={async (turns) => {
-          const updated = await saveInterviewSession(
+          const updated = await correctInterviewTranscript(
             token,
             selected.session_id,
-            selected.status,
-            selected.turns.map((turn, index) => ({
-              ...turn,
-              answer: turns[index]?.answer ?? turn.answer,
-            })),
+            turns.map((turn) => turn.answer),
           );
           setSelected(updated);
           setSessions((values) =>
