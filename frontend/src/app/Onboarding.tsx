@@ -7,6 +7,7 @@ import {
   type Profile,
   type Resume,
 } from "../api/student";
+import { Button } from "./ui/Button";
 import { preparePhoto } from "./profilePhoto";
 import {
   ArrowRightIcon,
@@ -236,13 +237,12 @@ export function Onboarding({
                     ? `${selected.length} selected`
                     : "Select at least one role"}
                 </span>
-                <button
-                  type="button"
+                <Button
                   disabled={!selected.length || busy}
                   onClick={() => setStep(1)}
                 >
                   Continue <ArrowRightIcon size={15} />
-                </button>
+                </Button>
               </div>
             </>
           )}
@@ -288,16 +288,14 @@ export function Onboarding({
                 a square before upload.
               </p>
               <div className="onboarding-actions">
-                <button
-                  type="button"
-                  className="onboarding-back"
+                <Button
+                  variant="quiet"
                   disabled={busy}
                   onClick={() => setStep(0)}
                 >
                   ← Back
-                </button>
-                <button
-                  type="button"
+                </Button>
+                <Button
                   disabled={busy}
                   onClick={() => {
                     setError("");
@@ -305,7 +303,7 @@ export function Onboarding({
                   }}
                 >
                   {photo ? "Continue →" : "Skip for now →"}
-                </button>
+                </Button>
               </div>
             </>
           )}
@@ -347,25 +345,20 @@ export function Onboarding({
                 skills remain unconfirmed until you review them.
               </p>
               <div className="onboarding-actions">
-                <button
-                  type="button"
-                  className="onboarding-back"
+                <Button
+                  variant="quiet"
                   disabled={busy}
                   onClick={() => setStep(1)}
                 >
                   ← Back
-                </button>
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => void finish()}
-                >
+                </Button>
+                <Button disabled={busy} onClick={() => void finish()}>
                   {busy
                     ? "Saving…"
                     : resume
                       ? "Finish setup →"
                       : "Skip and finish →"}
-                </button>
+                </Button>
               </div>
             </>
           )}

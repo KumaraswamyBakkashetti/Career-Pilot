@@ -161,33 +161,51 @@ it("runs the visible auth, evidence review, role and gap workflow", async () => 
     await screen.findByRole("heading", { name: "Synthetic Student" }),
   ).toBeInTheDocument();
 
+  expect(screen.getByLabelText("PDF or DOCX resume")).toBeInTheDocument();
+  fireEvent.click(
+    await screen.findByRole("button", {
+      name: "Delete synthetic.pdf version 1",
+    }),
+  );
+  expect(
+    screen.getByRole("dialog", { name: "Delete this resume?" }),
+  ).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  expect(
+    vi.mocked(fetch).mock.calls.some(([, init]) => init?.method === "DELETE"),
+  ).toBe(false);
+
+  const resumeTab = screen.getByRole("tab", { name: "Resume" });
+  fireEvent.keyDown(resumeTab, { key: "ArrowRight" });
+  expect(screen.getByRole("tab", { name: /Skills/ })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
   expect(
     await screen.findByText("Built REST APIs with Python"),
   ).toBeInTheDocument();
-  expect(screen.getByLabelText("PDF or DOCX resume")).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
   await waitFor(() =>
-    expect(screen.getByText(/CONFIRMED/)).toBeInTheDocument(),
+    expect(screen.getByText("Confirmed")).toBeInTheDocument(),
   );
+  fireEvent.click(screen.getByRole("tab", { name: "Role fit" }));
 
-  fireEvent.change(screen.getByLabelText("Canonical target role"), {
+  fireEvent.change(screen.getByLabelText("Target role"), {
     target: { value: "role_backend_developer" },
   });
   await waitFor(() =>
     expect(
-      screen.getByRole("button", { name: "Run evidence gap analysis" }),
+      screen.getByRole("button", { name: "Compare with my skills" }),
     ).toBeEnabled(),
   );
   fireEvent.click(
-    screen.getByRole("button", { name: "Run evidence gap analysis" }),
+    screen.getByRole("button", { name: "Compare with my skills" }),
   );
-  expect(await screen.findByText("SUPPORTED")).toBeInTheDocument();
+  expect(await screen.findByText("Supported")).toBeInTheDocument();
   expect(screen.getByText("1 Supported")).toBeInTheDocument();
   expect(
     screen.getByText("Supported by confirmed direct evidence."),
-  ).toBeInTheDocument();
-  expect(
-    screen.getByRole("button", { name: "Delete synthetic.pdf version 1" }),
   ).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Practice interviews" }));
   fireEvent.click(

@@ -79,12 +79,8 @@ def create_app(
         async with AsyncExitStack() as stack:
             for name, dependency in resources.items():
                 stack.push_async_callback(shutdown, name, dependency)
-            await asyncio.gather(
-                *(initialize(name, dep) for name, dep in resources.items())
-            )
-            application.state.health = HealthService(
-                resources, config.dependency_timeout_seconds
-            )
+            await asyncio.gather(*(initialize(name, dep) for name, dep in resources.items()))
+            application.state.health = HealthService(resources, config.dependency_timeout_seconds)
             neo = resources["neo4j"]
             repository = (
                 knowledge_repository
@@ -99,9 +95,7 @@ def create_app(
                 student_repository
                 if student_repository is not None
                 else MongoStudentRepository(
-                    mongo
-                    if isinstance(mongo, MongoDBAdapter)
-                    else MongoDBAdapter(config)
+                    mongo if isinstance(mongo, MongoDBAdapter) else MongoDBAdapter(config)
                 )
             )
             student = StudentService(

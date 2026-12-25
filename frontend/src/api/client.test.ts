@@ -7,7 +7,7 @@ afterEach(() => {
 });
 
 describe("API client", () => {
-  it("uses centralized URL, request IDs and no credentials", async () => {
+  it("uses centralized URL, request IDs and same-origin credentials only", async () => {
     const fetcher = vi.fn().mockResolvedValue(
       new Response('{"status":"alive"}', {
         headers: { "X-Request-ID": "returned-id" },
@@ -21,7 +21,7 @@ describe("API client", () => {
       requestId: "returned-id",
     });
     expect(fetcher.mock.calls[0]?.[0]).toBe("https://api.test/health/live");
-    expect(fetcher.mock.calls[0]?.[1].credentials).toBe("omit");
+    expect(fetcher.mock.calls[0]?.[1].credentials).toBe("same-origin");
     expect(fetcher.mock.calls[0]?.[1].headers["X-Request-ID"]).toMatch(
       /^[a-z0-9-]+$/,
     );

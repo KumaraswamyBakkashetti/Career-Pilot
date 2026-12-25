@@ -6,6 +6,7 @@ import {
   type InterviewSession,
 } from "../api/interview";
 import { InterviewReflection } from "./InterviewReflection";
+import { ConfirmDialog } from "./ui/ConfirmDialog";
 import "./interview-history.css";
 
 export function InterviewHistory({
@@ -17,6 +18,7 @@ export function InterviewHistory({
 }) {
   const [sessions, setSessions] = useState<InterviewSession[]>([]);
   const [selected, setSelected] = useState<InterviewSession | null>(null);
+  const [toDelete, setToDelete] = useState<InterviewSession | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   useEffect(() => {
@@ -41,8 +43,6 @@ export function InterviewHistory({
     };
   }, [token]);
   async function remove(session: InterviewSession) {
-    if (!window.confirm("Delete this interview transcript from your history?"))
-      return;
     try {
       await deleteInterviewSession(token, session.session_id);
       setSessions((values) =>
@@ -128,7 +128,7 @@ export function InterviewHistory({
                 <button
                   type="button"
                   className="history-delete"
-                  onClick={() => void remove(session)}
+                  onClick={() => setToDelete(session)}
                 >
                   Delete
                 </button>
@@ -137,6 +137,19 @@ export function InterviewHistory({
           ))}
         </div>
       </div>
+      {toDelete && (
+        <ConfirmDialog
+          title="Delete this interview?"
+          description="The transcript will be removed from your history. This cannot be undone."
+          confirmLabel="Delete interview"
+          onCancel={() => setToDelete(null)}
+          onConfirm={() => {
+            const session = toDelete;
+            setToDelete(null);
+            void remove(session);
+          }}
+        />
+      )}
     </main>
   );
 }

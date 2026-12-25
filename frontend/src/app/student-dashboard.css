@@ -4,9 +4,9 @@
   z-index: 50;
   display: flex;
   overflow: auto;
-  background: #f9f7f3;
-  color: #111a35;
-  font-family: Inter, "Segoe UI", sans-serif;
+  background: var(--cp-ivory-100);
+  color: var(--cp-text-dark);
+  font-family: var(--cp-font-sans);
 }
 .student-dashboard *,
 .student-dashboard *::before,
@@ -21,35 +21,33 @@
   position: sticky;
   top: 0;
   height: 100vh;
-  flex: 0 0 232px;
+  flex: 0 0 248px;
   display: flex;
   flex-direction: column;
   padding: 29px 17px 20px;
   background: radial-gradient(
     ellipse at 50% 120%,
-    #26335f,
-    #0d132b 52%,
-    #0a1025
+    var(--cp-ink-600),
+    var(--cp-ink-900) 52%,
+    var(--cp-ink-900)
   );
-  color: #f7f7ff;
+  color: var(--cp-text-light);
 }
 .dash-brand {
   margin: 0 8px 55px;
-  color: #faf8f5;
-  font:
-    600 24px Georgia,
-    serif;
+  color: var(--cp-text-light);
+  font: 600 24px var(--cp-font-display);
   letter-spacing: -0.5px;
   white-space: nowrap;
 }
 .dash-brand span {
-  color: #a8f4d3;
+  color: var(--cp-mint-300);
   font: 25px sans-serif;
   margin-right: 4px;
 }
 .dash-nav-label {
   color: var(--cp-text-light-subtle);
-  font-size: 11px;
+  font-size: 12px;
   letter-spacing: 1.4px;
   font-weight: 700;
   margin: 0 12px 12px;
@@ -69,7 +67,7 @@
   border: 1px solid transparent;
   padding: 12px 12px;
   border-radius: 10px;
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 500;
   transition:
     transform 160ms var(--cp-ease-spring),
@@ -83,7 +81,7 @@
   transform: translateX(2px);
 }
 .student-dashboard .dash-nav nav button.selected {
-  background: linear-gradient(135deg, #353f8a, #2b3370);
+  background: linear-gradient(135deg, #353f8a, var(--cp-ink-600));
   border-color: rgba(137, 147, 220, 0.35);
   color: var(--cp-white);
   box-shadow: 0 8px 20px rgba(7, 11, 30, 0.35);
@@ -105,7 +103,7 @@
 }
 .dash-nav-goal > span {
   color: var(--cp-text-light-subtle);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 1.1px;
 }
@@ -124,7 +122,7 @@
   background: none;
   color: var(--cp-mint-300);
   text-align: left;
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 600;
 }
 .student-dashboard .dash-signout {
@@ -141,20 +139,20 @@
   justify-content: space-between;
   align-items: center;
   padding: 0 clamp(22px, 3.4vw, 52px);
-  background: #faf8f4;
-  border-bottom: 1px solid #dfdfdf;
+  background: var(--cp-ivory-50);
+  border-bottom: 1px solid var(--cp-ivory-200);
 }
 .dash-top-greeting {
-  color: #28334d;
-  font-size: 13px;
+  color: var(--cp-text-dark);
+  font-size: 15px;
   font-weight: 600;
 }
 .dash-top-right {
   display: flex;
   gap: 15px;
   align-items: center;
-  color: #9b9eaa;
-  font-size: 9px;
+  color: var(--cp-text-dark-subtle);
+  font-size: 12px;
   letter-spacing: 1.1px;
   font-weight: 700;
 }
@@ -164,9 +162,9 @@
   border-radius: 50%;
   display: grid;
   place-items: center;
-  background: #e0e7fb;
-  color: #4051a2;
-  font-size: 12px;
+  background: var(--cp-indigo-soft);
+  color: var(--cp-text-dark-muted);
+  font-size: 14px;
   letter-spacing: 0;
 }
 .dash-avatar img {
@@ -196,12 +194,12 @@
   background:
     linear-gradient(
       90deg,
-      #faf8f4 0%,
+      var(--cp-ivory-50) 0%,
       #faf8f4f2 32%,
       #faf8f47a 58%,
       #faf8f410 100%
     ),
-    url("../assets/dashboard-mountains.png") center 51% / cover;
+    url("../assets/dashboard-mountains.jpg") center 51% / cover;
 }
 .dash-hero-content {
   position: relative;
@@ -212,21 +210,19 @@
 .dash-section-title p,
 .dash-steps-heading p {
   margin: 0 0 12px;
-  color: #536184;
-  font-size: 9px;
+  color: var(--cp-text-dark-muted);
+  font-size: 12px;
   font-weight: 800;
   letter-spacing: 1.8px;
 }
 .dash-overline span {
-  color: #615cf1;
+  color: var(--cp-indigo-600);
   margin-left: 8px;
 }
 .student-dashboard .dash-hero h1 {
   margin: 0 0 13px;
-  color: #10172f;
-  font:
-    400 clamp(39px, 4vw, 59px)/1.03 Georgia,
-    serif;
+  color: var(--cp-text-dark);
+  font: 400 clamp(39px, 4vw, 59px)/1.03 var(--cp-font-display);
   letter-spacing: -2.2px;
 }
 .dash-hero h1 em {
@@ -242,15 +238,15 @@
   right: 0;
   bottom: 3px;
   height: 10px;
-  background: #a5f3d1;
+  background: var(--cp-mint-300);
   transform: rotate(-2deg);
   border-radius: 10px;
 }
 .dash-hero-content > p:not(.dash-overline) {
   max-width: 450px;
   margin: 0;
-  color: #5b6475;
-  font-size: 13px;
+  color: var(--cp-text-dark-muted);
+  font-size: 15px;
   line-height: 1.65;
 }
 .dash-hero-actions {
@@ -261,17 +257,17 @@
 }
 .student-dashboard .dash-primary,
 .student-dashboard .dash-card-primary {
-  background: #4842e8;
-  border: 1px solid #4842e8;
-  color: #fff;
+  background: var(--cp-indigo-500);
+  border: 1px solid var(--cp-indigo-500);
+  color: var(--cp-white);
   border-radius: 7px;
   padding: 13px 17px;
-  font-size: 12px;
+  font-size: 14px;
   box-shadow: 0 5px 12px #3937ca25;
 }
 .student-dashboard .dash-primary:hover,
 .student-dashboard .dash-card-primary:hover {
-  background: #332ec4;
+  background: var(--cp-indigo-600);
 }
 .dash-primary span,
 .dash-secondary span,
@@ -281,33 +277,33 @@
 .student-dashboard .dash-secondary {
   background: #ffffffad;
   border: 1px solid #ccd0d8;
-  color: #28364e;
+  color: var(--cp-text-dark);
   border-radius: 7px;
   padding: 13px 16px;
-  font-size: 12px;
+  font-size: 14px;
 }
 .dash-hero-caption {
   position: absolute;
   right: 35px;
   bottom: 25px;
   color: #ffffffd9;
-  font-size: 9px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 1.4px;
-  text-shadow: 0 1px 8px #1b263b;
+  text-shadow: 0 1px 8px var(--cp-ink-800);
 }
 .dash-hero-caption span {
-  color: #a9f7d4;
+  color: var(--cp-mint-300);
   margin-left: 8px;
 }
 .dash-alert {
   margin: 14px 0;
   padding: 12px 14px;
-  background: #fff1e4;
+  background: var(--cp-amber-soft);
   border: 1px solid #f0d4b6;
   border-radius: 8px;
-  color: #81552a;
-  font-size: 12px;
+  color: var(--cp-amber-600);
+  font-size: 14px;
 }
 .dash-section-title,
 .dash-steps-heading {
@@ -320,20 +316,18 @@
 .dash-section-title p,
 .dash-steps-heading p {
   margin-bottom: 7px;
-  color: #69758f;
+  color: var(--cp-text-dark-subtle);
 }
 .dash-section-title h2,
 .dash-steps-heading h2 {
   margin: 0;
-  color: #111a35;
-  font:
-    400 27px Georgia,
-    serif;
+  color: var(--cp-text-dark);
+  font: 400 27px var(--cp-font-display);
   letter-spacing: -0.5px;
 }
 .dash-section-title > span {
-  color: #98a0ad;
-  font-size: 9px;
+  color: var(--cp-text-dark-subtle);
+  font-size: 12px;
   letter-spacing: 1px;
   font-weight: 700;
 }
@@ -373,7 +367,7 @@
   align-items: center;
   justify-content: space-between;
   color: var(--cp-text-dark-subtle);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 1px;
 }
@@ -393,8 +387,8 @@
   color: var(--cp-mint-600);
 }
 .dash-icon-peach {
-  background: #fff3e6;
-  color: #b86c25;
+  background: var(--cp-ivory-100);
+  color: var(--cp-amber-600);
 }
 .dash-card h3 {
   margin: 16px 0 6px;
@@ -405,7 +399,7 @@
 .dash-card > p {
   margin: 0;
   color: var(--cp-text-dark-muted);
-  font-size: 13px;
+  font-size: 15px;
   line-height: 1.55;
 }
 .dash-role {
@@ -418,11 +412,11 @@
 .dash-role small,
 .dash-evidence-stats small {
   color: var(--cp-text-dark-subtle);
-  font-size: 11px;
+  font-size: 13px;
 }
 .dash-role strong {
   color: var(--cp-text-dark);
-  font-size: 13px;
+  font-size: 15px;
 }
 .student-dashboard .dash-link {
   display: flex;
@@ -434,7 +428,7 @@
   text-align: left;
   background: transparent;
   color: var(--cp-indigo-600);
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 600;
 }
 .dash-link span {
@@ -451,7 +445,7 @@
       rgba(110, 245, 191, 0.14),
       transparent 48%
     ),
-    linear-gradient(155deg, #171f42, #0f1530);
+    linear-gradient(155deg, var(--cp-ink-800), var(--cp-ink-850));
   border-color: rgba(124, 117, 255, 0.3);
   color: var(--cp-text-light);
 }
@@ -481,9 +475,9 @@
   border-radius: 50%;
   background: radial-gradient(
     circle at 35% 25%,
-    #e8fff5,
-    #6ef5bf 45%,
-    #4f46e5 95%
+    var(--cp-mint-soft),
+    var(--cp-mint-400) 45%,
+    var(--cp-indigo-500) 95%
   );
   box-shadow: 0 0 18px rgba(110, 245, 191, 0.55);
   animation: cp-float 3s ease-in-out infinite;
@@ -493,11 +487,11 @@
   gap: 3px;
 }
 .dash-practice-note strong {
-  font-size: 12px;
+  font-size: 14px;
   color: var(--cp-text-light);
 }
 .dash-practice-note small {
-  font-size: 11px;
+  font-size: 13px;
   color: var(--cp-text-light-muted);
 }
 .dash-mini-bars {
@@ -573,8 +567,8 @@
 }
 .dash-steps {
   margin-top: 24px;
-  background: #fffefa;
-  border: 1px solid #e7e4df;
+  background: var(--cp-white);
+  border: 1px solid var(--cp-ivory-200);
   border-radius: 11px;
   padding: 0 20px 8px;
 }
@@ -588,14 +582,14 @@
 .student-dashboard .dash-back {
   background: transparent;
   border: 0;
-  color: #4d4ac5;
+  color: var(--cp-indigo-600);
   padding: 5px 0;
-  font-size: 11px;
+  font-size: 13px;
 }
 .dash-step-list {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  border-top: 1px solid #efede8;
+  border-top: 1px solid var(--cp-ivory-200);
 }
 .student-dashboard .dash-step-list button {
   display: flex;
@@ -605,7 +599,7 @@
   border: 0;
   background: transparent;
   text-align: left;
-  color: #29344d;
+  color: var(--cp-text-dark);
 }
 .dash-step-list button > span {
   flex: 0 0 34px;
@@ -613,13 +607,13 @@
   display: grid;
   place-items: center;
   border-radius: 50%;
-  background: #f0f0fa;
-  color: #6563b3;
-  font-size: 10px;
+  background: var(--cp-indigo-soft);
+  color: var(--cp-text-dark-subtle);
+  font-size: 13px;
 }
 .dash-step-list button > span.done {
-  background: #ddf7e9;
-  color: #288a61;
+  background: var(--cp-mint-soft);
+  color: var(--cp-mint-600);
   font-size: 16px;
 }
 .dash-step-list button div {
@@ -628,23 +622,23 @@
   min-width: 0;
 }
 .dash-step-list strong {
-  font-size: 11px;
+  font-size: 13px;
 }
 .dash-step-list small {
-  color: #929ba9;
-  font-size: 10px;
+  color: var(--cp-text-dark-subtle);
+  font-size: 13px;
 }
 .dash-step-list b {
   margin-left: auto;
-  color: #9da4b3;
+  color: var(--cp-text-dark-subtle);
 }
 .dash-bottom {
   display: flex;
   justify-content: space-between;
   gap: 12px;
   margin-top: 20px;
-  color: #9aa2ae;
-  font-size: 10px;
+  color: var(--cp-text-dark-subtle);
+  font-size: 13px;
 }
 .dash-bottom span:last-child {
   letter-spacing: 1px;
@@ -658,15 +652,13 @@
 }
 .student-dashboard .dash-inner h1 {
   margin: 0 0 10px;
-  color: #131c34;
-  font:
-    400 38px Georgia,
-    serif;
+  color: var(--cp-text-dark);
+  font: 400 38px var(--cp-font-display);
   letter-spacing: -1px;
 }
 .dash-inner-intro {
-  color: #738092;
-  font-size: 13px;
+  color: var(--cp-text-dark-subtle);
+  font-size: 15px;
   line-height: 1.6;
   margin-bottom: 25px;
 }
@@ -702,10 +694,8 @@
   }
   .dash-mobile-brand {
     display: inline-block;
-    color: #172344;
-    font:
-      600 18px Georgia,
-      serif;
+    color: var(--cp-text-dark);
+    font: 600 18px var(--cp-font-display);
   }
   .dash-top-greeting,
   .dash-top-right > span {
@@ -716,22 +706,31 @@
     border: 0;
     padding: 0;
     background: transparent;
-    color: #56647f;
+    color: var(--cp-text-dark-muted);
   }
   .dash-mobile-nav {
     display: flex;
     overflow: auto;
     gap: 4px;
     padding: 7px 14px;
-    background: #0d142b;
+    background: var(--cp-ink-900);
   }
   .student-dashboard .dash-mobile-nav button {
     flex: 0 0 auto;
     background: transparent;
     border: 0;
-    color: #d5dbec;
-    font-size: 11px;
-    padding: 9px;
+    color: var(--cp-text-light-muted);
+    font-size: 14px;
+    min-height: 44px;
+    padding: 9px 12px;
+  }
+  .student-dashboard .dash-mobile-nav button:hover:not(:disabled) {
+    background: rgba(255, 255, 255, 0.08);
+    color: var(--cp-white);
+  }
+  .student-dashboard .dash-mobile-nav button[aria-current="page"] {
+    background: var(--cp-ink-600);
+    color: var(--cp-white);
   }
   .dash-main {
     padding: 0 18px 25px;
@@ -767,7 +766,7 @@
     grid-template-columns: 1fr;
   }
   .dash-step-list button + button {
-    border-top: 1px solid #f0eee8;
+    border-top: 1px solid var(--cp-ivory-200);
   }
   .dash-bottom span:last-child {
     display: none;

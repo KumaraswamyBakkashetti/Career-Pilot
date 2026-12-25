@@ -10,6 +10,9 @@ export class ApiError extends Error {
   }
 }
 
+/** Stands in for a token when the HttpOnly session cookie authenticates. */
+export const COOKIE_SESSION = "cookie-session";
+
 export type ApiResult = {
   status: number;
   body: unknown;
@@ -61,7 +64,8 @@ export class ApiClient {
         Accept: "application/json",
         "X-Request-ID": requestId,
       };
-      if (token) headers.Authorization = `Bearer ${token}`;
+      if (token && token !== COOKIE_SESSION)
+        headers.Authorization = `Bearer ${token}`;
       if (contentType) headers["Content-Type"] = contentType;
       const response = await fetch(
         `${this.baseUrl.replace(/\/$/, "")}${path}`,
@@ -70,7 +74,7 @@ export class ApiClient {
           body: requestBody,
           signal: controller.signal,
           headers,
-          credentials: "omit",
+          credentials: "same-origin",
         },
       );
       let responseBody: unknown;

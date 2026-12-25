@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { ApiError } from "../api/client";
+import { ApiError, COOKIE_SESSION } from "../api/client";
 import { InterviewPractice } from "./InterviewPractice";
 import { StructuredInterview } from "./StructuredInterview";
 import { InterviewHistory } from "./InterviewHistory";
@@ -14,12 +14,17 @@ import {
   SparkleIcon,
   TrashIcon,
 } from "./ui/Icons";
+import { Button } from "./ui/Button";
+import { Field } from "./ui/Field";
+import { Tabs } from "./ui/Tabs";
+import { ConfirmDialog } from "./ui/ConfirmDialog";
 import "./auth.css";
 import { getRoles, getSkills, type Entity } from "../api/knowledge";
 import {
   authenticate,
   decideEvidence,
   deleteResume,
+  endSession,
   getEvidence,
   getProfile,
   getResumes,
@@ -31,6 +36,35 @@ import {
   type Profile,
   type Resume,
 } from "../api/student";
+
+// Only records that a session may exist; the credential stays in an HttpOnly cookie.
+const SESSION_HINT = "careerpilot.session";
+const sessionHint = {
+  exists: () => {
+    try {
+      return window.localStorage.getItem(SESSION_HINT) === "1";
+    } catch {
+      return false;
+    }
+  },
+  set: (active: boolean) => {
+    try {
+      if (active) window.localStorage.setItem(SESSION_HINT, "1");
+      else window.localStorage.removeItem(SESSION_HINT);
+    } catch {
+      // Storage can be blocked; signing in still works for this page.
+    }
+  },
+};
+
+type ProfileTab = "resume" | "skills" | "fit";
+
+const statusLabel = (value: string) => {
+  const text = value.replaceAll("_", " ").toLowerCase();
+  return text.charAt(0).toUpperCase() + text.slice(1);
+};
+const evidenceLabel = (status: string) =>
+  status === "EXTRACTED" ? "Needs review" : statusLabel(status);
 
 const errorMessage = (error: unknown) =>
   error instanceof ApiError
@@ -47,6 +81,7 @@ export function StudentWorkspace({
   onAuthChange,
 }: { onAuthChange?: (signedIn: boolean) => void } = {}) {
   const [token, setToken] = useState("");
+  const [restoring, setRestoring] = useState(sessionHint.exists);
   const [mode, setMode] = useState<"register" | "token">("token");
   const [profile, setProfile] = useState<Profile | null>(null);
   const [roles, setRoles] = useState<Entity[]>([]);
@@ -59,6 +94,8 @@ export function StudentWorkspace({
   const [interviewOpen, setInterviewOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [singlePractice, setSinglePractice] = useState(false);
+  const [profileTab, setProfileTab] = useState<ProfileTab>("resume");
+  const [resumeToDelete, setResumeToDelete] = useState<Resume | null>(null);
   const [loading, setLoading] = useState(true);
   const [evidenceReady, setEvidenceReady] = useState(false);
   const [resumeReady, setResumeReady] = useState(false);
@@ -90,6 +127,38 @@ export function StudentWorkspace({
     window.addEventListener("popstate", onPopState);
     return () => window.removeEventListener("popstate", onPopState);
   }, []);
+
+  useEffect(() => {
+    if (!restoring) return;
+    let live = true;
+    getProfile(COOKIE_SESSION)
+      .then(
+        () => {
+          if (!live) return;
+          const hash = window.location.hash;
+          if (hash === "#profile") setDashboardView("profile");
+          else if (hash === "#knowledge") setDashboardView("knowledge");
+          else if (hash === "#history") setHistoryOpen(true);
+          setToken(COOKIE_SESSION);
+          onAuthChange?.(true);
+        },
+        (failure: unknown) => {
+          if (!live) return;
+          if (failure instanceof ApiError && failure.status === 401)
+            sessionHint.set(false);
+          else
+            setError(
+              "We could not restore your session. Please sign in again.",
+            );
+        },
+      )
+      .finally(() => {
+        if (live) setRestoring(false);
+      });
+    return () => {
+      live = false;
+    };
+  }, [restoring, onAuthChange]);
 
   const pushHash = (hash: string) => {
     if (window.location.hash !== hash) {
@@ -159,6 +228,7 @@ export function StudentWorkspace({
       body.display_name = String(data.get("display_name"));
     try {
       setToken(await authenticate(mode, body));
+      sessionHint.set(true);
       onAuthChange?.(true);
     } catch (failure) {
       setError(errorMessage(failure));
@@ -168,6 +238,12 @@ export function StudentWorkspace({
   };
 
   const signOut = () => {
+    sessionHint.set(false);
+    void endSession().catch(() => {
+      setError(
+        "We could not reach the server to finish signing out. Close this browser if you are on a shared computer.",
+      );
+    });
     setToken("");
     setProfile(null);
     setRoles([]);
@@ -184,11 +260,22 @@ export function StudentWorkspace({
     setSinglePractice(false);
     setHistoryOpen(false);
     setDashboardView("home");
+    setProfileTab("resume");
+    setResumeToDelete(null);
     if (window.location.hash) {
       window.history.replaceState(null, "", window.location.pathname);
     }
     onAuthChange?.(false);
   };
+
+  if (restoring)
+    return (
+      <main className="auth-page">
+        <section className="auth-main">
+          <p role="status">Restoring your workspace…</p>
+        </section>
+      </main>
+    );
 
   if (!token)
     return (
@@ -251,45 +338,39 @@ export function StudentWorkspace({
             </p>
             <form onSubmit={submitAuth} className="auth-form">
               {mode === "register" && (
-                <label>
-                  Display name
-                  <input
-                    name="display_name"
-                    required
-                    maxLength={80}
-                    autoComplete="name"
-                    placeholder="Your name"
-                  />
-                </label>
+                <Field
+                  label="Display name"
+                  name="display_name"
+                  required
+                  maxLength={80}
+                  autoComplete="name"
+                  placeholder="Your name"
+                />
               )}
-              <label>
-                Email
-                <input
-                  name="email"
-                  type="email"
-                  required
-                  autoComplete="email"
-                  placeholder="you@example.com"
-                />
-              </label>
-              <label>
-                Password
-                <input
-                  key={mode}
-                  name="password"
-                  type="password"
-                  minLength={mode === "register" ? 12 : 1}
-                  required
-                  autoComplete={
-                    mode === "register" ? "new-password" : "current-password"
-                  }
-                  placeholder={
-                    mode === "register"
-                      ? "At least 12 characters"
-                      : "Enter your password"
-                  }
-                />
-              </label>
+              <Field
+                label="Email"
+                name="email"
+                type="email"
+                required
+                autoComplete="email"
+                placeholder="you@example.com"
+              />
+              <Field
+                key={mode}
+                label="Password"
+                name="password"
+                type="password"
+                minLength={mode === "register" ? 12 : 1}
+                required
+                autoComplete={
+                  mode === "register" ? "new-password" : "current-password"
+                }
+                placeholder={
+                  mode === "register"
+                    ? "At least 12 characters"
+                    : "Enter your password"
+                }
+              />
               {error && (
                 <p role="alert" className="auth-error">
                   {error}
@@ -500,320 +581,364 @@ export function StudentWorkspace({
 
   return (
     <>
-      <StudentDashboard
-        profile={profile}
-        roles={roles}
-        resumes={resumes}
-        evidence={evidence}
-        loading={loading}
-        evidenceReady={evidenceReady}
-        resumeReady={resumeReady}
-        knowledgeAvailable={knowledgeAvailable}
-        error={error}
-        view={dashboardView}
-        onViewChange={(next) => {
-          setDashboardView(next);
-          pushHash(next === "home" ? "#dashboard" : `#${next}`);
-        }}
-        onSignOut={signOut}
-        onOpenInterviewHistory={() => {
-          setHistoryOpen(true);
-          pushHash("#history");
-        }}
-        onOpenInterview={() => {
-          setSinglePractice(false);
-          setInterviewOpen(true);
-          pushHash("#interview");
-        }}
-      >
-        <section className="student-panel" aria-labelledby="student-title">
-          <div className="student-heading profile-overview">
-            <div>
-              <p className="eyebrow">YOUR PRIVATE WORKSPACE</p>
-              <h2 id="student-title">
-                {profile?.display_name ?? "Your workspace"}
-              </h2>
-              <p>Build a profile that reflects the experience you bring.</p>
-            </div>
-            <span className="profile-overview-mark" aria-hidden="true">
-              <SparkleIcon size={24} />
-            </span>
-          </div>
-          <p className="privacy-note">
-            <span aria-hidden="true">
-              <ShieldIcon size={16} />
-            </span>{" "}
-            Your evidence stays private. Review extracted mentions before
-            confirming them.
-          </p>
-          <div className="profile-setup-grid">
-            <section
-              className="profile-card"
-              aria-labelledby="resume-card-title"
-            >
-              <div className="profile-card-icon" aria-hidden="true">
-                <DocumentIcon size={18} />
+      <div inert={interviewOpen || historyOpen}>
+        <StudentDashboard
+          profile={profile}
+          roles={roles}
+          resumes={resumes}
+          evidence={evidence}
+          loading={loading}
+          evidenceReady={evidenceReady}
+          resumeReady={resumeReady}
+          knowledgeAvailable={knowledgeAvailable}
+          error={error}
+          view={dashboardView}
+          onViewChange={(next) => {
+            setDashboardView(next);
+            pushHash(next === "home" ? "#dashboard" : `#${next}`);
+          }}
+          onSignOut={signOut}
+          onOpenInterviewHistory={() => {
+            setHistoryOpen(true);
+            pushHash("#history");
+          }}
+          onOpenInterview={() => {
+            setSinglePractice(false);
+            setInterviewOpen(true);
+            pushHash("#interview");
+          }}
+        >
+          <section className="student-panel" aria-labelledby="student-title">
+            <div className="student-heading profile-overview">
+              <div>
+                <h2 id="student-title">
+                  {profile?.display_name ?? "Your workspace"}
+                </h2>
+                <p>Build a profile that reflects the experience you bring.</p>
               </div>
-              <p className="profile-card-kicker">01 / YOUR EXPERIENCE</p>
-              <h3 id="resume-card-title">Add your resume.</h3>
-              <p>
-                Bring your experience into your workspace and review the
-                evidence we find.
+              <span className="profile-overview-mark" aria-hidden="true">
+                <SparkleIcon size={24} />
+              </span>
+            </div>
+            <p className="privacy-note">
+              <span aria-hidden="true">
+                <ShieldIcon size={16} />
+              </span>{" "}
+              Your evidence stays private. Review extracted mentions before
+              confirming them.
+            </p>
+            {error && (
+              <p className="dash-alert" role="alert">
+                {error}
               </p>
-              <form onSubmit={upload} className="upload-row">
-                <label>
-                  PDF or DOCX resume
-                  <input
-                    name="resume"
-                    type="file"
-                    accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-                    required
-                  />
-                </label>
-                <button disabled={busy}>Upload and process</button>
-              </form>
-              {resumes.length > 0 && (
-                <>
-                  <p className="version-note">
-                    Active resume version:{" "}
-                    {resumes.find((item) => item.active)?.version ?? "none"} ·{" "}
-                    {resumes.length} preserved version(s)
+            )}
+            <Tabs<ProfileTab>
+              label="Profile sections"
+              value={profileTab}
+              onChange={setProfileTab}
+              items={[
+                { id: "resume", label: "Resume" },
+                {
+                  id: "skills",
+                  label: extractedCount
+                    ? `Skills (${extractedCount} to review)`
+                    : "Skills",
+                },
+                { id: "fit", label: "Role fit" },
+              ]}
+            >
+              {profileTab === "resume" && (
+                <section
+                  className="profile-card"
+                  aria-labelledby="resume-card-title"
+                >
+                  <div className="profile-card-icon" aria-hidden="true">
+                    <DocumentIcon size={18} />
+                  </div>
+                  <h3 id="resume-card-title">Your resume</h3>
+                  <p>
+                    Bring your experience into your workspace and review the
+                    evidence we find.
                   </p>
-                  <ul className="resume-version-list">
-                    {resumes.map((item) => (
-                      <li key={item.resume_id}>
-                        <div>
-                          <strong>{item.original_filename}</strong>
-                          <small>
-                            v{item.version} ·{" "}
-                            {item.active ? "Active" : "Archived"}
-                          </small>
-                        </div>
+                  <form onSubmit={upload} className="upload-row">
+                    <label>
+                      PDF or DOCX resume
+                      <input
+                        name="resume"
+                        type="file"
+                        accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                        required
+                      />
+                    </label>
+                    <Button type="submit" disabled={busy}>
+                      Upload and process
+                    </Button>
+                  </form>
+                  {resumes.length > 0 && (
+                    <>
+                      <p className="version-note">
+                        Active resume version:{" "}
+                        {resumes.find((item) => item.active)?.version ?? "none"}{" "}
+                        · {resumes.length} preserved version(s)
+                      </p>
+                      <ul className="resume-version-list">
+                        {resumes.map((item) => (
+                          <li key={item.resume_id}>
+                            <div>
+                              <strong>{item.original_filename}</strong>
+                              <small>
+                                v{item.version} ·{" "}
+                                {item.active ? "Active" : "Archived"}
+                              </small>
+                            </div>
+                            <button
+                              type="button"
+                              className="resume-delete-btn"
+                              disabled={busy}
+                              aria-label={`Delete ${item.original_filename} version ${item.version}`}
+                              onClick={() => setResumeToDelete(item)}
+                            >
+                              <TrashIcon size={14} />
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    </>
+                  )}
+                </section>
+              )}
+              {profileTab === "fit" && (
+                <section
+                  className="profile-card profile-role-card"
+                  aria-labelledby="role-card-title"
+                >
+                  <div className="profile-card-icon" aria-hidden="true">
+                    <CompassIcon size={18} />
+                  </div>
+                  <h3 id="role-card-title">Your target role</h3>
+                  <p>
+                    Pick a target role and compare its requirements with your
+                    evidence.
+                  </p>
+                  <div className="target-row">
+                    <label>
+                      Target role
+                      <select
+                        value={profile?.target_role_id ?? ""}
+                        onChange={(event) => selectRole(event.target.value)}
+                      >
+                        <option value="">Select a role…</option>
+                        {roles.map((role) => (
+                          <option key={role.id} value={role.id}>
+                            {role.name}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <Button
+                      disabled={busy || !profile?.target_role_id}
+                      onClick={analyze}
+                    >
+                      Compare with my skills
+                    </Button>
+                  </div>
+                  <RoleInterests
+                    key={profile.version}
+                    token={token}
+                    profile={profile}
+                    roles={roles}
+                    onUpdated={(value) => {
+                      setProfile(value);
+                      setGap(null);
+                    }}
+                  />
+                </section>
+              )}
+              {profileTab === "skills" && evidence.length > 0 && (
+                <div className="review">
+                  <div className="review-header">
+                    <div>
+                      <h3>Review your skills</h3>
+                      <p className="profile-review-intro">
+                        Confirm or correct what belongs in your profile.
+                      </p>
+                    </div>
+                    <div
+                      className="review-filters"
+                      role="group"
+                      aria-label="Filter evidence"
+                    >
+                      {(
+                        [
+                          ["ALL", `All (${evidence.length})`],
+                          ["EXTRACTED", `Pending (${extractedCount})`],
+                          ["CONFIRMED", `Confirmed (${confirmedCount})`],
+                          ["REJECTED", `Rejected (${rejectedCount})`],
+                        ] as const
+                      ).map(([key, label]) => (
                         <button
+                          key={key}
                           type="button"
-                          className="resume-delete-btn"
-                          disabled={busy}
-                          aria-label={`Delete ${item.original_filename} version ${item.version}`}
-                          onClick={() => void removeResume(item.resume_id)}
+                          aria-pressed={evidenceFilter === key}
+                          className={evidenceFilter === key ? "active" : ""}
+                          onClick={() => setEvidenceFilter(key)}
                         >
-                          <TrashIcon size={14} />
+                          {label}
                         </button>
+                      ))}
+                    </div>
+                  </div>
+                  <ul>
+                    {filteredEvidence.map((item) => (
+                      <li key={item.evidence_id}>
+                        <div>
+                          <div className="review-item-title">
+                            <strong>{item.skill_name ?? item.raw_text}</strong>
+                            <span
+                              className={`evidence-pill ${item.verification_status.toLowerCase()}`}
+                            >
+                              {evidenceLabel(item.verification_status)}
+                            </span>
+                          </div>
+                          <small>Found in {statusLabel(item.section)}</small>
+                          <p>{item.evidence_text}</p>
+                        </div>
+                        <div className="review-actions">
+                          {item.verification_status !== "CONFIRMED" && (
+                            <Button
+                              variant="secondary"
+                              disabled={busy}
+                              onClick={() => decide(item, "CONFIRM")}
+                            >
+                              Confirm
+                            </Button>
+                          )}
+                          {item.verification_status !== "REJECTED" && (
+                            <Button
+                              variant="quiet"
+                              disabled={busy}
+                              onClick={() => decide(item, "REJECT")}
+                            >
+                              Reject
+                            </Button>
+                          )}
+                          {!item.skill_id && (
+                            <select
+                              aria-label={`Correct ${item.raw_text}`}
+                              defaultValue=""
+                              onChange={(event) =>
+                                event.target.value &&
+                                decide(item, "CONFIRM", event.target.value)
+                              }
+                            >
+                              <option value="">Match to a known skill…</option>
+                              {skills.map((skill) => (
+                                <option key={skill.id} value={skill.id}>
+                                  {skill.name}
+                                </option>
+                              ))}
+                            </select>
+                          )}
+                        </div>
                       </li>
                     ))}
                   </ul>
-                </>
+                </div>
               )}
-            </section>
-            <section
-              className="profile-card profile-role-card"
-              aria-labelledby="role-card-title"
-            >
-              <div className="profile-card-icon" aria-hidden="true">
-                <CompassIcon size={18} />
-              </div>
-              <p className="profile-card-kicker">02 / YOUR DIRECTION</p>
-              <h3 id="role-card-title">Choose a direction.</h3>
-              <p>
-                Pick a target role and compare its requirements with your
-                evidence.
-              </p>
-              <div className="target-row">
-                <label>
-                  Canonical target role
-                  <select
-                    value={profile?.target_role_id ?? ""}
-                    onChange={(event) => selectRole(event.target.value)}
-                  >
-                    <option value="">Select a role…</option>
-                    {roles.map((role) => (
-                      <option key={role.id} value={role.id}>
-                        {role.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <button
-                  disabled={busy || !profile?.target_role_id}
-                  onClick={analyze}
-                >
-                  Run evidence gap analysis
-                </button>
-              </div>
-              <RoleInterests
-                key={profile.version}
-                token={token}
-                profile={profile}
-                roles={roles}
-                onUpdated={(value) => {
-                  setProfile(value);
-                  setGap(null);
-                }}
-              />
-            </section>
-          </div>
-          {evidence.length > 0 && (
-            <div className="review">
-              <div className="review-header">
-                <div>
-                  <p className="profile-card-kicker">YOUR EVIDENCE / REVIEW</p>
-                  <h3>Review detected evidence</h3>
-                  <p className="profile-review-intro">
-                    Confirm or correct what belongs in your profile.
-                  </p>
-                </div>
-                <div
-                  className="review-filters"
-                  role="group"
-                  aria-label="Filter evidence"
-                >
-                  {(
-                    [
-                      ["ALL", `All (${evidence.length})`],
-                      ["EXTRACTED", `Pending (${extractedCount})`],
-                      ["CONFIRMED", `Confirmed (${confirmedCount})`],
-                      ["REJECTED", `Rejected (${rejectedCount})`],
-                    ] as const
-                  ).map(([key, label]) => (
-                    <button
-                      key={key}
-                      type="button"
-                      className={evidenceFilter === key ? "active" : ""}
-                      onClick={() => setEvidenceFilter(key)}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-              <ul>
-                {filteredEvidence.map((item) => (
-                  <li key={item.evidence_id}>
+              {profileTab === "skills" &&
+                evidenceReady &&
+                evidence.length === 0 && (
+                  <div className="profile-evidence-empty">
+                    <span aria-hidden="true">
+                      <SparkleIcon size={20} />
+                    </span>
                     <div>
-                      <div className="review-item-title">
-                        <strong>{item.skill_name ?? item.raw_text}</strong>
-                        <span
-                          className={`evidence-pill ${item.verification_status.toLowerCase()}`}
-                        >
-                          {item.verification_status}
-                        </span>
-                      </div>
-                      <small>
-                        {item.section} · {item.normalization_status}
-                      </small>
-                      <p>{item.evidence_text}</p>
+                      <strong>
+                        {resumes.some((resume) => resume.active)
+                          ? "No evidence to review yet."
+                          : "Your evidence will appear here."}
+                      </strong>
+                      <p>
+                        {resumes.some((resume) => resume.active)
+                          ? "No evidence is currently available from your active resume."
+                          : "Upload and process a resume to review detected experience and skills."}
+                      </p>
                     </div>
-                    <div className="review-actions">
-                      <button
-                        disabled={busy}
-                        onClick={() => decide(item, "CONFIRM")}
-                      >
-                        Confirm
-                      </button>
-                      <button
-                        disabled={busy}
-                        onClick={() => decide(item, "REJECT")}
-                      >
-                        Reject
-                      </button>
-                      {!item.skill_id && (
-                        <select
-                          aria-label={`Correct ${item.raw_text}`}
-                          defaultValue=""
-                          onChange={(event) =>
-                            event.target.value &&
-                            decide(item, "CONFIRM", event.target.value)
-                          }
-                        >
-                          <option value="">Correct to canonical skill…</option>
-                          {skills.map((skill) => (
-                            <option key={skill.id} value={skill.id}>
-                              {skill.name}
-                            </option>
-                          ))}
-                        </select>
-                      )}
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-          {evidenceReady && evidence.length === 0 && (
-            <div className="profile-evidence-empty">
-              <span aria-hidden="true">
-                <SparkleIcon size={20} />
-              </span>
-              <div>
-                <strong>
-                  {resumes.some((resume) => resume.active)
-                    ? "No evidence to review yet."
-                    : "Your evidence will appear here."}
-                </strong>
-                <p>
-                  {resumes.some((resume) => resume.active)
-                    ? "No evidence is currently available from your active resume."
-                    : "Upload and process a resume to review detected experience and skills."}
-                </p>
-              </div>
-            </div>
-          )}
-          {gap && (
-            <div className="gap-results">
-              <div className="gap-header">
-                <div>
-                  <p className="profile-card-kicker">GAP COVERAGE</p>
-                  <h3>Evidence against this role</h3>
-                  <p>
-                    {gap.rule_version} · {gap.knowledge_dataset_version}
-                  </p>
-                </div>
-                {gapTotal > 0 && (
-                  <div className="gap-summary-pills">
-                    <span className="pill-supported">
-                      {gapSupported} Supported
-                    </span>
-                    <span className="pill-partial">{gapPartial} Partial</span>
-                    <span className="pill-unverified">
-                      {gapUnverified} Unverified
-                    </span>
                   </div>
                 )}
-              </div>
-              {gapTotal > 0 && (
-                <div className="gap-coverage-bar" aria-hidden="true">
-                  <span
-                    className="bar-supported"
-                    style={{ width: `${(gapSupported / gapTotal) * 100}%` }}
-                  />
-                  <span
-                    className="bar-partial"
-                    style={{ width: `${(gapPartial / gapTotal) * 100}%` }}
-                  />
+              {profileTab === "fit" && gap && (
+                <div className="gap-results">
+                  <div className="gap-header">
+                    <div>
+                      <h3>How your skills match this role</h3>
+                      <p>
+                        Based only on resume evidence. A missing skill means we
+                        have not seen evidence of it, not that you lack it.
+                      </p>
+                    </div>
+                    {gapTotal > 0 && (
+                      <div className="gap-summary-pills">
+                        <span className="pill-supported">
+                          {gapSupported} Supported
+                        </span>
+                        <span className="pill-partial">
+                          {gapPartial} Partial
+                        </span>
+                        <span className="pill-unverified">
+                          {gapUnverified} Unverified
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                  {gapTotal > 0 && (
+                    <div className="gap-coverage-bar" aria-hidden="true">
+                      <span
+                        className="bar-supported"
+                        style={{ width: `${(gapSupported / gapTotal) * 100}%` }}
+                      />
+                      <span
+                        className="bar-partial"
+                        style={{ width: `${(gapPartial / gapTotal) * 100}%` }}
+                      />
+                    </div>
+                  )}
+                  <ul>
+                    {gap.items.map((item) => (
+                      <li key={item.skill_id}>
+                        <strong>{item.skill_name}</strong>
+                        <span>{statusLabel(item.importance)}</span>
+                        <b className={item.status.toLowerCase()}>
+                          {statusLabel(item.status)}
+                        </b>
+                        <small>
+                          {item.status === "UNVERIFIED"
+                            ? "CareerPilot does not currently have direct evidence for this skill."
+                            : item.status === "SUPPORTED"
+                              ? "Supported by confirmed direct evidence."
+                              : "Direct evidence exists but is not confirmed."}
+                        </small>
+                      </li>
+                    ))}
+                  </ul>
                 </div>
               )}
-              <ul>
-                {gap.items.map((item) => (
-                  <li key={item.skill_id}>
-                    <strong>{item.skill_name}</strong>
-                    <span>{item.importance}</span>
-                    <b className={item.status.toLowerCase()}>
-                      {item.status.replace("_", " ")}
-                    </b>
-                    <small>
-                      {item.status === "UNVERIFIED"
-                        ? "CareerPilot does not currently have direct evidence for this skill."
-                        : item.status === "SUPPORTED"
-                          ? "Supported by confirmed direct evidence."
-                          : "Direct evidence exists but is not confirmed."}
-                    </small>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-          {error && <p role="alert">{error}</p>}
-        </section>
-      </StudentDashboard>
+            </Tabs>
+          </section>
+        </StudentDashboard>
+      </div>
+      {resumeToDelete && (
+        <ConfirmDialog
+          title="Delete this resume?"
+          description={`${resumeToDelete.original_filename} (version ${resumeToDelete.version}) and the skills found in it will be removed. This cannot be undone.`}
+          confirmLabel="Delete resume"
+          onCancel={() => setResumeToDelete(null)}
+          onConfirm={() => {
+            const id = resumeToDelete.resume_id;
+            setResumeToDelete(null);
+            void removeResume(id);
+          }}
+        />
+      )}
       {interviewOpen &&
         (singlePractice ? (
           <InterviewPractice

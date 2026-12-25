@@ -51,7 +51,7 @@
 }
 .history-kicker {
   color: var(--cp-mint-400) !important;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 1.8px;
   margin-top: 44px;
@@ -93,16 +93,14 @@
   background: rgba(255, 255, 255, 0.06);
 }
 .history-list article h2 {
-  font:
-    23px Georgia,
-    serif;
+  font: 23px var(--cp-font-display);
   margin: 8px 0;
 }
 .history-list article span,
 .history-list article p {
-  font-size: 12px;
+  font-size: 14px;
   margin: 0;
-  color: #aebad2;
+  color: var(--cp-text-light-muted);
 }
 .history-list article > div:last-child {
   display: flex;
@@ -110,7 +108,7 @@
 }
 .history-screen .history-delete {
   background: transparent;
-  color: #e3b7bd;
+  color: var(--cp-text-light-muted);
   border: 1px solid #e3b7bd55;
 }
 @media (max-width: 600px) {

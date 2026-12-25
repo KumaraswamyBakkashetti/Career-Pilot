@@ -82,6 +82,10 @@ export async function authenticate(
   return text(result.access_token);
 }
 
+export async function endSession(client: ApiClient = apiClient): Promise<void> {
+  await client.send("POST", "/api/v1/auth/logout");
+}
+
 export async function getProfile(
   token: string,
   client: ApiClient = apiClient,

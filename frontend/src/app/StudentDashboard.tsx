@@ -89,6 +89,7 @@ export function StudentDashboard({
         <nav>
           <button
             className={view === "home" ? "selected" : ""}
+            aria-current={view === "home" ? "page" : undefined}
             onClick={() => setView("home")}
           >
             <span aria-hidden="true">
@@ -98,6 +99,7 @@ export function StudentDashboard({
           </button>
           <button
             className={view === "knowledge" ? "selected" : ""}
+            aria-current={view === "knowledge" ? "page" : undefined}
             onClick={() => setView("knowledge")}
           >
             <span aria-hidden="true">
@@ -119,6 +121,7 @@ export function StudentDashboard({
           </button>
           <button
             className={view === "profile" ? "selected" : ""}
+            aria-current={view === "profile" ? "page" : undefined}
             onClick={() => setView("profile")}
           >
             <span aria-hidden="true">
@@ -147,7 +150,6 @@ export function StudentDashboard({
             </span>
           </div>
           <div className="dash-top-right">
-            <span>YOUR PRIVATE WORKSPACE</span>
             <div className="dash-avatar" aria-hidden="true">
               {profile?.avatar_data_url ? (
                 <img src={profile.avatar_data_url} alt="" />
@@ -160,20 +162,32 @@ export function StudentDashboard({
             </button>
           </div>
         </header>
-        <div className="dash-mobile-nav">
-          <button onClick={() => setView("home")}>Dashboard</button>
-          <button onClick={() => setView("knowledge")}>Career knowledge</button>
+        <nav className="dash-mobile-nav" aria-label="Main">
+          <button
+            aria-current={view === "home" ? "page" : undefined}
+            onClick={() => setView("home")}
+          >
+            Dashboard
+          </button>
+          <button
+            aria-current={view === "knowledge" ? "page" : undefined}
+            onClick={() => setView("knowledge")}
+          >
+            Career knowledge
+          </button>
           <button onClick={onOpenInterview}>Interviews</button>
           <button onClick={onOpenInterviewHistory}>Interview history</button>
-          <button onClick={() => setView("profile")}>Profile</button>
-        </div>
+          <button
+            aria-current={view === "profile" ? "page" : undefined}
+            onClick={() => setView("profile")}
+          >
+            Profile
+          </button>
+        </nav>
         {view === "home" ? (
           <main className="dash-main">
             <section className="dash-hero">
               <div className="dash-hero-content">
-                <p className="dash-overline">
-                  YOUR FUTURE, IN MOTION <span>✳</span>
-                </p>
                 <h1>
                   Your next opportunity
                   <br />
@@ -195,9 +209,6 @@ export function StudentDashboard({
                   </button>
                 </div>
               </div>
-              <div className="dash-hero-caption">
-                A LITTLE PROGRESS, EVERY DAY <span>↗</span>
-              </div>
             </section>
             {error && (
               <p className="dash-alert" role="alert">
@@ -212,10 +223,8 @@ export function StudentDashboard({
             )}
             <div className="dash-section-title">
               <div>
-                <p>YOUR SPACE TO GROW</p>
                 <h2>Make your next move.</h2>
               </div>
-              <span>YOUR CAREER, YOUR PACE &nbsp; ✦</span>
             </div>
             <div className="dash-cards">
               <article className="dash-card dash-direction">
@@ -223,7 +232,6 @@ export function StudentDashboard({
                   <div className="dash-icon dash-icon-violet">
                     <CompassIcon size={18} />
                   </div>
-                  <span>01 / DIRECTION</span>
                 </div>
                 <h3>Your career direction</h3>
                 <p>Give your preparation a focus with a target role.</p>
@@ -248,7 +256,6 @@ export function StudentDashboard({
                   <div className="dash-icon dash-icon-mint">
                     <MicIcon size={18} />
                   </div>
-                  <span>02 / PRACTICE</span>
                 </div>
                 <h3>Practice out loud.</h3>
                 <p>
@@ -280,7 +287,6 @@ export function StudentDashboard({
                   <div className="dash-icon dash-icon-peach">
                     <DocumentIcon size={18} />
                   </div>
-                  <span>03 / EVIDENCE</span>
                 </div>
                 <h3>Your skill evidence</h3>
                 <p>Review the experience and skills from your resume.</p>
@@ -301,6 +307,7 @@ export function StudentDashboard({
                 {evidenceReady && totalReviewable > 0 && (
                   <div
                     className="dash-evidence-bar"
+                    role="img"
                     aria-label={`${confirmedPercent}% confirmed`}
                   >
                     <span style={{ width: `${confirmedPercent}%` }} />
@@ -320,7 +327,6 @@ export function StudentDashboard({
             <section className="dash-steps">
               <div className="dash-steps-heading">
                 <div>
-                  <p>THE WAY FORWARD</p>
                   <h2>Small steps, meaningful progress.</h2>
                 </div>
                 <button onClick={() => setView("profile")}>
@@ -366,22 +372,13 @@ export function StudentDashboard({
                 </button>
               </div>
             </section>
-            <div className="dash-bottom">
-              <span>✦ &nbsp; Progress is personal. Keep moving forward.</span>
-              <span>CAREERPILOT / YOUR SPACE</span>
-            </div>
           </main>
         ) : (
           <main className="dash-inner">
             <button className="dash-back" onClick={() => setView("home")}>
               ← Back to dashboard
             </button>
-            <p className="dash-overline">YOUR CAREER SPACE</p>
-            <h1>
-              {view === "profile"
-                ? "Your profile & evidence."
-                : "Explore career knowledge."}
-            </h1>
+            <h1>{view === "profile" ? "Your profile" : "Career knowledge"}</h1>
             <p className="dash-inner-intro">
               {view === "profile"
                 ? "Shape your profile, review your evidence, and explore your target role."

@@ -364,9 +364,7 @@ it("keeps the completed answer when generation fails and retries without duplica
   fireEvent.click(
     await screen.findByRole("button", { name: "Retry next question" }),
   );
-  expect(
-    await screen.findByText("Spoken: Why this role?"),
-  ).toBeInTheDocument();
+  expect(await screen.findByText("Spoken: Why this role?")).toBeInTheDocument();
   const calls = vi.mocked(getStructuredNext).mock.calls;
   expect(calls[1]?.[3]).toHaveLength(1);
   expect(calls[2]?.[3]).toHaveLength(1);

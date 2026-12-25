@@ -31,7 +31,6 @@ it("opens and deletes an early-ended saved transcript", async () => {
     },
   ]);
   vi.mocked(deleteInterviewSession).mockResolvedValue(undefined);
-  const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
   render(<InterviewHistory token="token" onClose={vi.fn()} />);
   expect(await screen.findByText(/Ended early/)).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: /View transcript/ }));
@@ -43,6 +42,11 @@ it("opens and deletes an early-ended saved transcript", async () => {
     screen.getAllByRole("button", { name: /Back to history/ })[0]!,
   );
   fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  expect(deleteInterviewSession).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+  fireEvent.click(screen.getByRole("button", { name: "Delete interview" }));
   await waitFor(() =>
     expect(deleteInterviewSession).toHaveBeenCalledWith(
       "token",
@@ -52,5 +56,4 @@ it("opens and deletes an early-ended saved transcript", async () => {
   expect(
     await screen.findByText(/No saved interviews yet/),
   ).toBeInTheDocument();
-  confirm.mockRestore();
 });

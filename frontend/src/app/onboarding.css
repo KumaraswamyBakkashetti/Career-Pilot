@@ -6,9 +6,9 @@
   grid-template-columns: 300px minmax(0, 1fr);
   overflow: auto;
   padding: 0;
-  background: #f9f7f3;
-  color: #17213b;
-  font-family: Inter, "Segoe UI", sans-serif;
+  background: var(--cp-ivory-100);
+  color: var(--cp-text-dark);
+  font-family: var(--cp-font-sans);
 }
 .onboarding *,
 .onboarding *::before,
@@ -27,47 +27,43 @@
   display: flex;
   flex-direction: column;
   padding: 32px 25px 24px;
-  color: #f9f5ef;
+  color: var(--cp-text-light);
   background: radial-gradient(
     ellipse at 10% 100%,
-    #2c396b,
-    #111a36 55%,
-    #0b1127
+    var(--cp-ink-600),
+    var(--cp-ink-850) 55%,
+    var(--cp-ink-900)
   );
 }
 .onboarding-brand {
-  font:
-    600 25px Georgia,
-    serif;
+  font: 600 25px var(--cp-font-display);
   white-space: nowrap;
 }
 .onboarding-brand span {
-  color: #a7f3d0;
+  color: var(--cp-mint-300);
   font: 25px sans-serif;
 }
 .onboarding-side-copy {
   margin: 80px 4px 40px;
 }
 .onboarding-side-copy > p:first-child {
-  color: #aab6d1;
-  font-size: 9px;
+  color: var(--cp-text-light-muted);
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 1.6px;
 }
 .onboarding .onboarding-side h1 {
-  color: #f9f5ef;
-  font:
-    400 38px/1.1 Georgia,
-    serif;
+  color: var(--cp-text-light);
+  font: 400 38px/1.1 var(--cp-font-display);
   letter-spacing: -1px;
   margin: 15px 0;
 }
 .onboarding-side h1 em {
-  color: #a8f3d0;
+  color: var(--cp-mint-300);
 }
 .onboarding-side-copy > p:last-child {
-  color: #aab6d1;
-  font-size: 12px;
+  color: var(--cp-text-light-muted);
+  font-size: 14px;
   line-height: 1.7;
 }
 .onboarding-steps {
@@ -80,11 +76,11 @@
   align-items: center;
   padding: 10px;
   border-radius: 8px;
-  color: #9eabc9;
+  color: var(--cp-text-light-muted);
 }
 .onboarding-steps > div.current {
-  background: #343d7c;
-  color: #fff;
+  background: var(--cp-ink-600);
+  color: var(--cp-text-light);
 }
 .onboarding-steps > div > span {
   display: grid;
@@ -93,23 +89,23 @@
   height: 30px;
   border: 1px solid #b0bad04a;
   border-radius: 50%;
-  font-size: 10px;
+  font-size: 13px;
 }
 .onboarding-steps > div.complete > span {
-  background: #a8f3d0;
-  border-color: #a8f3d0;
-  color: #142d32;
+  background: var(--cp-mint-300);
+  border-color: var(--cp-mint-300);
+  color: var(--cp-ink-900);
 }
 .onboarding-steps > div div {
   display: grid;
   gap: 4px;
 }
 .onboarding-steps strong {
-  font-size: 11px;
+  font-size: 13px;
 }
 .onboarding-steps small {
-  color: #a7b4ce;
-  font-size: 10px;
+  color: var(--cp-text-light-muted);
+  font-size: 13px;
 }
 .onboarding .onboarding-signout {
   margin: auto 10px 0;
@@ -117,8 +113,8 @@
   border: 0;
   text-align: left;
   background: transparent;
-  color: #a3afc9;
-  font-size: 11px;
+  color: var(--cp-text-light-muted);
+  font-size: 13px;
 }
 .onboarding-content {
   min-width: 0;
@@ -130,9 +126,9 @@
   justify-content: space-between;
   gap: 12px;
   padding: 24px clamp(24px, 5vw, 70px);
-  border-bottom: 1px solid #e8e6e1;
-  color: #929bac;
-  font-size: 9px;
+  border-bottom: 1px solid var(--cp-ivory-200);
+  color: var(--cp-text-dark-subtle);
+  font-size: 12px;
   font-weight: 750;
   letter-spacing: 1.3px;
 }
@@ -145,7 +141,7 @@
 }
 .onboarding-kicker {
   color: var(--cp-text-dark-subtle);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 1.4px;
   overflow-wrap: anywhere;
@@ -159,7 +155,7 @@
 .onboarding-main > p:not(.onboarding-kicker):not(.onboarding-message) {
   margin: 0 0 23px;
   color: var(--cp-text-dark-muted);
-  font-size: 14px;
+  font-size: 15px;
   line-height: 1.7;
 }
 .onboarding-roles {
@@ -195,7 +191,7 @@
 }
 .onboarding-roles input {
   margin-top: 4px;
-  accent-color: #5148df;
+  accent-color: var(--cp-indigo-500);
 }
 .onboarding-role-icon {
   display: grid;
@@ -203,8 +199,8 @@
   flex: 0 0 30px;
   height: 30px;
   border-radius: 8px;
-  background: #eeeaff;
-  color: #6057dd;
+  background: var(--cp-indigo-soft);
+  color: var(--cp-indigo-600);
   font-size: 17px;
 }
 .onboarding-roles label > span:last-child {
@@ -213,20 +209,20 @@
   min-width: 0;
 }
 .onboarding-roles strong {
-  color: #25314b;
-  font-size: 12px;
+  color: var(--cp-text-dark);
+  font-size: 14px;
 }
 .onboarding-roles small {
-  color: #8994a3;
-  font-size: 10px;
+  color: var(--cp-text-dark-subtle);
+  font-size: 13px;
   line-height: 1.5;
 }
 .onboarding-field {
   display: grid;
   gap: 7px;
   margin-top: 20px;
-  color: #59667f;
-  font-size: 11px;
+  color: var(--cp-text-dark-muted);
+  font-size: 13px;
   font-weight: 650;
 }
 .onboarding-field select {
@@ -235,11 +231,8 @@
   border: 1px solid #d8dce5;
   border-radius: 7px;
   background: white;
-  color: #24314b;
-  font:
-    12px Inter,
-    "Segoe UI",
-    sans-serif;
+  color: var(--cp-text-dark);
+  font: 14px var(--cp-font-sans);
 }
 .onboarding-actions {
   display: flex;
@@ -249,26 +242,15 @@
   margin-top: 28px;
 }
 .onboarding-actions > span {
-  color: #8d97a7;
-  font-size: 11px;
+  color: var(--cp-text-dark-subtle);
+  font-size: 13px;
 }
-.onboarding .onboarding-actions button:not(.onboarding-back) {
-  padding: 13px 19px;
-  background: #4943df;
-  border: 0;
-  border-radius: 7px;
-  color: white;
-}
-.onboarding .onboarding-actions button:not(.onboarding-back):hover {
-  background: #342ebc;
-}
-.onboarding .onboarding-actions .onboarding-back,
 .onboarding .onboarding-text {
   padding: 0;
   border: 0;
   background: transparent;
-  color: #5756b8;
-  font-size: 11px;
+  color: var(--cp-text-dark-muted);
+  font-size: 13px;
 }
 .onboarding-photo,
 .onboarding-resume {
@@ -276,9 +258,9 @@
   align-items: center;
   gap: 18px;
   padding: 23px;
-  border: 1px solid #e4e3e0;
+  border: 1px solid var(--cp-ivory-200);
   border-radius: 11px;
-  background: #fffefa;
+  background: var(--cp-white);
 }
 .onboarding-photo > img,
 .onboarding-photo > span {
@@ -291,11 +273,9 @@
 .onboarding-photo > span {
   display: grid;
   place-items: center;
-  background: #ece9ff;
-  color: #5b55d9;
-  font:
-    32px Georgia,
-    serif;
+  background: var(--cp-indigo-soft);
+  color: var(--cp-indigo-600);
+  font: 32px var(--cp-font-display);
 }
 .onboarding-photo > div,
 .onboarding-resume > div {
@@ -305,14 +285,14 @@
 }
 .onboarding-photo strong,
 .onboarding-resume strong {
-  color: #29354d;
-  font-size: 13px;
+  color: var(--cp-text-dark);
+  font-size: 15px;
   overflow-wrap: anywhere;
 }
 .onboarding-photo small,
 .onboarding-resume small {
-  color: #8995a4;
-  font-size: 11px;
+  color: var(--cp-text-dark-subtle);
+  font-size: 13px;
 }
 .onboarding-resume > span {
   display: grid;
@@ -320,8 +300,8 @@
   flex: 0 0 45px;
   height: 45px;
   border-radius: 10px;
-  background: #efedff;
-  color: #6059df;
+  background: var(--cp-indigo-soft);
+  color: var(--cp-indigo-600);
   font-size: 22px;
 }
 .onboarding-resume .onboarding-upload {
@@ -334,9 +314,9 @@
   padding: 9px 11px;
   border: 1px solid #d9d9ee;
   border-radius: 7px;
-  background: #f3f1ff;
-  color: #514cc3;
-  font-size: 11px;
+  background: var(--cp-indigo-soft);
+  color: var(--cp-indigo-600);
+  font-size: 13px;
   font-weight: 700;
   cursor: pointer;
 }
@@ -344,45 +324,45 @@
   display: block;
   max-width: 100%;
   margin-top: 8px;
-  color: #68758d;
-  font-size: 10px;
+  color: var(--cp-text-dark-subtle);
+  font-size: 13px;
 }
 .onboarding .onboarding-note {
   margin-top: 18px !important;
-  font-size: 11px !important;
-  color: #8692a1 !important;
+  font-size: 13px !important;
+  color: var(--cp-text-dark-subtle) !important;
 }
 .onboarding-message {
   padding: 12px;
-  background: #fff1e4;
+  background: var(--cp-amber-soft);
   border: 1px solid #f0d4b6;
   border-radius: 8px;
-  color: #81552a;
-  font-size: 12px;
+  color: var(--cp-amber-600);
+  font-size: 14px;
   line-height: 1.5;
 }
 .onboarding-empty {
   padding: 20px;
-  background: #fffefa;
-  border: 1px solid #e5e3e0;
+  background: var(--cp-white);
+  border: 1px solid var(--cp-ivory-200);
   border-radius: 9px;
 }
 .onboarding-empty p {
-  color: #758095;
-  font-size: 12px;
+  color: var(--cp-text-dark-subtle);
+  font-size: 14px;
 }
 .onboarding-empty button {
-  background: #efedff;
+  background: var(--cp-indigo-soft);
   border: 0;
-  color: #534dce;
+  color: var(--cp-indigo-600);
 }
 .onboarding-content > footer {
   display: block;
   margin: auto clamp(24px, 5vw, 70px) 0;
   padding: 18px 0;
-  border-top: 1px solid #e9e7e3;
-  color: #a1aab6;
-  font-size: 9px;
+  border-top: 1px solid var(--cp-ivory-200);
+  color: var(--cp-text-dark-subtle);
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 1px;
 }
@@ -409,12 +389,18 @@
     margin-bottom: 0;
   }
   .onboarding-steps {
-    display: flex;
-    overflow: auto;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 4px;
   }
   .onboarding-steps > div {
-    flex: 0 0 auto;
+    flex-direction: column;
+    gap: 6px;
+    padding: 10px 4px;
+    text-align: center;
+  }
+  .onboarding-steps > div > span {
+    width: 30px;
+    flex: 0 0 30px;
   }
   .onboarding-steps small {
     display: none;

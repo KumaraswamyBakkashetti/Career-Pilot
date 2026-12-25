@@ -421,7 +421,7 @@ export function StructuredInterview({
       : voiceStatus === "requesting"
         ? "Waiting for microphone permission"
         : voiceStatus === "recording"
-          ? "Listening to your answer"
+          ? "Listening. Pause when you finish"
           : voiceStatus === "processing"
             ? "Preparing your recording"
             : "Ready when you are";
@@ -460,11 +460,10 @@ export function StructuredInterview({
                 ← Workspace
               </button>
             )}
-            <span className="studio-dot" /> INTERVIEW PRACTICE{" "}
-            <span className="studio-header-separator">/</span>{" "}
+            <span className="studio-dot" />
             {inSession && current
               ? `ROUND ${current.roundIndex} OF ${current.totalRounds} · ${current.roundTitle.toUpperCase()}`
-              : "RESEARCH PREVIEW"}
+              : "INTERVIEW PRACTICE"}
           </div>
           <button
             type="button"
@@ -474,14 +473,13 @@ export function StructuredInterview({
             <CloseIcon size={20} />
           </button>
         </header>
-        <div className="studio-layout">
+        <div
+          className={`studio-layout${inSession ? "" : " studio-layout-setup"}`}
+        >
           <div className="studio-main">
             {!inSession && (
               <div className="studio-intro">
                 <div>
-                  <p className="studio-kicker">
-                    A CONVERSATION BUILT AROUND YOU
-                  </p>
                   <h2 id="structured-title">
                     Your interview<span>.</span>
                   </h2>
@@ -490,15 +488,11 @@ export function StructuredInterview({
                     round.
                   </p>
                 </div>
-                <span className="studio-session-tag">
-                  ✦ &nbsp; VOICE SESSION
-                </span>
               </div>
             )}
             {!started && !current && (
               <div className="structured-setup">
-                <p className="studio-kicker">BEFORE WE BEGIN</p>
-                <h3>Make it yours.</h3>
+                <h3>Ready to practice?</h3>
                 {loading && (
                   <p role="status">
                     Loading your selected role and active resume…
@@ -536,51 +530,6 @@ export function StructuredInterview({
                         </div>
                       ))}
                     </div>
-                    {(context.confirmed_skills.length > 0 ||
-                      context.role_skills.length > 0) && (
-                      <div className="structured-skills">
-                        {context.confirmed_skills.length > 0 && (
-                          <div>
-                            <span>CONFIRMED RESUME SKILLS</span>
-                            <div className="structured-skill-tags">
-                              {context.confirmed_skills
-                                .slice(0, 8)
-                                .map((skill) => (
-                                  <em key={skill}>{skill}</em>
-                                ))}
-                            </div>
-                          </div>
-                        )}
-                        {context.role_skills.length > 0 && (
-                          <div>
-                            <span>ROLE FOCUS AREAS</span>
-                            <div className="structured-skill-tags">
-                              {context.role_skills.slice(0, 8).map((skill) => (
-                                <em key={skill}>{skill}</em>
-                              ))}
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                    )}
-                    <p>
-                      The interviewer uses your selected role, role skills,
-                      confirmed skills, and the projects section of your active
-                      resume. Your resume text and answer transcripts are sent
-                      to your local language model.
-                    </p>
-                    <p>
-                      Generated questions may misunderstand your resume or
-                      invent details. You can correct the interviewer in your
-                      answer.
-                    </p>
-                    <details>
-                      <summary>See the project context</summary>
-                      <p className="structured-excerpt">
-                        {context.project_excerpt ||
-                          "No clearly labeled projects section was found. The interviewer will ask you to describe a project instead."}
-                      </p>
-                    </details>
                     <label>
                       Final round{" "}
                       <select
@@ -595,27 +544,79 @@ export function StructuredInterview({
                         <option value="ai">AI and machine learning</option>
                       </select>
                     </label>
-                    <p>
-                      Explain your reasoning aloud. The DSA round uses a
-                      prepared problem; follow-ups are generated locally. This
-                      session does not execute code.
-                    </p>
-                    <label htmlFor="speech-terms">
-                      Names and terms for transcription (optional)
-                    </label>
-                    <input
-                      id="speech-terms"
-                      type="text"
-                      maxLength={300}
-                      value={speechTerms}
-                      onChange={(event) => setSpeechTerms(event.target.value)}
-                      placeholder="e.g. project or company names"
-                    />
-                    <p>
-                      Your profile name, confirmed skills, and these terms are
-                      sent to the local speech model as hints. It can still make
-                      mistakes.
-                    </p>
+                    <details>
+                      <summary>
+                        Personalize and see how your data is used
+                      </summary>
+                      {(context.confirmed_skills.length > 0 ||
+                        context.role_skills.length > 0) && (
+                        <div className="structured-skills">
+                          {context.confirmed_skills.length > 0 && (
+                            <div>
+                              <span>CONFIRMED RESUME SKILLS</span>
+                              <div className="structured-skill-tags">
+                                {context.confirmed_skills
+                                  .slice(0, 8)
+                                  .map((skill) => (
+                                    <em key={skill}>{skill}</em>
+                                  ))}
+                              </div>
+                            </div>
+                          )}
+                          {context.role_skills.length > 0 && (
+                            <div>
+                              <span>ROLE FOCUS AREAS</span>
+                              <div className="structured-skill-tags">
+                                {context.role_skills
+                                  .slice(0, 8)
+                                  .map((skill) => (
+                                    <em key={skill}>{skill}</em>
+                                  ))}
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      )}
+                      <p>
+                        The interviewer uses your selected role, role skills,
+                        confirmed skills, and the projects section of your
+                        active resume. Your resume text and answer transcripts
+                        are sent to your local language model.
+                      </p>
+                      <p>
+                        Generated questions may misunderstand your resume or
+                        invent details. You can correct the interviewer in your
+                        answer.
+                      </p>
+                      <details>
+                        <summary>See the project context</summary>
+                        <p className="structured-excerpt">
+                          {context.project_excerpt ||
+                            "No clearly labeled projects section was found. The interviewer will ask you to describe a project instead."}
+                        </p>
+                      </details>
+                      <p>
+                        Explain your reasoning aloud. The DSA round uses a
+                        prepared problem; follow-ups are generated locally. This
+                        session does not execute code.
+                      </p>
+                      <label htmlFor="speech-terms">
+                        Names and terms for transcription (optional)
+                      </label>
+                      <input
+                        id="speech-terms"
+                        type="text"
+                        maxLength={300}
+                        value={speechTerms}
+                        onChange={(event) => setSpeechTerms(event.target.value)}
+                        placeholder="e.g. project or company names"
+                      />
+                      <p>
+                        Your profile name, confirmed skills, and these terms are
+                        sent to the local speech model as hints. It can still
+                        make mistakes.
+                      </p>
+                    </details>
                     <label className="interview-confirm">
                       <input
                         type="checkbox"
@@ -623,8 +624,8 @@ export function StructuredInterview({
                         onChange={(event) => setConfirmed(event.target.checked)}
                       />{" "}
                       Use this role and resume context for this local interview.
-                      Save completed transcripts to my private interview
-                      history.
+                      My resume and answers go to the local AI model, and
+                      transcripts are saved to my private history.
                     </label>
                     <button
                       type="button"
@@ -693,22 +694,6 @@ export function StructuredInterview({
                     } as CSSProperties
                   }
                 >
-                  <div className="studio-stage-top">
-                    <span>
-                      ✳ &nbsp;{" "}
-                      {current
-                        ? `ROUND ${current.roundIndex} OF ${current.totalRounds} · ${current.roundTitle.toUpperCase()}`
-                        : "CAREERPILOT INTERVIEWER"}
-                    </span>
-                    <span className="studio-stage-index">
-                      {current
-                        ? current.stage.endsWith("_followup")
-                          ? "FOLLOW-UP"
-                          : (current.focus?.toUpperCase() ??
-                            "LIVE CONVERSATION")
-                        : "GETTING READY"}
-                    </span>
-                  </div>
                   <div className="studio-orb" aria-hidden="true">
                     <div className="studio-orb-aura" />
                     <div className="studio-pulse-ring" />
@@ -722,11 +707,6 @@ export function StructuredInterview({
                     <div className="studio-orbit studio-orbit-two" />
                     <div className="studio-orbit studio-orbit-three" />
                   </div>
-                  <p className="studio-question-label">
-                    {current
-                      ? labels[current.stage].toUpperCase()
-                      : "YOUR INTERVIEW"}
-                  </p>
                   <h1
                     key={current?.question ?? "preparing"}
                     id="structured-title"
@@ -849,90 +829,61 @@ export function StructuredInterview({
               </>
             )}
           </div>
-          <aside className="studio-side">
-            <div className="studio-side-heading">
-              <div>
-                <span className="studio-kicker">YOUR SESSION</span>
-                <h3>Conversation</h3>
+          {inSession && (
+            <aside className="studio-side">
+              <div className="studio-side-heading">
+                <h2>Conversation</h2>
               </div>
-              <span className="studio-side-icon">≋</span>
-            </div>
-            <div className="studio-transcript-header">
-              <h4>Live transcript</h4>
-              <span>
-                {voiceStatus === "recording" ? "● LISTENING" : "SESSION"}
-              </span>
-            </div>
-            <p className="studio-transcript-note">
-              {liveUnavailable
-                ? "Live preview is unavailable. Your answer will be transcribed when you finish."
-                : "Words appear in short updates and may change when the answer is finalized."}
-            </p>
-            <div
-              className="studio-conversation"
-              ref={transcriptRef}
-              onScroll={(event) => {
-                const panel = event.currentTarget;
-                setFollowTranscript(
-                  panel.scrollHeight - panel.scrollTop - panel.clientHeight <
-                    48,
-                );
-              }}
-            >
-              {turns.map((turn, index) => (
-                <div className="studio-turn" key={index}>
-                  <div className="studio-speaker">
-                    <span>✦</span> INTERVIEWER
+              <div
+                className="studio-conversation"
+                ref={transcriptRef}
+                onScroll={(event) => {
+                  const panel = event.currentTarget;
+                  setFollowTranscript(
+                    panel.scrollHeight - panel.scrollTop - panel.clientHeight <
+                      48,
+                  );
+                }}
+              >
+                {turns.map((turn, index) => (
+                  <div className="studio-turn" key={index}>
+                    <div className="studio-speaker">
+                      <span>✦</span> INTERVIEWER
+                    </div>
+                    <p className="studio-question-bubble">{turn.question}</p>
+                    <div className="studio-speaker studio-you">
+                      <span>○</span> YOU
+                    </div>
+                    <p className="studio-answer-bubble">{turn.answer}</p>
                   </div>
-                  <p className="studio-question-bubble">{turn.question}</p>
-                  <div className="studio-speaker studio-you">
-                    <span>○</span> YOU
+                ))}
+                {pending && (
+                  <div className="studio-turn">
+                    <div className="studio-speaker">
+                      <span>✦</span> INTERVIEWER
+                    </div>
+                    <p className="studio-question-bubble">{pending.question}</p>
+                    <div className="studio-speaker studio-you">
+                      <span>○</span> YOU
+                    </div>
+                    <p className="studio-answer-bubble">{pending.answer}</p>
                   </div>
-                  <p className="studio-answer-bubble">{turn.answer}</p>
-                </div>
-              ))}
-              {pending && (
-                <div className="studio-turn">
-                  <div className="studio-speaker">
-                    <span>✦</span> INTERVIEWER
-                  </div>
-                  <p className="studio-question-bubble">{pending.question}</p>
-                  <div className="studio-speaker studio-you">
-                    <span>○</span> YOU
-                  </div>
-                  <p className="studio-answer-bubble">{pending.answer}</p>
-                </div>
-              )}
-              {current && started && !pending && (
-                <div className="studio-turn">
-                  <div className="studio-speaker">
-                    <span>✦</span> INTERVIEWER
-                  </div>
-                  <p className="studio-question-bubble">{current.question}</p>
-                  <div className="studio-speaker studio-you">
-                    <span>●</span> YOU
-                  </div>
-                  <p
-                    className="studio-answer-bubble live-answer"
-                    aria-live="polite"
-                  >
-                    {liveTranscript
-                      ? `Drafting (${liveTranscript.trim().split(/\s+/).length} words)…`
-                      : voiceStatus === "recording"
-                        ? "Listening for your answer…"
-                        : "Your answer will appear here."}
+                )}
+                {turns.length === 0 && !pending && (
+                  <p className="studio-transcript-note">
+                    Your finished answers will appear here.
                   </p>
-                </div>
-              )}
-            </div>
-            <div className="studio-side-foot">
-              <span>◈</span>
-              <div>
-                <strong>Local practice</strong>
-                <p>Completed answers are saved to your interview history.</p>
+                )}
               </div>
-            </div>
-          </aside>
+              <div className="studio-side-foot">
+                <span>◈</span>
+                <div>
+                  <strong>Local practice</strong>
+                  <p>Completed answers are saved to your interview history.</p>
+                </div>
+              </div>
+            </aside>
+          )}
         </div>
       </div>
     </section>

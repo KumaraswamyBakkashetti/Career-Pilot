@@ -43,7 +43,7 @@ it("registers and returns only the access token", async () => {
     ),
   ).resolves.toBe("signed-token");
   const init = vi.mocked(fetch).mock.calls[0]?.[1] as RequestInit;
-  expect(init.credentials).toBe("omit");
+  expect(init.credentials).toBe("same-origin");
   expect(init.body).toContain("student@example.com");
 });
 

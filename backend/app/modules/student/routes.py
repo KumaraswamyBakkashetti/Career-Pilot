@@ -24,6 +24,8 @@ router = APIRouter(
     responses={401: {"model": ErrorResponse}, 503: {"model": ErrorResponse}},
 )
 bearer = HTTPBearer(auto_error=False)
+SESSION_COOKIE = "cp_session"
+SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 PrivatePath = Annotated[str, Path(pattern=r"^(resume|evidence|gap)_[a-f0-9]{32}$")]
 
 
@@ -36,9 +38,29 @@ async def identity(
     request: Request,
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)],
 ) -> StudentIdentity:
-    if credentials is None or credentials.scheme.casefold() != "bearer":
+    if credentials is not None:
+        if credentials.scheme.casefold() != "bearer":
+            raise ApplicationError("AUTHENTICATION_REQUIRED")
+        return service(request).auth.identity(credentials.credentials)
+    session = request.cookies.get(SESSION_COOKIE)
+    # A custom header forces a CORS preflight, so other origins cannot forge cookie writes.
+    if not session or (
+        request.method not in SAFE_METHODS and "x-request-id" not in request.headers
+    ):
         raise ApplicationError("AUTHENTICATION_REQUIRED")
-    return service(request).auth.identity(credentials.credentials)
+    return service(request).auth.identity(session)
+
+
+def start_session(response: Response, value: StudentService, issued: TokenResponse) -> None:
+    response.set_cookie(
+        SESSION_COOKIE,
+        issued.access_token,
+        max_age=issued.expires_in,
+        path=value.settings.api_prefix,
+        secure=value.settings.app_env == "production",
+        httponly=True,
+        samesite="strict",
+    )
 
 
 Service = Annotated[StudentService, Depends(service)]
@@ -46,13 +68,29 @@ Identity = Annotated[StudentIdentity, Depends(identity)]
 
 
 @router.post("/auth/register", response_model=TokenResponse, status_code=201)
-async def register(body: RegisterRequest, value: Service) -> TokenResponse:
-    return await value.register(body)
+async def register(body: RegisterRequest, value: Service, response: Response) -> TokenResponse:
+    issued = await value.register(body)
+    start_session(response, value, issued)
+    return issued
 
 
 @router.post("/auth/token", response_model=TokenResponse)
-async def token(body: LoginRequest, value: Service) -> TokenResponse:
-    return await value.login(body)
+async def token(body: LoginRequest, value: Service, response: Response) -> TokenResponse:
+    issued = await value.login(body)
+    start_session(response, value, issued)
+    return issued
+
+
+@router.post("/auth/logout")
+async def logout(value: Service, response: Response) -> dict[str, str]:
+    response.delete_cookie(
+        SESSION_COOKIE,
+        path=value.settings.api_prefix,
+        secure=value.settings.app_env == "production",
+        httponly=True,
+        samesite="strict",
+    )
+    return {"status": "signed_out"}
 
 
 @router.get("/student/profile", response_model=StudentProfile)

@@ -1,7 +1,8 @@
 :root {
   /* Typography */
   --cp-font-sans:
-    "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    "Inter Variable", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI",
+    Roboto, sans-serif;
   --cp-font-display: "Georgia", "Times New Roman", serif;
 
   /* Midnight Editorial Dark Surfaces */
@@ -28,14 +29,16 @@
   --cp-mint-600: #12805c;
   --cp-mint-soft: #e6fbf1;
   --cp-amber-400: #fbbf24;
-  --cp-amber-600: #9a5b13;
+  --cp-amber-600: #8a4f0d;
+  --cp-amber-soft: #fff4e0;
+  --cp-rose-soft: #fff1f2;
   --cp-rose-400: #fb7185;
   --cp-rose-600: #be123c;
 
   /* Text Hierarchy (WCAG AA compliant) */
   --cp-text-dark: #10172f;
   --cp-text-dark-muted: #4b556b;
-  --cp-text-dark-subtle: #647087;
+  --cp-text-dark-subtle: #566178;
   --cp-text-light: #f8f6f1;
   --cp-text-light-muted: #b8c2df;
   --cp-text-light-subtle: #96a3c7;

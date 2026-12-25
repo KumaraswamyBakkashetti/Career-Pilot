@@ -132,7 +132,7 @@ The frontend explorer loads these endpoints; it has separate loading, empty, mis
 
 ## Private student evidence
 
-Registration and login return a short-lived bearer token. Private routes derive the owner from that token; they never accept a `student_id` parameter. A minimal API sequence is:
+Registration and login return a short-lived bearer token and set the equivalent session cookie; `POST /api/v1/auth/logout` clears the cookie. Private routes derive the owner from that token; they never accept a `student_id` parameter. A minimal API sequence is:
 
 ```text
 POST   /api/v1/auth/register
@@ -169,7 +169,7 @@ cd frontend
 npm.cmd run dev
 ```
 
-Open `http://127.0.0.1:5173`. Create a private workspace or sign in, upload a PDF/DOCX, review each extracted mention, choose a canonical role, and run gap analysis. Tokens stay in React memory and are cleared on refresh/sign-out. The page also retains the knowledge explorer and service diagnostics. Vite forwards `/health` and `/api` to FastAPI. The production bundle needs either a reverse proxy for those paths or `VITE_API_BASE_URL` set **before building**.
+Open `http://127.0.0.1:5173`. Create a private workspace or sign in, upload a PDF/DOCX, review each extracted mention, choose a canonical role, and run gap analysis. Sign-in also sets a short-lived `HttpOnly`, `SameSite=Strict` session cookie (and `Secure` in production), so a same-origin refresh keeps you signed in until the token expires or you sign out. Cookie-authenticated writes must include `X-Request-ID`. Bearer tokens stay in React memory and are never written to browser storage; cross-origin deployments still need a new sign-in after refresh. The page also retains the knowledge explorer and service diagnostics. Vite forwards `/health` and `/api` to FastAPI. The production bundle needs either a reverse proxy for those paths or `VITE_API_BASE_URL` set **before building**.
 
 ## Docker application workflow
 
