@@ -69,10 +69,17 @@ async def _security_and_jobs(database: Any) -> None:
     await database.resumes.create_index([("status", ASCENDING), ("purged", ASCENDING)])
 
 
+async def _password_resets(database: Any) -> None:
+    await database.password_resets.create_indexes(
+        [IndexModel("expires_at", expireAfterSeconds=0), IndexModel("student_id")]
+    )
+
+
 MIGRATIONS: tuple[tuple[str, Callable[[Any], Awaitable[None]]], ...] = (
     ("001_core_indexes", _core_indexes),
     ("002_release_deleted_resume_hashes", _release_deleted_resume_hashes),
     ("003_security_and_jobs", _security_and_jobs),
+    ("004_password_resets", _password_resets),
 )
 
 

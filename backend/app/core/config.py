@@ -33,6 +33,18 @@ class Settings(BaseSettings):
     dependency_timeout_seconds: float = Field(default=3, ge=0.1, le=30)
     jwt_secret: SecretStr = SecretStr("")
     jwt_ttl_minutes: int = Field(default=60, ge=5, le=1440)
+    # Activity extends a sign-in, but never beyond this age.
+    session_max_hours: int = Field(default=168, ge=1, le=2160)
+    password_reset_minutes: int = Field(default=30, ge=5, le=1440)
+    # The address students open, used for links in emails.
+    public_url: str = "http://127.0.0.1:5173"
+    mail_host: str = ""
+    mail_port: int = Field(default=587, ge=1, le=65535)
+    mail_starttls: bool = True
+    mail_username: str = ""
+    mail_password: SecretStr = SecretStr("")
+    mail_from: str = "CareerPilot <no-reply@careerpilot.invalid>"
+    mail_folder: Path = Path(__file__).resolve().parents[3] / "uploads" / "mail"
     resume_max_bytes: int = Field(default=5_242_880, ge=1024, le=20_971_520)
     resume_max_pages: int = Field(default=20, ge=1, le=100)
     resume_max_text_chars: int = Field(default=200_000, ge=1000, le=1_000_000)
@@ -59,7 +71,7 @@ class Settings(BaseSettings):
             return self.app_env != "production"
         return self.interview_enabled
 
-    @field_validator("interview_llm_url", "interview_speech_url")
+    @field_validator("interview_llm_url", "interview_speech_url", "public_url")
     @classmethod
     def service_url(cls, value: str) -> str:
         if not value:
@@ -73,7 +85,7 @@ class Settings(BaseSettings):
             or parsed.query
             or parsed.fragment
         ):
-            raise ValueError("Interview service URLs must be HTTP(S) without credentials")
+            raise ValueError("Service URLs must be HTTP(S) without credentials")
         return value.rstrip("/")
 
     @field_validator("cors_origins")
@@ -152,6 +164,10 @@ class Settings(BaseSettings):
                 raise ValueError("Production CORS origins must use HTTPS")
             if self.interview_enabled and not self.interview_speech_url:
                 raise ValueError("Production interviews require a speech service URL")
+            if self.mail_host and not (
+                self.mail_starttls and self.public_url.startswith("https://")
+            ):
+                raise ValueError("Production email requires STARTTLS and an HTTPS public URL")
             if not self.interview_llm_url:
                 raise ValueError("The interview language model URL cannot be empty")
         return self

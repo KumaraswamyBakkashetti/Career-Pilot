@@ -67,6 +67,8 @@ ErrorCode = Literal[
     "INTERVIEW_STATE_CHANGED",
     "INTERVIEW_NO_ANSWERS",
     "RATE_LIMITED",
+    "MAIL_NOT_CONFIGURED",
+    "RESET_LINK_INVALID",
 ]
 
 
@@ -126,6 +128,8 @@ async def application_error_handler(request: Request, exc: Exception) -> JSONRes
         ),
         "INTERVIEW_STATE_CHANGED": (409, "The interview moved on; reload it and try again."),
         "INTERVIEW_NO_ANSWERS": (422, "Answer at least one question before asking for feedback."),
+        "MAIL_NOT_CONFIGURED": (503, "This server cannot send email."),
+        "RESET_LINK_INVALID": (400, "The reset link was used already or has expired."),
         "RATE_LIMITED": (429, "Too many attempts. Wait before trying again."),
     }
     status, message = statuses[exc.code]

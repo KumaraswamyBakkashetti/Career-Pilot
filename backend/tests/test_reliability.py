@@ -44,6 +44,21 @@ class Accounts:
     ) -> None:
         self.accounts[email] = {"student_id": student_id, "password_hash": password_hash}
 
+    async def account_by_id(self, student_id: str) -> dict[str, object] | None:
+        return next((a for a in self.accounts.values() if a["student_id"] == student_id), None)
+
+    async def session_version(self, student_id: str) -> int | None:
+        account = await self.account_by_id(student_id)
+        return None if account is None else cast(int, account.get("session_version", 0))
+
+    async def set_password(self, student_id: str, password_hash: str) -> int | None:
+        account = await self.account_by_id(student_id)
+        if account is None:
+            return None
+        version = cast(int, account.get("session_version", 0)) + 1
+        account.update(password_hash=password_hash, session_version=version)
+        return version
+
 
 class NoStorage:
     async def initialize(self) -> None:
@@ -119,7 +134,9 @@ async def test_unknown_accounts_still_cost_a_password_check(
 
 async def test_revoked_tokens_stop_working_and_others_continue() -> None:
     settings = Settings(_env_file=None, jwt_secret=SecretStr("x" * 32))
-    auth = AuthService(settings, cast(Any, None))
+    accounts = Accounts()
+    accounts.accounts["person@example.com"] = {"student_id": STUDENT}
+    auth = AuthService(settings, cast(Any, accounts))
     first, second = auth.token(STUDENT).access_token, auth.token(STUDENT).access_token
     await auth.revoke(first)
     await auth.revoke("not-a-token")

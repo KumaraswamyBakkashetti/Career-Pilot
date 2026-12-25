@@ -86,6 +86,54 @@ export async function endSession(client: ApiClient = apiClient): Promise<void> {
   await client.send("POST", "/api/v1/auth/logout");
 }
 
+export async function changePassword(
+  token: string,
+  current: string,
+  replacement: string,
+  client: ApiClient = apiClient,
+): Promise<void> {
+  await client.send(
+    "PUT",
+    "/api/v1/auth/password",
+    json({ current_password: current, new_password: replacement }),
+    token,
+    undefined,
+    [200],
+    "application/json",
+  );
+}
+
+export async function requestPasswordReset(
+  email: string,
+  client: ApiClient = apiClient,
+): Promise<void> {
+  await client.send(
+    "POST",
+    "/api/v1/auth/password/forgot",
+    json({ email }),
+    undefined,
+    undefined,
+    [202],
+    "application/json",
+  );
+}
+
+export async function resetPassword(
+  resetToken: string,
+  replacement: string,
+  client: ApiClient = apiClient,
+): Promise<void> {
+  await client.send(
+    "POST",
+    "/api/v1/auth/password/reset",
+    json({ token: resetToken, new_password: replacement }),
+    undefined,
+    undefined,
+    [200],
+    "application/json",
+  );
+}
+
 export async function getProfile(
   token: string,
   client: ApiClient = apiClient,

@@ -4,11 +4,15 @@ from fastapi import APIRouter, Depends, File, Header, Path, Query, Request, Resp
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from app.core.errors import ApplicationError, ErrorResponse
+from app.modules.student.accounts import AccountService
 from app.modules.student.models import (
+    EmailRequest,
     EvidenceDecision,
     GapAnalysisRun,
     LoginRequest,
     OnboardingUpdate,
+    PasswordChange,
+    PasswordReset,
     ProfileUpdate,
     RegisterRequest,
     ResumeView,
@@ -34,21 +38,29 @@ def service(request: Request) -> StudentService:
     return result
 
 
+def accounts(request: Request) -> AccountService:
+    result: AccountService = request.app.state.accounts
+    return result
+
+
 async def identity(
     request: Request,
+    response: Response,
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)],
 ) -> StudentIdentity:
     if credentials is not None:
         if credentials.scheme.casefold() != "bearer":
             raise ApplicationError("AUTHENTICATION_REQUIRED")
         return await service(request).auth.identity(credentials.credentials)
-    session = request.cookies.get(SESSION_COOKIE)
+    cookie = request.cookies.get(SESSION_COOKIE)
     # A custom header forces a CORS preflight, so other origins cannot forge cookie writes.
-    if not session or (
-        request.method not in SAFE_METHODS and "x-request-id" not in request.headers
-    ):
+    if not cookie or (request.method not in SAFE_METHODS and "x-request-id" not in request.headers):
         raise ApplicationError("AUTHENTICATION_REQUIRED")
-    return await service(request).auth.identity(session)
+    value = service(request)
+    session = await value.auth.session(cookie)
+    if renewed := value.auth.renew(session):
+        start_session(response, value, renewed)
+    return StudentIdentity(student_id=session.student_id)
 
 
 def client_address(request: Request) -> str:
@@ -68,6 +80,7 @@ def start_session(response: Response, value: StudentService, issued: TokenRespon
 
 
 Service = Annotated[StudentService, Depends(service)]
+Accounts = Annotated[AccountService, Depends(accounts)]
 Identity = Annotated[StudentIdentity, Depends(identity)]
 
 
@@ -110,6 +123,35 @@ async def logout(
         samesite="strict",
     )
     return {"status": "signed_out"}
+
+
+@router.put("/auth/password", response_model=TokenResponse)
+async def change_password(
+    body: PasswordChange, owner: Identity, value: Service, account: Accounts, response: Response
+) -> TokenResponse:
+    """Signs out every other device; the reply keeps this one signed in."""
+    issued = await account.change_password(
+        owner.student_id, body.current_password, body.new_password
+    )
+    start_session(response, value, issued)
+    return issued
+
+
+@router.post("/auth/password/forgot", status_code=202)
+async def forgot_password(
+    body: EmailRequest, account: Accounts, request: Request
+) -> dict[str, str]:
+    await account.request_reset(body.email, client_address(request))
+    return {"status": "accepted"}
+
+
+@router.post("/auth/password/reset", response_model=TokenResponse)
+async def reset_password(
+    body: PasswordReset, value: Service, account: Accounts, request: Request, response: Response
+) -> TokenResponse:
+    issued = await account.reset_password(body.token, body.new_password, client_address(request))
+    start_session(response, value, issued)
+    return issued
 
 
 @router.get("/student/profile", response_model=StudentProfile)

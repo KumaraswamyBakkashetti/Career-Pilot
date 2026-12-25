@@ -1,30 +1,31 @@
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
-from typing import Any
+from typing import Any, cast
 
+import jwt
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from pydantic import SecretStr
 
+from app.core.config import Settings
 from app.core.errors import ApplicationError, application_error_handler
-from app.modules.student.models import StudentIdentity, TokenResponse
+from app.modules.student.auth import AuthService
+from app.modules.student.models import TokenResponse
 from app.modules.student.routes import SESSION_COOKIE, router
 
 STUDENT = "student_" + "a" * 32
 
 
 def client(app_env: str = "test") -> TestClient:
-    revoked: set[str] = set()
+    async def session_version(_student: str) -> int:
+        return 0
 
-    async def identity(token: str) -> StudentIdentity:
-        if token != "valid" or token in revoked:
-            raise ApplicationError("AUTHENTICATION_REQUIRED")
-        return StudentIdentity(student_id=STUDENT)
-
-    async def revoke(token: str) -> None:
-        revoked.add(token)
+    settings = Settings(_env_file=None, jwt_secret=SecretStr("x" * 32))
+    auth = AuthService(settings, cast(Any, SimpleNamespace(session_version=session_version)))
 
     async def login(_body: Any, _address: str) -> TokenResponse:
-        return TokenResponse(access_token="valid", expires_in=3600)
+        return auth.token(STUDENT)
 
     async def resumes(owner: str, _limit: int) -> list[Any]:
         assert owner == STUDENT
@@ -37,7 +38,7 @@ def client(app_env: str = "test") -> TestClient:
     application.add_exception_handler(ApplicationError, application_error_handler)
     application.include_router(router, prefix="/api/v1")
     application.state.student = SimpleNamespace(
-        auth=SimpleNamespace(identity=identity, revoke=revoke),
+        auth=auth,
         settings=SimpleNamespace(app_env=app_env, api_prefix="/api/v1"),
         login=login,
         list_resumes=resumes,
@@ -70,10 +71,11 @@ def test_cookie_restores_the_session_until_logout() -> None:
     assert value.get("/api/v1/student/resumes").status_code == 401
     sign_in(value)
     assert value.get("/api/v1/student/resumes").status_code == 200
+    issued = value.cookies[SESSION_COOKIE]
     assert value.post("/api/v1/auth/logout").status_code == 200
     assert value.get("/api/v1/student/resumes").status_code == 401
     # The token itself is dead too, not just forgotten by this browser.
-    value.cookies.set(SESSION_COOKIE, "valid")
+    value.cookies.set(SESSION_COOKIE, issued)
     assert value.get("/api/v1/student/resumes").status_code == 401
 
 
@@ -93,3 +95,61 @@ def test_bearer_takes_precedence_and_invalid_cookies_are_rejected() -> None:
     value.cookies.clear()
     value.cookies.set(SESSION_COOKIE, "invalid")
     assert value.get("/api/v1/student/resumes").status_code == 401
+
+
+def aged(value: TestClient, minutes: int, **changes: Any) -> str:
+    """A token from the same sign-in service, as if issued some minutes ago."""
+    auth = cast(FastAPI, value.app).state.student.auth
+    claims = auth._claims(auth.token(STUDENT).access_token)
+    now = datetime.now(UTC)
+    claims |= {
+        "iat": now - timedelta(minutes=minutes),
+        "exp": now + timedelta(minutes=60 - minutes),
+        "auth_time": int((now - timedelta(minutes=minutes)).timestamp()),
+    } | changes
+    return jwt.encode(claims, "x" * 32, algorithm="HS256")
+
+
+def test_activity_renews_a_session_only_in_its_second_half() -> None:
+    value = client()
+    path = "/api/v1/student/resumes"
+    fresh = value.get(path, headers={"Cookie": f"{SESSION_COOKIE}={aged(value, 5)}"})
+    assert fresh.status_code == 200 and "set-cookie" not in fresh.headers
+    old = aged(value, 40)
+    renewed = value.get(path, headers={"Cookie": f"{SESSION_COOKIE}={old}"})
+    assert "max-age=3600" in renewed.headers["set-cookie"].lower()
+
+    # Signing out with the renewed cookie also ends the copy it replaced.
+    assert value.post("/api/v1/auth/logout").status_code == 200
+    again = value.get(path, headers={"Cookie": f"{SESSION_COOKIE}={old}"})
+    assert again.status_code == 401
+
+
+def test_renewal_stops_at_the_maximum_session_age() -> None:
+    value = client()
+    now = datetime.now(UTC)
+    nearly = aged(value, 40, auth_time=int((now - timedelta(hours=167, minutes=30)).timestamp()))
+    response = value.get(
+        "/api/v1/student/resumes", headers={"Cookie": f"{SESSION_COOKIE}={nearly}"}
+    )
+    lifetime = int(response.headers["set-cookie"].lower().split("max-age=")[1].split(";")[0])
+    assert 1700 < lifetime <= 1800
+
+    limit = aged(
+        value,
+        40,
+        auth_time=int((now - timedelta(hours=168)).timestamp()) + 60,
+        exp=now + timedelta(minutes=1),
+    )
+    final = value.get("/api/v1/student/resumes", headers={"Cookie": f"{SESSION_COOKIE}={limit}"})
+    assert final.status_code == 200 and "set-cookie" not in final.headers
+
+
+def test_tokens_from_before_renewal_existed_still_work() -> None:
+    value = client()
+    auth = cast(FastAPI, value.app).state.student.auth
+    claims = auth._claims(auth.token(STUDENT).access_token)
+    del claims["ver"], claims["auth_time"]
+    token = jwt.encode(claims, "x" * 32, algorithm="HS256")
+    headers = {"Authorization": f"Bearer {token}"}
+    assert value.get("/api/v1/student/resumes", headers=headers).status_code == 200

@@ -16,10 +16,8 @@ class StrictModel(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
 
-class RegisterRequest(StrictModel):
+class EmailRequest(StrictModel):
     email: str = Field(min_length=5, max_length=254)
-    password: str = Field(min_length=12, max_length=128)
-    display_name: str = Field(min_length=1, max_length=80)
 
     @field_validator("email")
     @classmethod
@@ -30,9 +28,27 @@ class RegisterRequest(StrictModel):
         return normalized
 
 
+NewPassword = Annotated[str, Field(min_length=12, max_length=128)]
+
+
+class RegisterRequest(EmailRequest):
+    password: NewPassword
+    display_name: str = Field(min_length=1, max_length=80)
+
+
 class LoginRequest(StrictModel):
     email: str = Field(min_length=5, max_length=254)
     password: str = Field(min_length=1, max_length=128)
+
+
+class PasswordChange(StrictModel):
+    current_password: str = Field(min_length=1, max_length=128)
+    new_password: NewPassword
+
+
+class PasswordReset(StrictModel):
+    token: str = Field(pattern=r"^[A-Za-z0-9_-]{43}$")
+    new_password: NewPassword
 
 
 class TokenResponse(StrictModel):

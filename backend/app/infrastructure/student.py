@@ -56,6 +56,58 @@ class MongoStudentRepository:
         except PyMongoError as exc:
             raise ApplicationError() from exc
 
+    async def account_by_id(self, student_id: str) -> dict[str, object] | None:
+        try:
+            value = await self.database().student_accounts.find_one(
+                {"student_id": student_id}, {"_id": 0}
+            )
+            return cast(dict[str, object] | None, value)
+        except PyMongoError as exc:
+            raise ApplicationError() from exc
+
+    async def session_version(self, student_id: str) -> int | None:
+        try:
+            value = await self.database().student_accounts.find_one(
+                {"student_id": student_id}, {"_id": 0, "session_version": 1}
+            )
+            return None if value is None else int(value.get("session_version", 0))
+        except PyMongoError as exc:
+            raise ApplicationError() from exc
+
+    async def set_password(self, student_id: str, password_hash: str) -> int | None:
+        database = self.database()
+        try:
+            value = await database.student_accounts.find_one_and_update(
+                {"student_id": student_id},
+                {"$set": {"password_hash": password_hash}, "$inc": {"session_version": 1}},
+                projection={"_id": 0, "session_version": 1},
+                return_document=ReturnDocument.AFTER,
+            )
+            if value is None:
+                return None
+            await database.password_resets.delete_many({"student_id": student_id})
+            return int(value["session_version"])
+        except PyMongoError as exc:
+            raise ApplicationError() from exc
+
+    async def save_reset(self, token_hash: str, student_id: str, expires_at: datetime) -> None:
+        try:
+            await self.database().password_resets.insert_one(
+                {"_id": token_hash, "student_id": student_id, "expires_at": expires_at}
+            )
+        except PyMongoError as exc:
+            raise ApplicationError() from exc
+
+    async def consume_reset(self, token_hash: str) -> str | None:
+        try:
+            # Deleting while reading makes each link work once, even for two parallel requests.
+            value = await self.database().password_resets.find_one_and_delete(
+                {"_id": token_hash, "expires_at": {"$gt": datetime.now(UTC)}}
+            )
+            return str(value["student_id"]) if value else None
+        except PyMongoError as exc:
+            raise ApplicationError() from exc
+
     async def profile(self, student_id: str) -> StudentProfile | None:
         try:
             value = await self.database().student_profiles.find_one(

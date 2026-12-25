@@ -13,6 +13,16 @@ export class ApiError extends Error {
 /** Stands in for a token when the HttpOnly session cookie authenticates. */
 export const COOKIE_SESSION = "cookie-session";
 
+let sessionExpired: (() => void) | null = null;
+
+/** Called when the server rejects the cookie session, so the page can ask to sign in again. */
+export function onSessionExpired(listener: () => void): () => void {
+  sessionExpired = listener;
+  return () => {
+    if (sessionExpired === listener) sessionExpired = null;
+  };
+}
+
 export type ApiResult = {
   status: number;
   body: unknown;
@@ -105,6 +115,8 @@ export class ApiClient {
           /^[A-Z_]{1,64}$/.test(error.code)
             ? error.code
             : "HTTP_ERROR";
+        if (token === COOKIE_SESSION && code === "AUTHENTICATION_REQUIRED")
+          sessionExpired?.();
         throw new ApiError(
           code,
           "The backend could not complete the request.",

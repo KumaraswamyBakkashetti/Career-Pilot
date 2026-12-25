@@ -2,9 +2,13 @@
 
 import asyncio
 import os
+import re
 import time
 from collections.abc import AsyncIterator, Iterator
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
+from email import message_from_bytes, policy
+from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
@@ -249,3 +253,52 @@ async def test_gridfs_round_trip_and_missing_files(adapter: MongoDBAdapter) -> N
 async def test_closed_database_reports_unavailable() -> None:
     with pytest.raises(ApplicationError, match="DEPENDENCY_UNAVAILABLE"):
         await MongoSecurityStore(MongoDBAdapter(phase3_settings())).is_revoked("token")
+
+
+def reset_token(folder: Path) -> str:
+    deadline = time.monotonic() + 15
+    while time.monotonic() < deadline:
+        for path in folder.glob("*.eml"):
+            message = message_from_bytes(path.read_bytes(), policy=policy.default)
+            found = re.search(r"#reset=(\S+)", message.get_content())
+            assert found
+            return found[1]
+        time.sleep(0.1)
+    raise AssertionError("no reset email arrived")
+
+
+def test_password_change_and_emailed_reset(own_database: Settings, tmp_path: Path) -> None:
+    settings = own_database.model_copy(update={"mail_folder": tmp_path})
+    email = f"{uuid4().hex}@example.test"
+    profile = "/api/v1/student/profile"
+    with TestClient(create_app(settings)) as client:
+        first = authorization(register(client, email, "Owner"))
+        client.cookies.clear()
+        changed = client.put(
+            "/api/v1/auth/password",
+            headers=first,
+            json={
+                "current_password": "synthetic-test-password",
+                "new_password": "a-second-test-password",
+            },
+        )
+        assert changed.status_code == 200, changed.text
+        client.cookies.clear()
+        assert client.get(profile, headers=first).status_code == 401
+        second = authorization(changed.json()["access_token"])
+        assert client.get(profile, headers=second).status_code == 200
+
+        forgot = client.post("/api/v1/auth/password/forgot", json={"email": email.upper()})
+        assert forgot.status_code == 202
+        body = {"token": reset_token(tmp_path), "new_password": "a-third-test-password"}
+
+        # Two people opening one link at the same moment: exactly one may use it.
+        with ThreadPoolExecutor(2) as pool:
+            replies = list(
+                pool.map(lambda _: client.post("/api/v1/auth/password/reset", json=body), range(2))
+            )
+        assert sorted(reply.status_code for reply in replies) == [200, 400]
+        client.cookies.clear()
+        assert client.get(profile, headers=second).status_code == 401
+        login = {"email": email, "password": "a-third-test-password"}
+        assert client.post("/api/v1/auth/token", json=login).status_code == 200

@@ -85,7 +85,7 @@ function message(error: unknown): string {
     if (error.code === "INTERVIEW_STATE_CHANGED")
       return "This interview was changed in another tab. Open it from your interview history.";
     if (error.code === "AUTHENTICATION_REQUIRED")
-      return "Your session has expired. Sign in again.";
+      return "Your session ended. Sign in, then try again. Your answer is still here.";
     if (error.code === "NETWORK_ERROR")
       return "The server could not be reached. Check your connection, then try again.";
   }

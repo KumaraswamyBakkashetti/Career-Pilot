@@ -148,6 +148,9 @@ async def test_private_storage_rejects_paths_and_round_trips() -> None:
 
 
 class AuthRepository:
+    async def session_version(self, student_id: str) -> int | None:
+        return 0
+
     async def account_by_email(self, email: str) -> dict[str, object] | None:
         return None
 

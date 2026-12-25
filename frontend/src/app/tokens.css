@@ -44,6 +44,7 @@
   --cp-text-light-subtle: #96a3c7;
 
   /* Borders & Glass */
+  --cp-border-field: rgba(17, 24, 53, 0.14);
   --cp-border-light: rgba(17, 24, 53, 0.09);
   --cp-border-dark: rgba(196, 207, 255, 0.14);
   --cp-border-mint: rgba(110, 245, 191, 0.32);

@@ -50,6 +50,13 @@ services:
       CP_NEO4J_DATABASE: neo4j
       CP_JWT_SECRET: ${CP_JWT_SECRET:?Set CP_JWT_SECRET in .env}
       CP_RESUME_STORAGE_ROOT: /app/private/resumes
+      CP_MAIL_FOLDER: /app/private/mail
+      CP_MAIL_HOST: ${CP_MAIL_HOST:-}
+      CP_MAIL_PORT: ${CP_MAIL_PORT:-587}
+      CP_MAIL_USERNAME: ${CP_MAIL_USERNAME:-}
+      CP_MAIL_PASSWORD: ${CP_MAIL_PASSWORD:-}
+      CP_MAIL_FROM: ${CP_MAIL_FROM:-CareerPilot <no-reply@careerpilot.invalid>}
+      CP_PUBLIC_URL: ${CP_PUBLIC_URL:-http://127.0.0.1:5173}
       CP_RESUME_STORAGE_BACKEND: ${CP_RESUME_STORAGE_BACKEND:-local}
       CP_METRICS_TOKEN: ${CP_METRICS_TOKEN:-}
       # Ollama and an OpenAI-compatible speech server run outside this container.

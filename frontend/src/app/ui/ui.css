@@ -110,3 +110,90 @@
   font-size: 14px;
   font-weight: 600;
 }
+
+.ui-password {
+  position: relative;
+}
+.ui-password .ui-field input {
+  padding-right: 68px;
+}
+.ui-password > button {
+  position: absolute;
+  top: 24px;
+  right: 2px;
+  min-width: 60px;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--cp-radius-sm);
+  background: transparent;
+  color: var(--cp-indigo-600);
+  font-size: 13px;
+  font-weight: 600;
+}
+.ui-password > button:hover {
+  background: transparent;
+  text-decoration: underline;
+}
+.ui-password > small {
+  display: block;
+  margin-top: 6px;
+  color: var(--cp-text-dark-muted);
+  font-size: 13px;
+}
+.ui-form {
+  display: grid;
+  gap: 16px;
+  max-width: 420px;
+}
+.ui-form .ui-field input {
+  width: 100%;
+  min-height: 46px;
+  padding: 12px 14px;
+  border: 1px solid var(--cp-border-field);
+  border-radius: var(--cp-radius-sm);
+  background: var(--cp-white);
+  color: var(--cp-text-dark);
+  font: 15px var(--cp-font-sans);
+}
+.ui-dialog .ui-form {
+  margin-top: 20px;
+}
+.ui-form .ui-error,
+.ui-form .ui-success {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: var(--cp-radius-sm);
+  background: var(--cp-rose-soft);
+  color: var(--cp-rose-600);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.ui-form .ui-success {
+  background: var(--cp-mint-soft);
+  color: var(--cp-mint-600);
+}
+
+.screen-message {
+  position: fixed;
+  inset: 0;
+  z-index: 110;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 14px;
+  padding: 24px;
+  background: var(--cp-ink-900);
+  color: var(--cp-text-light);
+  font-family: var(--cp-font-sans);
+  text-align: center;
+}
+.screen-message h1 {
+  margin: 0;
+  color: var(--cp-text-light);
+  font: 400 34px var(--cp-font-display);
+}
+.screen-message p {
+  margin: 0;
+  color: var(--cp-text-light-muted);
+}

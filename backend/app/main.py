@@ -35,6 +35,8 @@ from app.modules.interview.sessions import FEEDBACK_JOB
 from app.modules.knowledge.repository import KnowledgeRepository
 from app.modules.knowledge.routes import router as knowledge_router
 from app.modules.knowledge.service import KnowledgeService
+from app.modules.student.accounts import RESET_JOB, AccountService
+from app.modules.student.mail import create_mailer
 from app.modules.student.repository import StudentRepository
 from app.modules.student.routes import router as student_router
 from app.modules.student.service import StudentService
@@ -110,8 +112,13 @@ def create_app(
                 MongoSecurityStore(database) if student_repository is None else None,
             )
             application.state.student = student
+            queue = MongoJobQueue(database)
+            accounts = AccountService(
+                config, student.repository, student.auth, queue, create_mailer(config)
+            )
+            application.state.accounts = accounts
             interviews = InterviewRuntime(
-                config, student, MongoInterviewRepository(database), MongoJobQueue(database)
+                config, student, MongoInterviewRepository(database), queue
             )
             application.state.interviews = interviews
             stack.callback(interviews.close)
@@ -161,8 +168,13 @@ def create_app(
                     else {},
                     maintenance=student.purge_deleted,
                 )
-                worker.start()
-                stack.push_async_callback(worker.stop)
+                # Separate, so a reset email never waits behind slow interview scoring.
+                mail_worker = JobWorker(
+                    queue, {RESET_JOB: JobHandler(accounts.send_reset, accounts.reset_failed)}
+                )
+                for active in (worker, mail_worker):
+                    active.start()
+                    stack.push_async_callback(active.stop)
             # Probe at startup, but preserve liveness even during dependency outages.
             await application.state.health.readiness()
             logger.info("application_started")

@@ -112,7 +112,9 @@ class StudentService:
         if not account or not valid:
             raise ApplicationError("INVALID_CREDENTIALS")
         await limiter.reset("login", pair)
-        return self.auth.token(str(account["student_id"]))
+        version = account.get("session_version", 0)
+        assert isinstance(version, int)
+        return self.auth.token(str(account["student_id"]), version)
 
     async def profile(self, student_id: str) -> StudentProfile:
         value = await self.repository.profile(student_id)

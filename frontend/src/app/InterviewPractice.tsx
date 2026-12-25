@@ -38,7 +38,7 @@ function message(error: unknown): string {
     if (error.code === "INTERVIEW_LLM_INVALID_OUTPUT")
       return "The language model returned an unusable question. Please try again.";
     if (error.code === "AUTHENTICATION_REQUIRED")
-      return "Your session has expired. Sign in again.";
+      return "Your session ended. Sign in, then try again.";
   }
   return "The interview request could not be completed. Check the backend and try again.";
 }

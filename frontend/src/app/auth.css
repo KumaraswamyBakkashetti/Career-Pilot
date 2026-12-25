@@ -287,10 +287,24 @@
   font-size: 14px;
   line-height: 1.5;
 }
+.auth-sent {
+  margin: 0;
+  padding: 14px 16px;
+  border-radius: var(--cp-radius-sm);
+  background: var(--cp-mint-soft);
+  color: var(--cp-text-dark);
+  font-size: 15px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.auth-links {
+  display: grid;
+  justify-items: center;
+  margin-top: 10px;
+}
 .auth-page .auth-toggle {
-  display: block;
-  margin: 19px auto 0;
-  padding: 0;
+  min-height: 40px;
+  padding: 0 8px;
   border: 0;
   background: transparent;
   color: var(--cp-indigo-600);
