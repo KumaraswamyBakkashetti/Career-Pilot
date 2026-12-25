@@ -1,3 +1,4 @@
+from time import perf_counter
 from typing import Any
 
 from pymongo import AsyncMongoClient
@@ -14,16 +15,27 @@ from app.core.tracing import record
 
 
 class CommandTimer(CommandListener):
-    """Durations only; commands and replies hold private data."""
+    """Durations only; commands and replies hold private data.
+
+    The driver's own durations use the wall clock, which moves in 15 ms steps on Windows.
+    """
+
+    def __init__(self) -> None:
+        self._started: dict[int, float] = {}
 
     def started(self, event: CommandStartedEvent) -> None:
-        return
+        self._started[event.request_id] = perf_counter()
 
     def succeeded(self, event: CommandSucceededEvent) -> None:
-        record("mongodb", event.duration_micros / 1_000_000)
+        self._finished(event.request_id, "ok")
 
     def failed(self, event: CommandFailedEvent) -> None:
-        record("mongodb", event.duration_micros / 1_000_000, "error")
+        self._finished(event.request_id, "error")
+
+    def _finished(self, request_id: int, outcome: str) -> None:
+        start = self._started.pop(request_id, None)
+        if start is not None:
+            record("mongodb", perf_counter() - start, outcome)
 
 
 class MongoDBAdapter:
