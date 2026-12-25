@@ -37,7 +37,44 @@ class Settings(BaseSettings):
     resume_max_pages: int = Field(default=20, ge=1, le=100)
     resume_max_text_chars: int = Field(default=200_000, ge=1000, le=1_000_000)
     resume_storage_root: Path = Path(__file__).resolve().parents[3] / "uploads" / "resumes"
+    resume_storage_backend: Literal["local", "mongodb"] = "local"
+    login_window_minutes: int = Field(default=15, ge=1, le=1440)
+    login_max_attempts: int = Field(default=10, ge=1, le=1000)
+    login_max_attempts_per_address: int = Field(default=300, ge=1, le=100_000)
+    register_max_per_address: int = Field(default=100, ge=1, le=100_000)
+    metrics_token: SecretStr = SecretStr("")
+    # Unset means enabled everywhere except production, where it must be a deliberate choice.
+    interview_enabled: bool | None = None
     interview_llm_model: str = Field(default="qwen2.5:1.5b", pattern=r"^[a-zA-Z0-9_.:-]{1,100}$")
+    interview_llm_url: str = "http://127.0.0.1:11434"
+    interview_llm_concurrency: int = Field(default=2, ge=1, le=64)
+    interview_speech_url: str = ""
+    interview_speech_model: str = Field(default="whisper-1", min_length=1, max_length=200)
+    interview_speech_api_key: SecretStr = SecretStr("")
+    interview_speech_concurrency: int = Field(default=2, ge=1, le=64)
+
+    @property
+    def interviews_available(self) -> bool:
+        if self.interview_enabled is None:
+            return self.app_env != "production"
+        return self.interview_enabled
+
+    @field_validator("interview_llm_url", "interview_speech_url")
+    @classmethod
+    def service_url(cls, value: str) -> str:
+        if not value:
+            return value
+        parsed = urlsplit(value)
+        if (
+            parsed.scheme not in {"http", "https"}
+            or not parsed.hostname
+            or parsed.username
+            or parsed.password
+            or parsed.query
+            or parsed.fragment
+        ):
+            raise ValueError("Interview service URLs must be HTTP(S) without credentials")
+        return value.rstrip("/")
 
     @field_validator("cors_origins")
     @classmethod
@@ -102,8 +139,9 @@ class Settings(BaseSettings):
                 "neo4j_password",
                 "cors_origins",
                 "jwt_secret",
-                "resume_storage_root",
             }
+            if self.resume_storage_backend == "local":
+                required.add("resume_storage_root")
             if not required.issubset(self.model_fields_set):
                 raise ValueError("Production requires explicit database and CORS configuration")
             if not self.neo4j_password.get_secret_value() or self.debug:
@@ -112,4 +150,8 @@ class Settings(BaseSettings):
                 raise ValueError("Production requires a JWT secret of at least 32 characters")
             if any(not origin.startswith("https://") for origin in self.cors_origins):
                 raise ValueError("Production CORS origins must use HTTPS")
+            if self.interview_enabled and not self.interview_speech_url:
+                raise ValueError("Production interviews require a speech service URL")
+            if not self.interview_llm_url:
+                raise ValueError("The interview language model URL cannot be empty")
         return self

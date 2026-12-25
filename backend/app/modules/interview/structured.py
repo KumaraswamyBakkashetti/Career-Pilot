@@ -1,11 +1,13 @@
-"""Owner-scoped, ephemeral structured interview planning."""
+"""Structured interview planning: rounds, context and question generation."""
 
+from dataclasses import replace
 from difflib import SequenceMatcher
 from typing import Any, Literal
 
 from starlette.concurrency import run_in_threadpool
 
 from app.core.errors import ApplicationError
+from app.modules.interview.llm import LanguageModel
 from app.modules.interview.llm_followups import ask_model
 from app.modules.knowledge.models import normalize_alias
 from app.modules.student.extraction import HEADINGS, extract_text, validate_document
@@ -50,6 +52,30 @@ DSA_PROBLEM = (
     "Given a list of integers and a target, how would you find two numbers "
     "that add up to the target, and what time complexity would your approach have?"
 )
+
+# Follow-up stages need two, because a very short answer earns one extra clarification.
+PREPARED: dict[Stage, tuple[str, ...]] = {
+    "introduction": ("Could you introduce yourself?",),
+    "introduction_followup": (
+        "What draws you to this role, and which experience prepared you best for it?",
+        "Which part of your background would matter most in your first month in this role?",
+    ),
+    "project": ("Which project are you most proud of, and what did you personally build in it?",),
+    "project_followup": (
+        "What was the hardest technical decision in that project, and what did you decide against?",
+        "If you rebuilt that project today, what would you change first and why?",
+    ),
+    "technical": ("How would you find out why one endpoint of a service has become slow?",),
+    "technical_followup": (
+        "How would you test that your approach works before releasing it?",
+        "What could go wrong with that approach in production, and how would you notice?",
+    ),
+    "final": ("How would you check whether a model's predictions can be trusted for real users?",),
+    "final_followup": (
+        "Which edge cases could break your approach, and how would you handle them?",
+        "How would your approach change if the input became a thousand times larger?",
+    ),
+}
 
 
 def _round_meta(stage: Stage, focus: str | None = None) -> dict[str, Any]:
@@ -114,15 +140,6 @@ def next_stage(history: list[dict[str, str]]) -> Stage | None:
             return STAGES[STAGES.index(stage)]  # one extra clarification
     index = STAGES.index(stage)  # validated by the request model
     return STAGES[index + 1] if index + 1 < len(STAGES) else None
-
-
-def valid_history(history: list[dict[str, str]]) -> bool:
-    return all(
-        turn["stage"] == next_stage(history[:index])
-        and bool(turn["question"].strip())
-        and bool(turn["answer"].strip())
-        for index, turn in enumerate(history)
-    )
 
 
 def project_excerpt(text: str) -> str:
@@ -191,7 +208,7 @@ async def context(student: StudentService, owner: str) -> dict[str, Any]:
 
 
 def next_question(
-    ctx: dict[str, Any], history: list[dict[str, str]], final_round: str, model: str
+    ctx: dict[str, Any], history: list[dict[str, str]], final_round: str, model: LanguageModel
 ) -> dict[str, Any]:
     stage = next_stage(history)
     if stage is None:
@@ -336,8 +353,13 @@ def next_question(
             for item in history[-MAX_TURNS:]
         ],
     }
-    for _ in range(3):
-        question = ask_model(system, data, model)
+    for attempt in range(3):
+        try:
+            question = ask_model(system, data, replace(model, variation=0.3 * attempt))
+        except ApplicationError as exc:
+            if exc.code != "INTERVIEW_LLM_INVALID_OUTPUT":
+                raise
+            break
         if not _is_similar_question(question, asked_questions):
             return {
                 "done": False,
@@ -349,4 +371,15 @@ def next_question(
             "That question repeated or was too close to an earlier question in asked_questions. "
             "Ask a distinct question that directly probes a different detail in latest_answer."
         )
-    raise ApplicationError("INTERVIEW_LLM_INVALID_OUTPUT")
+    # A small model can get stuck on one question. Continue with a prepared one, labelled as such,
+    # instead of stopping the interview. An unreachable model still raises an error above.
+    prepared = next(
+        (item for item in PREPARED[stage] if not _is_similar_question(item, asked_questions)),
+        PREPARED[stage][-1],
+    )
+    return {
+        "done": False,
+        "stage": stage,
+        "question": prepared,
+        **_round_meta(stage, "Prepared question"),
+    }

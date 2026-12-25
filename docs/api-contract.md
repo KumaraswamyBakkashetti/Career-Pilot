@@ -29,6 +29,23 @@ Application APIs live under `/api/v1`. Infrastructure diagnostics use unversione
 - `PUT /student/evidence/{id}` with `CONFIRM` or `REJECT`
 - `POST /student/gap-analyses` and `GET /student/gap-analyses/{id}`
 
+`POST /auth/logout` revokes the presented token for every replica until it would have expired. Sign-in and registration attempts are limited; exceeding a limit returns `RATE_LIMITED`/429 with `Retry-After`. Deleting a resume hides it immediately and removes its file and evidence; if storage is unavailable, a background sweep finishes the removal. The same file can be uploaded again afterwards. Uploading a file whose earlier processing failed processes it again.
+
+## Interview sessions
+
+The server owns the questions, their order, and when an interview ends. All routes are under `/api/v1/interview`.
+
+- `POST /sessions` with `role_id`, `resume_id`, `final_round`: starts and returns the first question in `current`
+- `GET /sessions`, `GET /sessions/{id}`, `DELETE /sessions/{id}`
+- `POST /sessions/{id}/answers` with `turn_index` and `answer`: saves the answer, then returns the next question. Repeating the same request is safe, including after a timeout or model failure
+- `POST /sessions/{id}/finish`: ends early, optionally with the answer in progress
+- `PUT /sessions/{id}/transcript` with `answers`: corrects wording only and drops feedback about the old wording
+- `POST /sessions/{id}/feedback`: returns 202; poll the session until `feedback.status` is `ready` or `failed`
+
+- `GET /speech`: loads the speech model and returns `{"ready": true}`, or 503 when spoken answers cannot be transcribed. With a remote speech server it does not contact that server
+
+A request that no longer matches the session returns `INTERVIEW_STATE_CHANGED`/409.
+
 Uploads use multipart field `file` and return the resume after synchronous processing. An extraction or normalization failure returns a safe error while retaining an explicit retryable record. Private resume responses exclude `student_id` and never expose a storage key or filesystem path.
 
 ## Success
@@ -76,4 +93,4 @@ No validation-only test endpoint is shipped. Tests install temporary routes into
 
 `X-Request-ID` accepts only `[A-Za-z0-9_-]{1,64}`; otherwise a new 32-character UUID hex ID is generated. It appears in response headers, error payloads, request state and logs. It is correlation metadata, never authorization. CORS exposes it to permitted browser origins. Responses also carry `Cache-Control: no-store` and `X-Content-Type-Options: nosniff`.
 
-The frontend validates health, knowledge, and student bodies at runtime, not only via TypeScript assertions. It accepts readiness 503 as a reachable backend with unavailable dependencies. Other HTTP failures become normalized `ApiError` values, retaining status/code/request ID while suppressing raw error messages. Network failures, deadlines and cancellation have distinct codes. Private requests use an in-memory bearer token and omit browser credentials.
+The frontend validates health, knowledge, and student bodies at runtime, not only via TypeScript assertions. It accepts readiness 503 as a reachable backend with unavailable dependencies. Other HTTP failures become normalized `ApiError` values, retaining status/code/request ID while suppressing raw error messages. Network failures, deadlines and cancellation have distinct codes. Private requests use an in-memory bearer token or the same-origin `HttpOnly` session cookie.

@@ -1,3 +1,4 @@
+import asyncio
 import hashlib
 import json
 import logging
@@ -8,6 +9,7 @@ from uuid import uuid4
 
 from app.core.config import Settings
 from app.core.errors import ApplicationError, ErrorCode
+from app.modules.knowledge.models import Entity, RelatedEntity
 from app.modules.knowledge.repository import KnowledgeRepository
 from app.modules.student.auth import AuthService
 from app.modules.student.extraction import (
@@ -30,10 +32,14 @@ from app.modules.student.models import (
     StudentProfile,
     TokenResponse,
 )
-from app.modules.student.repository import StudentRepository
-from app.modules.student.storage import LocalResumeStorage
+from app.modules.student.repository import DeletedResume, StudentRepository
+from app.modules.student.security import AttemptLimiter, SecurityStore
+from app.modules.student.storage import ResumeStorage
 
 GAP_RULE_VERSION = "gap-rules-v1"
+KNOWLEDGE_PAGE = 100
+USABLE_STATUSES = ("AWAITING_CONFIRMATION", "COMPLETED")
+MAX_PARALLEL_PARSES = 2  # Parsing is CPU-bound; more would only starve other requests.
 
 
 def private_id(prefix: str) -> str:
@@ -50,20 +56,30 @@ class StudentService:
         settings: Settings,
         repository: StudentRepository,
         knowledge: KnowledgeRepository,
-        storage: LocalResumeStorage,
+        storage: ResumeStorage,
+        security: SecurityStore | None = None,
     ) -> None:
         self.settings = settings
         self.repository = repository
         self.knowledge = knowledge
         self.storage = storage
-        self.auth = AuthService(settings, repository)
+        self.auth = AuthService(settings, repository, security)
+        self.ready = False
+        self._parsing = asyncio.Semaphore(MAX_PARALLEL_PARSES)
 
     async def initialize(self) -> None:
         await self.repository.initialize()
         await self.storage.initialize()
+        self.ready = True
 
-    async def register(self, request: RegisterRequest) -> TokenResponse:
+    def _limiter(self) -> AttemptLimiter:
+        return AttemptLimiter(self.auth.store, self.settings.login_window_minutes)
+
+    async def register(self, request: RegisterRequest, address: str = "unknown") -> TokenResponse:
         self.auth.available_secret()
+        if not self.ready:  # Without its unique index the database would accept duplicates.
+            raise ApplicationError()
+        await self._limiter().check("register", address, self.settings.register_max_per_address)
         now = datetime.now(UTC)
         student_id = private_id("student")
         profile = StudentProfile(
@@ -75,17 +91,27 @@ class StudentService:
             version=1,
         )
         await self.repository.create_account(
-            student_id, request.email, self.auth.hash_password(request.password), profile
+            student_id, request.email, await self.auth.hash_password(request.password), profile
         )
         return self.auth.token(student_id)
 
-    async def login(self, request: LoginRequest) -> TokenResponse:
+    async def login(self, request: LoginRequest, address: str = "unknown") -> TokenResponse:
         self.auth.available_secret()
-        account = await self.repository.account_by_email(request.email.casefold())
-        if not account or not self.auth.verify_password(
-            request.password, str(account["password_hash"])
-        ):
+        email = request.email.casefold()
+        limiter = self._limiter()
+        pair = f"{email}|{address}"
+        maximum = self.settings.login_max_attempts
+        await limiter.check("login_address", address, self.settings.login_max_attempts_per_address)
+        await limiter.check("login", pair, maximum)
+        # Slows guessing spread over many addresses without letting one attacker lock an owner out.
+        await limiter.check("login_account", email, maximum * 10)
+        account = await self.repository.account_by_email(email)
+        valid = await self.auth.verify_password(
+            request.password, str(account["password_hash"]) if account else None
+        )
+        if not account or not valid:
             raise ApplicationError("INVALID_CREDENTIALS")
+        await limiter.reset("login", pair)
         return self.auth.token(str(account["student_id"]))
 
     async def profile(self, student_id: str) -> StudentProfile:
@@ -123,8 +149,8 @@ class StudentService:
         self, student_id: str, filename: str, media_type: str, content: bytes
     ) -> ResumeView:
         try:
-            safe_name, kind = validate_document(
-                filename, media_type, content, self.settings.resume_max_bytes
+            safe_name, kind = await asyncio.to_thread(
+                validate_document, filename, media_type, content, self.settings.resume_max_bytes
             )
         except ValueError as exc:
             code = cast(
@@ -138,9 +164,11 @@ class StudentService:
                 }.get(str(exc), "INVALID_RESUME"),
             )
             raise ApplicationError(code) from exc
-        content_hash = hashlib.sha256(content).hexdigest()
+        content_hash = (await asyncio.to_thread(hashlib.sha256, content)).hexdigest()
         duplicate = await self.repository.resume_by_hash(student_id, content_hash)
         if duplicate is not None:
+            if duplicate.status not in USABLE_STATUSES:  # Failed or interrupted: try again.
+                return await self.retry(student_id, duplicate.resume_id)
             return ResumeView.from_record(duplicate, duplicate=True)
         now = datetime.now(UTC)
         resume_id = private_id("resume")
@@ -174,11 +202,7 @@ class StudentService:
         except Exception:
             await self.storage.delete(storage_key)
             raise
-        await self.repository.activate_resume(student_id, resume_id)
-        try:
-            await self.process(record, content, kind)
-        except ApplicationError:
-            raise
+        await self.process(record, content, kind)
         current = await self.repository.resume(student_id, resume_id)
         if current is None:
             raise ApplicationError("RESUME_NOT_FOUND")
@@ -203,9 +227,14 @@ class StudentService:
         start = perf_counter()
         await stage("EXTRACTING_TEXT")
         try:
-            text = extract_text(
-                content, kind, self.settings.resume_max_pages, self.settings.resume_max_text_chars
-            )
+            async with self._parsing:
+                text = await asyncio.to_thread(
+                    extract_text,
+                    content,
+                    kind,
+                    self.settings.resume_max_pages,
+                    self.settings.resume_max_text_chars,
+                )
         except ValueError as exc:
             run.failure_code = str(exc)
             run.completed_at = datetime.now(UTC)
@@ -214,8 +243,9 @@ class StudentService:
         await stage("EXTRACTING_STRUCTURE")
         await stage("NORMALIZING_SKILLS")
         try:
-            skills = await self.knowledge.list_entities("Skill", "", 100, 0)
-            mentions = detect_mentions(text, skills.items)
+            skills = await self._all_skills()
+            async with self._parsing:
+                mentions = await asyncio.to_thread(detect_mentions, text, skills)
         except ApplicationError:
             run.failure_code = "DEPENDENCY_UNAVAILABLE"
             run.completed_at = datetime.now(UTC)
@@ -244,7 +274,16 @@ class StudentService:
         ]
         await self.repository.save_evidence(evidence)
         run.completed_at = datetime.now(UTC)
-        await stage("AWAITING_CONFIRMATION" if evidence else "COMPLETED")
+        try:
+            await stage("AWAITING_CONFIRMATION" if evidence else "COMPLETED")
+        except ApplicationError as exc:
+            if exc.code == "RESUME_NOT_FOUND":  # Deleted while it was being processed.
+                await self.repository.purge_resume_data(record.student_id, record.resume_id)
+            raise
+        # Only a readable resume replaces the active one. Reprocessing an older resume that
+        # already worked does not change which one the student is using.
+        if record.status not in USABLE_STATUSES:
+            await self.repository.activate_resume(record.student_id, record.resume_id)
         logging.getLogger("careerpilot.student").info(
             "resume_processed",
             extra={
@@ -253,6 +292,26 @@ class StudentService:
                 "duration_ms": round((perf_counter() - start) * 1000, 2),
             },
         )
+
+    async def _all_skills(self) -> list[Entity]:
+        found: list[Entity] = []
+        while True:
+            page = await self.knowledge.list_entities("Skill", "", KNOWLEDGE_PAGE, len(found))
+            found.extend(page.items)
+            if len(page.items) < KNOWLEDGE_PAGE:
+                return found
+
+    async def _role_requirements(self, role_id: str) -> list[RelatedEntity] | None:
+        found: list[RelatedEntity] = []
+        while True:
+            page = await self.knowledge.related(
+                role_id, "Role", "REQUIRES_SKILL", False, KNOWLEDGE_PAGE, len(found)
+            )
+            if page is None:
+                return None
+            found.extend(page.items)
+            if len(page.items) < KNOWLEDGE_PAGE:
+                return found
 
     async def list_resumes(self, student_id: str, limit: int) -> list[ResumeView]:
         return [
@@ -264,9 +323,13 @@ class StudentService:
         record = await self.repository.resume(student_id, resume_id)
         if record is None:
             raise ApplicationError("RESUME_NOT_FOUND")
-        content = await self.storage.read(record.storage_key)
         try:
-            _, kind = validate_document(
+            content = await self.storage.read(record.storage_key)
+        except OSError as exc:
+            raise ApplicationError() from exc
+        try:
+            _, kind = await asyncio.to_thread(
+                validate_document,
                 record.original_filename,
                 record.media_type,
                 content,
@@ -321,9 +384,7 @@ class StudentService:
         profile = await self.profile(student_id)
         if profile.target_role_id is None:
             raise ApplicationError("TARGET_ROLE_NOT_FOUND")
-        requirements = await self.knowledge.related(
-            profile.target_role_id, "Role", "REQUIRES_SKILL", False, 100, 0
-        )
+        requirements = await self._role_requirements(profile.target_role_id)
         if requirements is None:
             raise ApplicationError("TARGET_ROLE_NOT_FOUND")
         evidence = await self.repository.evidence(student_id)
@@ -340,7 +401,7 @@ class StudentService:
         ).hexdigest()
         items: list[GapItem] = []
         versions: set[str] = set()
-        for requirement in requirements.items:
+        for requirement in requirements:
             versions.add(requirement.evidence.dataset_version)
             matching = by_skill.get(requirement.entity.id, [])
             confirmed = [item for item in matching if item.verification_status == "CONFIRMED"]
@@ -390,6 +451,21 @@ class StudentService:
         record = await self.repository.resume(student_id, resume_id)
         if record is None:
             raise ApplicationError("RESUME_NOT_FOUND")
-        if not await self.repository.delete_resume_records(student_id, resume_id):
+        if not await self.repository.tombstone_resume(student_id, resume_id):
             raise ApplicationError("RESUME_NOT_FOUND")
-        await self.storage.delete(record.storage_key)
+        try:
+            await self._purge(DeletedResume(student_id, resume_id, record.storage_key))
+        except (ApplicationError, OSError) as exc:
+            # Already hidden from the student; the maintenance sweep finishes the removal.
+            logging.getLogger("careerpilot.student").warning(
+                "resume_purge_deferred", extra={"category": type(exc).__name__}
+            )
+
+    async def _purge(self, resume: DeletedResume) -> None:
+        await self.storage.delete(resume.storage_key)
+        await self.repository.purge_resume_data(resume.student_id, resume.resume_id)
+        await self.repository.mark_purged(resume.student_id, resume.resume_id)
+
+    async def purge_deleted(self) -> None:
+        for resume in await self.repository.unpurged_resumes(100):
+            await self._purge(resume)

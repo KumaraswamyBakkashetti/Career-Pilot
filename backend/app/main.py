@@ -10,6 +10,7 @@ from starlette.middleware.cors import CORSMiddleware
 
 from app.api.routes import health_router, system_router
 from app.application.health import Dependency, HealthService
+from app.application.jobs import JobHandler, JobWorker
 from app.core.config import Settings
 from app.core.errors import (
     ApplicationError,
@@ -20,19 +21,24 @@ from app.core.errors import (
 )
 from app.core.logging import configure_logging
 from app.core.middleware import RequestContextMiddleware, SanitizedErrorsMiddleware
+from app.infrastructure.interview import MongoInterviewRepository
+from app.infrastructure.jobs import MongoJobQueue
 from app.infrastructure.knowledge import Neo4jKnowledgeRepository
 from app.infrastructure.mongodb import MongoDBAdapter
 from app.infrastructure.neo4j import Neo4jAdapter
+from app.infrastructure.resume_storage import GridFSResumeStorage
+from app.infrastructure.security import MongoSecurityStore
 from app.infrastructure.student import MongoStudentRepository
 from app.modules.interview.routes import router as interview_router
-from app.modules.interview.service import close_speech_worker
+from app.modules.interview.runtime import InterviewRuntime
+from app.modules.interview.sessions import FEEDBACK_JOB
 from app.modules.knowledge.repository import KnowledgeRepository
 from app.modules.knowledge.routes import router as knowledge_router
 from app.modules.knowledge.service import KnowledgeService
 from app.modules.student.repository import StudentRepository
 from app.modules.student.routes import router as student_router
 from app.modules.student.service import StudentService
-from app.modules.student.storage import LocalResumeStorage
+from app.modules.student.storage import LocalResumeStorage, ResumeStorage
 
 
 def create_app(
@@ -40,7 +46,7 @@ def create_app(
     dependencies: dict[str, Dependency] | None = None,
     knowledge_repository: KnowledgeRepository | None = None,
     student_repository: StudentRepository | None = None,
-    resume_storage: LocalResumeStorage | None = None,
+    resume_storage: ResumeStorage | None = None,
 ) -> FastAPI:
     config = settings if settings is not None else Settings()
     configure_logging(config.log_level)
@@ -80,7 +86,6 @@ def create_app(
             for name, dependency in resources.items():
                 stack.push_async_callback(shutdown, name, dependency)
             await asyncio.gather(*(initialize(name, dep) for name, dep in resources.items()))
-            application.state.health = HealthService(resources, config.dependency_timeout_seconds)
             neo = resources["neo4j"]
             repository = (
                 knowledge_repository
@@ -91,20 +96,33 @@ def create_app(
             )
             application.state.knowledge = KnowledgeService(repository)
             mongo = resources["mongodb"]
-            student_repo = (
-                student_repository
-                if student_repository is not None
-                else MongoStudentRepository(
-                    mongo if isinstance(mongo, MongoDBAdapter) else MongoDBAdapter(config)
-                )
+            database = mongo if isinstance(mongo, MongoDBAdapter) else MongoDBAdapter(config)
+            storage = resume_storage or (
+                GridFSResumeStorage(database)
+                if config.resume_storage_backend == "mongodb"
+                else LocalResumeStorage(config.resume_storage_root)
             )
             student = StudentService(
                 config,
-                student_repo,
+                student_repository or MongoStudentRepository(database),
                 repository,
-                resume_storage or LocalResumeStorage(config.resume_storage_root),
+                storage,
+                MongoSecurityStore(database) if student_repository is None else None,
             )
-            if student_repository is not None or isinstance(mongo, MongoDBAdapter):
+            application.state.student = student
+            interviews = InterviewRuntime(
+                config, student, MongoInterviewRepository(database), MongoJobQueue(database)
+            )
+            application.state.interviews = interviews
+            stack.callback(interviews.close)
+            uses_database = isinstance(mongo, MongoDBAdapter)
+            application.state.health = HealthService(
+                resources,
+                config.dependency_timeout_seconds,
+                {"mongodb": lambda: student.ready} if uses_database else None,
+            )
+
+            async def prepare() -> bool:
                 try:
                     await student.initialize()
                 except Exception as exc:
@@ -112,14 +130,45 @@ def create_app(
                         "student_initialization_failed",
                         extra={"dependency": "mongodb", "category": type(exc).__name__},
                     )
-            application.state.student = student
+                return student.ready
+
+            async def prepare_until_ready() -> None:
+                delay = 1.0
+                while not await prepare():
+                    await asyncio.sleep(delay)
+                    delay = min(delay * 2, 30)
+                logger.info("student_initialized")
+
+            if (uses_database or student_repository is not None) and not await prepare():
+                # The database can start after this process; keep trying instead of
+                # running without unique indexes until someone restarts the service.
+                retry = asyncio.create_task(prepare_until_ready())
+
+                async def stop_retry() -> None:
+                    retry.cancel()
+                    await asyncio.gather(retry, return_exceptions=True)
+
+                stack.push_async_callback(stop_retry)
+            if uses_database:
+                worker = JobWorker(
+                    interviews.sessions.queue,
+                    {
+                        FEEDBACK_JOB: JobHandler(
+                            interviews.sessions.run_feedback, interviews.sessions.feedback_failed
+                        )
+                    }
+                    if interviews.enabled
+                    else {},
+                    maintenance=student.purge_deleted,
+                )
+                worker.start()
+                stack.push_async_callback(worker.stop)
             # Probe at startup, but preserve liveness even during dependency outages.
             await application.state.health.readiness()
             logger.info("application_started")
             try:
                 yield
             finally:
-                close_speech_worker()
                 logger.info("application_stopping")
         logger.info("application_stopped")
 
@@ -127,7 +176,7 @@ def create_app(
         title="CareerPilot",
         version="0.3.0",
         debug=False,  # Never expose traceback pages, even when local DEBUG is enabled.
-        description="Phase 3 private student evidence and deterministic career gap analysis.",
+        description="Private student evidence, career gap analysis and interview practice.",
         lifespan=lifespan,
         responses={
             404: {"model": ErrorResponse},
@@ -145,9 +194,10 @@ def create_app(
         allow_credentials=False,
         allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
         allow_headers=["Authorization", "Content-Type", "X-Request-ID"],
-        expose_headers=["X-Request-ID"],
+        expose_headers=["X-Request-ID", "Retry-After"],
     )
     application.add_middleware(RequestContextMiddleware)
+    application.state.metrics_token = config.metrics_token
     application.include_router(health_router)
     application.include_router(system_router, prefix=config.api_prefix)
     application.include_router(knowledge_router, prefix=config.api_prefix)

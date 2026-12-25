@@ -8,6 +8,9 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app.core.errors import internal_error_response
 from app.core.logging import request_id_context
+from app.core.metrics import metrics
+
+KNOWN_METHODS = {"GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"}
 
 
 class SanitizedErrorsMiddleware:
@@ -65,15 +68,23 @@ class RequestContextMiddleware:
         try:
             await self.app(scope, receive, response_send)
         finally:
-            route = scope.get("route")
+            duration = perf_counter() - start
+            # Route templates avoid logging private identifiers or attacker-supplied paths.
+            route = getattr(scope.get("route"), "path", "<unmatched>")
+            metrics.count(
+                "careerpilot_requests_total",
+                method=scope["method"] if scope["method"] in KNOWN_METHODS else "OTHER",
+                route=route,
+                status=str(status),
+            )
+            metrics.observe("careerpilot_request_seconds", duration, route=route)
             logging.getLogger("careerpilot.requests").info(
                 "request_completed",
                 extra={
                     "method": scope["method"],
-                    # Route templates avoid logging private identifiers or attacker-supplied paths.
-                    "route": getattr(route, "path", "<unmatched>"),
+                    "route": route,
                     "status": status,
-                    "duration_ms": round((perf_counter() - start) * 1000, 2),
+                    "duration_ms": round(duration * 1000, 2),
                 },
             )
             request_id_context.reset(token)

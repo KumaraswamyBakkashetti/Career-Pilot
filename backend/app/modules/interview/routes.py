@@ -1,17 +1,45 @@
-from datetime import UTC, datetime
+from datetime import datetime
 from typing import Annotated, Any, Literal
-from uuid import uuid4
 
-from fastapi import APIRouter, File, Form, Header, Path, Request, Response, UploadFile
+from fastapi import APIRouter, Depends, File, Form, Header, Path, Request, UploadFile
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
 from app.core.errors import ApplicationError
-from app.modules.interview import feedback, service, structured
+from app.modules.interview import service, structured
 from app.modules.interview.llm_followups import generate as generate_followup
+from app.modules.interview.runtime import InterviewRuntime
+from app.modules.interview.sessions import InterviewSessions
 from app.modules.student.routes import Identity
 
-router = APIRouter(prefix="/interview", tags=["Interview research"])
+
+def runtime(request: Request) -> InterviewRuntime:
+    result: InterviewRuntime = request.app.state.interviews
+    return result
+
+
+def enabled_runtime(value: Annotated[InterviewRuntime, Depends(runtime)]) -> InterviewRuntime:
+    if not value.enabled:
+        raise ApplicationError("INTERVIEW_UNAVAILABLE")
+    return value
+
+
+def sessions(value: Annotated[InterviewRuntime, Depends(runtime)]) -> InterviewSessions:
+    return value.sessions
+
+
+def enabled_sessions(
+    value: Annotated[InterviewRuntime, Depends(enabled_runtime)],
+) -> InterviewSessions:
+    return value.sessions
+
+
+Runtime = Annotated[InterviewRuntime, Depends(enabled_runtime)]
+# History stays readable and deletable even while new interviews are switched off.
+History = Annotated[InterviewSessions, Depends(sessions)]
+Sessions = Annotated[InterviewSessions, Depends(enabled_sessions)]
+
+router = APIRouter(prefix="/interview", tags=["Interview practice"])
 
 
 class EvaluationRequest(BaseModel):
@@ -39,26 +67,47 @@ class StructuredTurn(BaseModel):
     answer: str = Field(min_length=1, max_length=4000)
 
 
-class StructuredRequest(BaseModel):
+class SessionCreate(BaseModel):
     role_id: str = Field(pattern=r"^role_[a-z0-9_]+$", max_length=120)
     resume_id: str = Field(pattern=r"^resume_[a-f0-9]{32}$")
     final_round: Literal["dsa", "ai"]
-    history: list[StructuredTurn] = Field(default_factory=list, max_length=structured.MAX_TURNS)
 
 
-class StructuredFeedbackRequest(BaseModel):
-    role_name: str = Field(min_length=1, max_length=120)
+Answer = Annotated[str, Field(min_length=1, max_length=4000, pattern=r"\S")]
+
+
+class SessionAnswer(BaseModel):
+    turn_index: int = Field(ge=0, lt=structured.MAX_TURNS)
+    answer: Answer
+
+
+class SessionFinish(BaseModel):
+    turn_index: int | None = Field(default=None, ge=0, lt=structured.MAX_TURNS)
+    answer: Answer | None = None
+
+
+class SessionCorrection(BaseModel):
+    answers: list[Answer] = Field(min_length=1, max_length=structured.MAX_TURNS)
+
+
+class FeedbackRequest(BaseModel):
     confirmed_reviewed: Literal[True]
-    history: list[StructuredTurn] = Field(min_length=1, max_length=structured.MAX_TURNS)
+    regenerate: bool = False
 
 
-class SessionCreate(BaseModel):
-    role_name: str = Field(min_length=1, max_length=120)
+class QuestionView(BaseModel):
+    stage: structured.Stage
+    question: str
+    round_index: int
+    total_rounds: int
+    round_title: str
+    focus: str | None
 
 
-class SessionUpdate(BaseModel):
-    status: Literal["in_progress", "completed", "ended_early"]
-    turns: list[StructuredTurn] = Field(max_length=structured.MAX_TURNS)
+class FeedbackView(BaseModel):
+    status: Literal["queued", "ready", "failed"]
+    result: dict[str, Any] | None = None
+    error: str | None = None
 
 
 class SessionView(BaseModel):
@@ -66,6 +115,8 @@ class SessionView(BaseModel):
     role_name: str
     status: Literal["in_progress", "completed", "ended_early"]
     turns: list[StructuredTurn]
+    current: QuestionView | None = None
+    feedback: FeedbackView | None = None
     created_at: datetime
     updated_at: datetime
 
@@ -74,172 +125,109 @@ SessionId = Annotated[str, Path(pattern=r"^interview_[a-f0-9]{32}$")]
 
 
 @router.post("/sessions", response_model=SessionView, status_code=201)
-async def create_session(
-    body: SessionCreate, owner: Identity, request: Request, response: Response
-) -> SessionView:
-    response.headers["Cache-Control"] = "no-store"
-    if request.app.state.student.settings.app_env == "production":
-        raise ApplicationError("INTERVIEW_UNAVAILABLE")
-    now = datetime.now(UTC)
-    record = {
-        "session_id": "interview_" + uuid4().hex,
-        "student_id": owner.student_id,
-        "role_name": body.role_name,
-        "status": "in_progress",
-        "turns": [],
-        "created_at": now,
-        "updated_at": now,
-    }
-    await request.app.state.student.repository.create_interview(record)
-    return SessionView.model_validate(record)
+async def create_session(body: SessionCreate, owner: Identity, value: Sessions) -> SessionView:
+    return SessionView.model_validate(
+        await value.start(owner.student_id, body.role_id, body.resume_id, body.final_round)
+    )
 
 
 @router.get("/sessions", response_model=list[SessionView])
-async def list_sessions(owner: Identity, request: Request, response: Response) -> list[SessionView]:
-    response.headers["Cache-Control"] = "no-store"
-    records = await request.app.state.student.repository.interviews(owner.student_id)
-    return [SessionView.model_validate(record) for record in records]
+async def list_sessions(owner: Identity, value: History) -> list[SessionView]:
+    return [SessionView.model_validate(item) for item in await value.recent(owner.student_id)]
 
 
-@router.put("/sessions/{session_id}", response_model=SessionView)
-async def update_session(
-    session_id: SessionId,
-    body: SessionUpdate,
-    owner: Identity,
-    request: Request,
-    response: Response,
+@router.get("/sessions/{session_id}", response_model=SessionView)
+async def get_session(session_id: SessionId, owner: Identity, value: History) -> SessionView:
+    return SessionView.model_validate(await value.get(owner.student_id, session_id))
+
+
+@router.post("/sessions/{session_id}/answers", response_model=SessionView)
+async def answer_question(
+    session_id: SessionId, body: SessionAnswer, owner: Identity, value: Sessions
 ) -> SessionView:
-    response.headers["Cache-Control"] = "no-store"
-    values = {
-        "status": body.status,
-        "turns": [turn.model_dump() for turn in body.turns],
-        "updated_at": datetime.now(UTC),
-    }
-    record = await request.app.state.student.repository.update_interview(
-        owner.student_id, session_id, values
+    return SessionView.model_validate(
+        await value.answer(owner.student_id, session_id, body.turn_index, body.answer)
     )
-    if record is None:
-        raise ApplicationError("INTERVIEW_SESSION_NOT_FOUND")
-    return SessionView.model_validate(record)
+
+
+@router.post("/sessions/{session_id}/finish", response_model=SessionView)
+async def finish_session(
+    session_id: SessionId, body: SessionFinish, owner: Identity, value: History
+) -> SessionView:
+    return SessionView.model_validate(
+        await value.finish(owner.student_id, session_id, body.turn_index, body.answer)
+    )
+
+
+@router.put("/sessions/{session_id}/transcript", response_model=SessionView)
+async def correct_transcript(
+    session_id: SessionId, body: SessionCorrection, owner: Identity, value: History
+) -> SessionView:
+    return SessionView.model_validate(
+        await value.correct(owner.student_id, session_id, body.answers)
+    )
+
+
+@router.post("/sessions/{session_id}/feedback", response_model=SessionView, status_code=202)
+async def request_feedback(
+    session_id: SessionId, body: FeedbackRequest, owner: Identity, value: Sessions
+) -> SessionView:
+    return SessionView.model_validate(
+        await value.request_feedback(owner.student_id, session_id, body.regenerate)
+    )
 
 
 @router.delete("/sessions/{session_id}")
-async def delete_session(
-    session_id: SessionId, owner: Identity, request: Request, response: Response
-) -> dict[str, bool]:
-    response.headers["Cache-Control"] = "no-store"
-    if not await request.app.state.student.repository.delete_interview(
-        owner.student_id, session_id
-    ):
-        raise ApplicationError("INTERVIEW_SESSION_NOT_FOUND")
+async def delete_session(session_id: SessionId, owner: Identity, value: History) -> dict[str, bool]:
+    await value.delete(owner.student_id, session_id)
     return {"deleted": True}
 
 
 @router.get("/questions")
-async def questions(owner: Identity, request: Request, response: Response) -> list[dict[str, str]]:
-    response.headers["Cache-Control"] = "no-store"
-    if request.app.state.student.settings.app_env == "production":
-        raise ApplicationError("INTERVIEW_UNAVAILABLE")
+async def questions(owner: Identity, value: Runtime) -> list[dict[str, str]]:
     return await run_in_threadpool(service.questions)
+
+
+@router.get("/speech")
+async def speech_ready(owner: Identity, value: Runtime) -> dict[str, bool]:
+    return await value.warm_speech()
 
 
 @router.post("/transcribe")
 async def transcribe(
     owner: Identity,
-    request: Request,
-    response: Response,
+    value: Runtime,
     file: Annotated[UploadFile, File()],
     hints: Annotated[str, Form(max_length=500)] = "",
     mode: Annotated[Literal["final", "preview"], Form()] = "final",
     content_length: Annotated[int | None, Header(ge=0)] = None,
 ) -> dict[str, str]:
-    response.headers["Cache-Control"] = "no-store"
-    if request.app.state.student.settings.app_env == "production":
-        raise ApplicationError("INTERVIEW_UNAVAILABLE")
     if content_length is not None and content_length > service.MAX_BYTES + 100_000:
         raise ApplicationError("INTERVIEW_AUDIO_TOO_LARGE")
-    content = await file.read(service.MAX_BYTES + 1)
-    if mode == "preview":
-        return await run_in_threadpool(service.transcribe, content, hints, "preview")
-    return await run_in_threadpool(service.transcribe, content, hints)
+    return await value.transcribe(await file.read(service.MAX_BYTES + 1), hints, mode)
 
 
 @router.post("/evaluate")
-async def evaluate(
-    body: EvaluationRequest, owner: Identity, request: Request, response: Response
-) -> dict[str, Any]:
-    response.headers["Cache-Control"] = "no-store"
-    if request.app.state.student.settings.app_env == "production":
-        raise ApplicationError("INTERVIEW_UNAVAILABLE")
+async def evaluate(body: EvaluationRequest, owner: Identity, value: Runtime) -> dict[str, Any]:
     if not body.transcript.strip():
         raise ApplicationError("INTERVIEW_INVALID_AUDIO")
-    return await run_in_threadpool(service.evaluate, body.question_id, body.transcript)
+    return await value.speech_pool.run(service.evaluate, body.question_id, body.transcript)
 
 
 @router.post("/follow-up")
-async def follow_up(
-    body: FollowupRequest, owner: Identity, request: Request, response: Response
-) -> dict[str, str]:
-    response.headers["Cache-Control"] = "no-store"
-    if request.app.state.student.settings.app_env == "production":
-        raise ApplicationError("INTERVIEW_UNAVAILABLE")
+async def follow_up(body: FollowupRequest, owner: Identity, value: Runtime) -> dict[str, str]:
     if not body.transcript.strip():
         raise ApplicationError("INTERVIEW_INVALID_AUDIO")
-    return await run_in_threadpool(
+    return await value.llm_pool.run(
         generate_followup,
         body.question_id,
         body.transcript,
         body.current_question,
         [turn.model_dump() for turn in body.history],
-        request.app.state.student.settings.interview_llm_model,
+        value.model,
     )
 
 
 @router.get("/structured/context")
-async def structured_context(
-    owner: Identity, request: Request, response: Response
-) -> dict[str, Any]:
-    response.headers["Cache-Control"] = "no-store"
-    student = request.app.state.student
-    if student.settings.app_env == "production":
-        raise ApplicationError("INTERVIEW_UNAVAILABLE")
-    return await structured.context(student, owner.student_id)
-
-
-@router.post("/structured/next")
-async def structured_next(
-    body: StructuredRequest, owner: Identity, request: Request, response: Response
-) -> dict[str, Any]:
-    response.headers["Cache-Control"] = "no-store"
-    student = request.app.state.student
-    if student.settings.app_env == "production":
-        raise ApplicationError("INTERVIEW_UNAVAILABLE")
-    if not structured.valid_history([turn.model_dump() for turn in body.history]):
-        raise ApplicationError("INTERVIEW_CONTEXT_CHANGED")
-    ctx = await structured.context(student, owner.student_id)
-    if ctx["role_id"] != body.role_id or ctx["resume_id"] != body.resume_id:
-        raise ApplicationError("INTERVIEW_CONTEXT_CHANGED")
-    return await run_in_threadpool(
-        structured.next_question,
-        ctx,
-        [turn.model_dump() for turn in body.history],
-        body.final_round,
-        student.settings.interview_llm_model,
-    )
-
-
-@router.post("/structured/feedback")
-async def structured_feedback(
-    body: StructuredFeedbackRequest,
-    owner: Identity,
-    request: Request,
-    response: Response,
-) -> dict[str, Any]:
-    response.headers["Cache-Control"] = "no-store"
-    student = request.app.state.student
-    if student.settings.app_env == "production":
-        raise ApplicationError("INTERVIEW_UNAVAILABLE")
-    history = [turn.model_dump() for turn in body.history]
-    return await run_in_threadpool(
-        feedback.evaluate, body.role_name, history, student.settings.interview_llm_model
-    )
+async def structured_context(owner: Identity, value: Runtime) -> dict[str, Any]:
+    return await structured.context(value.student, owner.student_id)

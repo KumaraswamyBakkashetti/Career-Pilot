@@ -152,14 +152,14 @@ class AuthRepository:
         return None
 
 
-def test_jwt_identity_is_signed_and_rejects_tampering() -> None:
+async def test_jwt_identity_is_signed_and_rejects_tampering() -> None:
     settings = Settings(_env_file=None, jwt_secret=SecretStr("x" * 32))
     auth = AuthService(settings, cast(Any, AuthRepository()))
     student = f"student_{'1' * 32}"
     token = auth.token(student)
-    assert auth.identity(token.access_token).student_id == student
+    assert (await auth.identity(token.access_token)).student_id == student
     with pytest.raises(ApplicationError) as raised:
-        auth.identity(token.access_token + "broken")
+        await auth.identity(token.access_token + "broken")
     assert raised.value.code == "AUTHENTICATION_REQUIRED"
 
 

@@ -13,12 +13,17 @@ STUDENT = "student_" + "a" * 32
 
 
 def client(app_env: str = "test") -> TestClient:
-    def identity(token: str) -> StudentIdentity:
-        if token != "valid":
+    revoked: set[str] = set()
+
+    async def identity(token: str) -> StudentIdentity:
+        if token != "valid" or token in revoked:
             raise ApplicationError("AUTHENTICATION_REQUIRED")
         return StudentIdentity(student_id=STUDENT)
 
-    async def login(_body: Any) -> TokenResponse:
+    async def revoke(token: str) -> None:
+        revoked.add(token)
+
+    async def login(_body: Any, _address: str) -> TokenResponse:
         return TokenResponse(access_token="valid", expires_in=3600)
 
     async def resumes(owner: str, _limit: int) -> list[Any]:
@@ -32,7 +37,7 @@ def client(app_env: str = "test") -> TestClient:
     application.add_exception_handler(ApplicationError, application_error_handler)
     application.include_router(router, prefix="/api/v1")
     application.state.student = SimpleNamespace(
-        auth=SimpleNamespace(identity=identity),
+        auth=SimpleNamespace(identity=identity, revoke=revoke),
         settings=SimpleNamespace(app_env=app_env, api_prefix="/api/v1"),
         login=login,
         list_resumes=resumes,
@@ -66,6 +71,9 @@ def test_cookie_restores_the_session_until_logout() -> None:
     sign_in(value)
     assert value.get("/api/v1/student/resumes").status_code == 200
     assert value.post("/api/v1/auth/logout").status_code == 200
+    assert value.get("/api/v1/student/resumes").status_code == 401
+    # The token itself is dead too, not just forgotten by this browser.
+    value.cookies.set(SESSION_COOKIE, "valid")
     assert value.get("/api/v1/student/resumes").status_code == 401
 
 

@@ -74,13 +74,22 @@ Backend settings use **`CP_`** to avoid machine-wide environment collisions. The
 | `CP_RESUME_MAX_BYTES` | 5 MiB upload limit |
 | `CP_RESUME_MAX_PAGES`, `CP_RESUME_MAX_TEXT_CHARS` | 20 pages and 200,000 extracted characters |
 | `CP_RESUME_STORAGE_ROOT` | Private local storage; Docker uses a named volume |
+| `CP_RESUME_STORAGE_BACKEND` | `local`, or `mongodb` (GridFS) to share files between replicas. Existing files are not copied when you switch |
+| `CP_LOGIN_WINDOW_MINUTES`, `CP_LOGIN_MAX_ATTEMPTS` | `15`, `10`; sign-in attempts per email and address |
+| `CP_LOGIN_MAX_ATTEMPTS_PER_ADDRESS`, `CP_REGISTER_MAX_PER_ADDRESS` | `300`, `100` per window; raise for large shared networks |
+| `CP_METRICS_TOKEN` | Empty = `/metrics` is off; otherwise the bearer token Prometheus must send |
+| `CP_INTERVIEW_ENABLED` | Unset = on, except in production, where it must be `true` |
+| `CP_INTERVIEW_LLM_URL`, `CP_INTERVIEW_LLM_MODEL` | Ollama address and model |
+| `CP_INTERVIEW_SPEECH_URL`, `CP_INTERVIEW_SPEECH_MODEL`, `CP_INTERVIEW_SPEECH_API_KEY` | OpenAI-compatible speech server; empty uses the local worker |
+| `CP_INTERVIEW_LLM_CONCURRENCY`, `CP_INTERVIEW_SPEECH_CONCURRENCY` | `2` each; extra work queues briefly, then gets `INTERVIEW_BUSY` |
+| `CP_CONTAINER_LLM_URL`, `CP_CONTAINER_SPEECH_URL` | The same two addresses as seen from the Docker backend |
 | `NEO4J_LOCAL_PASSWORD` | Required Compose development credential |
 | `MONGODB_PORT`, `NEO4J_BOLT_PORT`, `NEO4J_HTTP_PORT` | Optional published development database ports |
 | `VITE_API_BASE_URL` | Empty = same-origin; set public API origin for separate deployments |
 | `BACKEND_PROXY_TARGET` | Vite dev proxy only; defaults to `http://127.0.0.1:8000` |
 | `CP_VITE_POLLING` | Frontend dev watcher only; `true` enables polling on locked/synchronized filesystems |
 
-Production requires explicit MongoDB URI/database, Neo4j URI/user/password, JWT secret, private storage root, and HTTPS CORS origins. Debug must be off. TLS termination, database credentials/roles, rate limiting, token revocation, backup, malware scanning, and durable object storage remain deployment work; this local Compose configuration is not a production deployment.
+Production requires explicit MongoDB URI/database, Neo4j URI/user/password, JWT secret, private storage root (or MongoDB storage), and HTTPS CORS origins. Debug must be off. Production interviews also need a speech server. Behind a reverse proxy, set Uvicorn's `FORWARDED_ALLOW_IPS` to the proxy address; otherwise every visitor shares one sign-in limit. TLS termination, database credentials/roles, backup, and malware scanning remain deployment work; this local Compose configuration is not a production deployment.
 
 ## Database startup
 

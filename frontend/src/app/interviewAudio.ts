@@ -6,18 +6,22 @@ export async function samplesToPcmWav(
   chunks: Float32Array[],
   rate: number,
 ): Promise<File> {
-  const length = chunks.reduce((total, chunk) => total + chunk.length, 0);
-  if (!length || length > rate * MAX_SECONDS)
-    throw new Error("Invalid recording duration");
+  // A recording stopped at the limit can run a moment over it; the rest is still good.
+  const length = Math.min(
+    chunks.reduce((total, chunk) => total + chunk.length, 0),
+    rate * MAX_SECONDS,
+  );
+  if (!length) throw new Error("Invalid recording duration");
   const offline = new OfflineAudioContext(
     1,
-    Math.ceil((length * RATE) / rate),
+    Math.min(Math.ceil((length * RATE) / rate), RATE * MAX_SECONDS),
     RATE,
   );
   const input = offline.createBuffer(1, length, rate);
   let offset = 0;
   for (const chunk of chunks) {
-    input.getChannelData(0).set(chunk, offset);
+    if (offset >= length) break;
+    input.getChannelData(0).set(chunk.subarray(0, length - offset), offset);
     offset += chunk.length;
   }
   const source = offline.createBufferSource();

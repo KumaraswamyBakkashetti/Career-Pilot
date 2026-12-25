@@ -1,52 +1,49 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { ApiError } from "../api/client";
 import {
-  getStructuredContext,
-  getStructuredNext,
+  checkInterviewSpeech,
+  correctInterviewTranscript,
   createInterviewSession,
-  saveInterviewSession,
+  finishInterviewSession,
+  getStructuredContext,
+  listInterviewSessions,
+  retryTemporary,
+  submitInterviewAnswer,
   transcribeInterview,
   type InterviewContext,
-  type StructuredStage,
+  type InterviewSession,
+  type StructuredQuestion,
   type StructuredTurn,
 } from "../api/interview";
-import { InterviewRecorder, type VoiceStatus } from "./InterviewRecorder";
+import {
+  InterviewRecorder,
+  MAX_ANSWER_SECONDS,
+  type ListeningHint,
+  type VoiceStatus,
+} from "./InterviewRecorder";
 import { InterviewReflection } from "./InterviewReflection";
+import {
+  InterviewSetup,
+  type InterviewPreferences,
+  type SpeechState,
+} from "./InterviewSetup";
+import { ROUNDS, STAGE_LABELS } from "./interviewRounds";
+import { ConfirmDialog } from "./ui/ConfirmDialog";
 import { CloseIcon, MicIcon, SparkleIcon } from "./ui/Icons";
 import "./interview-studio.css";
 import "./structured-interview.css";
 
-const labels: Record<StructuredStage, string> = {
-  introduction: "Introduction",
-  introduction_followup: "Introduction follow-up",
-  project: "Projects",
-  project_followup: "Project follow-up",
-  technical: "Role-specific technical",
-  technical_followup: "Technical follow-up",
-  final: "Final round",
-  final_followup: "Final follow-up",
-};
-const ROUNDS = [
-  { key: "introduction", title: "Introduction", detail: "Background & fit" },
-  { key: "project", title: "Projects", detail: "Ownership & design" },
-  { key: "technical", title: "Technical", detail: "Role & core skills" },
-  { key: "final", title: "Final round", detail: "DSA or AI reasoning" },
-] as const;
-
-function roundIndexForStage(stage: StructuredStage): number {
-  if (stage.startsWith("introduction")) return 1;
-  if (stage.startsWith("project")) return 2;
-  if (stage.startsWith("technical")) return 3;
-  return 4;
-}
+const MAX_ANSWER_LENGTH = 4000;
+const LOW_TIME_SECONDS = 20;
 
 function formatQuestion(
-  stage: StructuredStage,
-  question: string,
+  { stage, question }: StructuredQuestion,
   historyLength: number,
   displayName: string,
   roleName: string,
+  resumed: boolean,
 ): string {
+  if (resumed && historyLength > 0) return `Welcome back. ${question}`;
   if (historyLength === 0) {
     const greeting = displayName.trim()
       ? `Hello, ${displayName.trim()}.`
@@ -67,6 +64,7 @@ function formatDuration(seconds: number): string {
   const secs = String(seconds % 60).padStart(2, "0");
   return `${mins}:${secs}`;
 }
+
 function message(error: unknown): string {
   if (error instanceof ApiError) {
     if (error.code === "INTERVIEW_ROLE_REQUIRED")
@@ -81,11 +79,20 @@ function message(error: unknown): string {
       return "The local language model is unavailable. Start Ollama and check that qwen2.5:1.5b is installed.";
     if (error.code === "INTERVIEW_LLM_INVALID_OUTPUT")
       return "The local model did not produce a usable question. Try again.";
+    if (error.code === "INTERVIEW_BUSY")
+      return "The interview service is busy. Wait a moment, then try again.";
+    if (error.code === "INTERVIEW_STATE_CHANGED")
+      return "This interview was changed in another tab. Open it from your interview history.";
     if (error.code === "AUTHENTICATION_REQUIRED")
       return "Your session has expired. Sign in again.";
+    if (error.code === "NETWORK_ERROR")
+      return "The server could not be reached. Check your connection, then try again.";
   }
   return "The interview could not continue. Check the local services and try again.";
 }
+
+type Question = StructuredQuestion & { spoken: string };
+type Draft = { text: string; title: string };
 
 export function StructuredInterview({
   token,
@@ -102,161 +109,197 @@ export function StructuredInterview({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [confirmed, setConfirmed] = useState(false);
+  const [speech, setSpeech] = useState<SpeechState>("checking");
+  const [resumable, setResumable] = useState<InterviewSession | null>(null);
+  const [preferences, setPreferences] = useState<InterviewPreferences>({
+    readAloud: true,
+    autoFinish: true,
+    review: false,
+    typing: false,
+  });
   const [speechTerms, setSpeechTerms] = useState("");
   const [finalRound, setFinalRound] = useState<"dsa" | "ai">("dsa");
-  const [current, setCurrent] = useState<{
-    stage: StructuredStage;
-    question: string;
-    roundIndex: number;
-    totalRounds: number;
-    roundTitle: string;
-    focus: string | null;
-  } | null>(null);
+  const [roleName, setRoleName] = useState("");
+  const [current, setCurrent] = useState<Question | null>(null);
   const [turns, setTurns] = useState<StructuredTurn[]>([]);
   const [pending, setPending] = useState<StructuredTurn | null>(null);
+  /** An answer being typed or checked. While set, the recorder is not shown. */
+  const [draft, setDraft] = useState<Draft | null>(null);
+  /** A recording whose transcription failed, kept so nothing has to be said twice. */
+  const [unsentAudio, setUnsentAudio] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const [busyText, setBusyText] = useState("");
   const [started, setStarted] = useState(false);
   const [recorderKey, setRecorderKey] = useState(0);
   const [voiceStatus, setVoiceStatus] = useState<VoiceStatus>("idle");
-  const [liveTranscript, setLiveTranscript] = useState("");
+  const [live, setLive] = useState({ settled: "", changing: "" });
   const [liveUnavailable, setLiveUnavailable] = useState(false);
+  const [hint, setHint] = useState<ListeningHint>(null);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [voiceLevel, setVoiceLevel] = useState(0);
   const [reflection, setReflection] = useState<StructuredTurn[] | null>(null);
   const [finishRequested, setFinishRequested] = useState(0);
   const [ending, setEnding] = useState(false);
+  const [asking, setAsking] = useState<"end" | "leave" | null>(null);
   const [saveNotice, setSaveNotice] = useState("");
+  const [resultsId, setResultsId] = useState("");
   const sessionId = useRef("");
   const endingRef = useRef(false);
-  const transcriptRef = useRef<HTMLDivElement>(null);
-  const [followTranscript, setFollowTranscript] = useState(true);
+  const conversation = useRef<HTMLDivElement>(null);
+  const words = useRef<HTMLDivElement>(null);
+  const [follow, setFollow] = useState(true);
   const epoch = useRef(0);
   const running = useRef(false);
+  const typing = preferences.typing || speech === "unavailable";
 
   useEffect(() => {
-    const panel = transcriptRef.current;
-    if (panel && followTranscript) panel.scrollTop = panel.scrollHeight;
-  }, [turns, liveTranscript, pending, current, followTranscript]);
-
-  async function save(
-    history: StructuredTurn[],
-    status: "in_progress" | "completed" | "ended_early",
-  ) {
-    if (!sessionId.current) throw new Error("Missing session");
-    await saveInterviewSession(token, sessionId.current, status, history);
-  }
-
-  async function showResults(
-    history: StructuredTurn[],
-    status: "completed" | "ended_early",
-    notice = "",
-  ) {
-    try {
-      await save(history, status);
-      setSaveNotice(notice);
-    } catch {
-      setSaveNotice(
-        "Your transcript could not be saved. Use Save transcript before leaving this page.",
-      );
-    }
-    running.current = false;
-    setStarted(false);
-    setEnding(false);
-    setReflection(history);
-  }
+    const panel = conversation.current;
+    if (panel && follow) panel.scrollTop = panel.scrollHeight;
+  }, [turns, pending, follow]);
 
   useEffect(() => {
-    let live = true;
+    if (words.current) words.current.scrollTop = words.current.scrollHeight;
+  }, [live]);
+
+  useEffect(() => {
+    let active = true;
+    // Browsers load their voices on first use, so ask before the first question.
+    window.speechSynthesis?.getVoices?.();
     getStructuredContext(token)
       .then(
         (data) => {
-          if (live) setContext(data);
+          if (active) setContext(data);
         },
         (failure: unknown) => {
-          if (live) setError(message(failure));
+          if (active) setError(message(failure));
         },
       )
       .finally(() => {
-        if (live) setLoading(false);
+        if (active) setLoading(false);
       });
+    checkInterviewSpeech(token).then(
+      () => {
+        if (active) setSpeech("ready");
+      },
+      () => {
+        if (active) setSpeech("unavailable");
+      },
+    );
+    listInterviewSessions(token).then(
+      (sessions) => {
+        if (active)
+          setResumable(
+            sessions.find((item) => item.status === "in_progress") ?? null,
+          );
+      },
+      () => {}, // Continuing is optional, so a failure here must not block a new interview.
+    );
     return () => {
-      live = false;
+      active = false;
       running.current = false;
       epoch.current += 1;
     };
   }, [token]);
 
-  async function advance(history: StructuredTurn[], run: number) {
-    if (!context) return;
-    if (history.length) await save(history, "in_progress");
-    if (endingRef.current) {
-      await showResults(history, "ended_early");
-      return;
+  function openResults(history: StructuredTurn[], notice = "") {
+    setSaveNotice(notice);
+    running.current = false;
+    setStarted(false);
+    setEnding(false);
+    setResumable(null);
+    setResultsId(sessionId.current);
+    setReflection(history);
+  }
+
+  async function endEarly(lastAnswer: StructuredTurn | null, notice = "") {
+    try {
+      const session = await retryTemporary(() =>
+        finishInterviewSession(
+          token,
+          sessionId.current,
+          lastAnswer
+            ? { turn_index: turns.length, answer: lastAnswer.answer }
+            : undefined,
+        ),
+      );
+      openResults(session.turns, notice);
+    } catch {
+      openResults(
+        lastAnswer ? [...turns, lastAnswer] : turns,
+        "We could not reach the server to finish this interview. Answers from earlier questions are already saved.",
+      );
     }
-    setBusyText(
-      history.length
-        ? "Preparing the next question"
-        : "Starting your interview",
-    );
-    const next = await getStructuredNext(token, context, finalRound, history);
-    if (!running.current || run !== epoch.current) return;
-    if (endingRef.current) {
-      await showResults(history, "ended_early");
-      return;
-    }
-    setTurns(history);
-    setPending(null);
-    if (next.done) {
-      await showResults(history, "completed");
-      return;
-    }
-    if (!next.question || !next.stage) throw new Error("Missing next question");
-    const roundIndex = next.round_index ?? roundIndexForStage(next.stage);
-    const totalRounds = next.total_rounds ?? ROUNDS.length;
-    const roundTitle =
-      next.round_title ?? ROUNDS[roundIndex - 1]?.title ?? labels[next.stage];
-    const question = formatQuestion(
-      next.stage,
-      next.question,
-      history.length,
-      displayName,
-      context.role_name,
-    );
-    setCurrent({
-      question,
-      stage: next.stage,
-      roundIndex,
-      totalRounds,
-      roundTitle,
-      focus: next.focus ?? null,
-    });
-    setLiveTranscript("");
+  }
+
+  /** Put the current question back at its starting point, ready for a new answer. */
+  function listenAgain() {
+    setDraft(null);
+    setUnsentAudio(null);
+    setError("");
+    setLive({ settled: "", changing: "" });
     setLiveUnavailable(false);
+    setHint(null);
     setElapsedSeconds(0);
     setVoiceLevel(0);
     setRecorderKey((key) => key + 1);
   }
 
-  async function start() {
-    if (!context || !confirmed || busy) return;
+  function writeAnswer(text = "", title = "Type your answer") {
+    setVoiceStatus("idle");
+    setHint(null);
+    setError("");
+    setUnsentAudio(null);
+    setDraft({ text, title });
+  }
+
+  async function show(session: InterviewSession, run: number, resumed = false) {
+    if (!running.current || run !== epoch.current) return;
+    setTurns(session.turns);
+    setPending(null);
+    if (session.status !== "in_progress") {
+      openResults(session.turns);
+      return;
+    }
+    if (endingRef.current) {
+      await endEarly(null);
+      return;
+    }
+    const next = session.current;
+    if (!next) throw new Error("Missing next question");
+    setCurrent({
+      ...next,
+      spoken: formatQuestion(
+        next,
+        session.turns.length,
+        displayName,
+        session.role_name,
+        resumed,
+      ),
+    });
+    listenAgain();
+    if (typing) writeAnswer();
+  }
+
+  async function open(load: () => Promise<InterviewSession>, resumed = false) {
+    if (busy) return;
     const run = ++epoch.current;
     running.current = true;
+    endingRef.current = false;
+    sessionId.current = "";
     setStarted(true);
     setTurns([]);
     setPending(null);
     setCurrent(null);
     setError("");
-    endingRef.current = false;
     setEnding(false);
     setSaveNotice("");
-    sessionId.current = "";
     setBusy(true);
+    setBusyText(resumed ? "Opening your interview" : "Starting your interview");
     try {
-      sessionId.current = (
-        await createInterviewSession(token, context.role_name)
-      ).session_id;
-      await advance([], run);
+      const session = await load();
+      sessionId.current = session.session_id;
+      setRoleName(session.role_name);
+      await show(session, run, resumed);
     } catch (failure) {
       if (run === epoch.current) {
         running.current = false;
@@ -268,77 +311,121 @@ export function StructuredInterview({
     }
   }
 
-  async function finishAnswer(file: File) {
-    if (!current || !running.current || busy) return;
+  function start() {
+    if (context && confirmed)
+      void open(() => createInterviewSession(token, context, finalRound));
+  }
+
+  function resume(session: InterviewSession) {
+    const last = session.turns.at(-1);
+    void open(async () => {
+      // Without a question, the last answer was saved but the next one never arrived.
+      if (session.current || !last) return session;
+      return submitInterviewAnswer(
+        token,
+        session.session_id,
+        session.turns.length - 1,
+        last.answer,
+      );
+    }, true);
+  }
+
+  /** Save one answer and move on. Safe to repeat, because the server recognises it. */
+  async function submit(answer: StructuredTurn) {
     const run = epoch.current;
+    setPending(answer);
+    setDraft(null);
     setBusy(true);
-    setBusyText("Transcribing your answer");
+    setBusyText("Preparing the next question");
     setError("");
-    let completed: StructuredTurn | null = null;
     try {
-      const answer = await transcribeInterview(token, file, speechHints());
-      if (!running.current || run !== epoch.current) return;
-      if (!answer.trim() || answer.length > 4000) {
-        if (endingRef.current) {
-          await showResults(
-            turns,
-            "ended_early",
-            "The answer in progress could not be transcribed; earlier answers are available.",
-          );
-          return;
-        }
-        setError(
-          "The transcript is empty or too long. Please retry this question.",
-        );
-        return;
-      }
-      completed = {
-        stage: current.stage,
-        question: current.question,
-        answer,
-      };
-      setPending(completed);
-      await advance([...turns, completed], run);
+      const session = await retryTemporary(() =>
+        submitInterviewAnswer(
+          token,
+          sessionId.current,
+          turns.length,
+          answer.answer,
+        ),
+      );
+      await show(session, run);
     } catch (failure) {
-      if (run === epoch.current) {
-        if (endingRef.current)
-          await showResults(
-            completed ? [...turns, completed] : turns,
-            "ended_early",
-            completed
-              ? ""
-              : "The answer in progress could not be transcribed; earlier answers are available.",
-          );
-        else setError(message(failure));
-      }
+      if (run !== epoch.current) return;
+      if (endingRef.current) await endEarly(answer);
+      else setError(message(failure));
     } finally {
       if (run === epoch.current) setBusy(false);
     }
   }
 
-  async function updateLiveTranscript(file: File): Promise<string> {
+  function answerWith(text: string): StructuredTurn | null {
+    if (!current || !text.trim()) return null;
+    return {
+      stage: current.stage,
+      question: current.question,
+      answer: text.trim().slice(0, MAX_ANSWER_LENGTH),
+    };
+  }
+
+  async function finishAnswer(file: File) {
+    if (!current || !running.current || busy) return;
+    const run = epoch.current;
+    setBusy(true);
+    setBusyText("Writing down your answer");
+    setError("");
+    setUnsentAudio(null);
+    const unheard =
+      "The answer in progress could not be transcribed; earlier answers are available.";
+    let answer: StructuredTurn | null = null;
+    try {
+      const text = await retryTemporary(() =>
+        transcribeInterview(token, file, speechHints()),
+      );
+      if (!running.current || run !== epoch.current) return;
+      answer = answerWith(text);
+      if (endingRef.current) {
+        await endEarly(answer, answer ? "" : unheard);
+        return;
+      }
+      if (!answer) {
+        writeAnswer("", "We didn't catch any words. Record again or type it");
+        return;
+      }
+      if (preferences.review) {
+        writeAnswer(answer.answer, "Check your answer");
+        return;
+      }
+    } catch (failure) {
+      if (!running.current || run !== epoch.current) return;
+      if (endingRef.current) {
+        await endEarly(null, unheard);
+        return;
+      }
+      setUnsentAudio(file);
+      setError(
+        failure instanceof ApiError &&
+          failure.code === "AUTHENTICATION_REQUIRED"
+          ? message(failure)
+          : "Your answer was recorded, but it could not be turned into text.",
+      );
+    } finally {
+      if (run === epoch.current) setBusy(false);
+    }
+    if (answer) await submit(answer);
+  }
+
+  async function transcribePreview(part: File): Promise<string | null> {
     const run = epoch.current;
     try {
       const text = await transcribeInterview(
         token,
-        file,
+        part,
         speechHints(),
         "preview",
       );
-      if (running.current && run === epoch.current) {
-        if (text) setLiveTranscript(text);
-        setLiveUnavailable(false);
-      }
+      if (run === epoch.current) setLiveUnavailable(false);
       return text;
-    } catch (failure) {
-      if (
-        running.current &&
-        run === epoch.current &&
-        !(failure instanceof ApiError && failure.code === "INTERVIEW_BUSY")
-      ) {
-        setLiveUnavailable(true);
-      }
-      return "";
+    } catch {
+      return null;
     }
   }
 
@@ -349,32 +436,18 @@ export function StructuredInterview({
       .slice(0, 500);
   }
 
-  async function retry() {
-    if (!pending || busy || !running.current) return;
-    const run = epoch.current;
-    setBusy(true);
-    setError("");
-    try {
-      await advance([...turns, pending], run);
-    } catch (failure) {
-      if (run === epoch.current) {
-        if (endingRef.current)
-          await showResults([...turns, pending], "ended_early");
-        else setError(message(failure));
-      }
-    } finally {
-      if (run === epoch.current) setBusy(false);
-    }
-  }
-
-  function finishSession() {
+  function endInterview() {
+    setAsking(null);
     endingRef.current = true;
     setEnding(true);
-    if (voiceStatus === "recording") {
-      setFinishRequested((value) => value + 1);
-    } else if (voiceStatus !== "processing" && !busy) {
-      void showResults(pending ? [...turns, pending] : turns, "ended_early");
-    }
+    if (voiceStatus === "recording") setFinishRequested((value) => value + 1);
+    else if (voiceStatus !== "processing" && !busy)
+      void endEarly(
+        pending ?? answerWith(draft?.text ?? ""),
+        unsentAudio
+          ? "The answer in progress could not be transcribed; earlier answers are available."
+          : "",
+      );
   }
 
   if (reflection)
@@ -383,24 +456,24 @@ export function StructuredInterview({
         token={token}
         questionId=""
         openingQuestion=""
+        sessionId={resultsId}
         allowEvaluation={false}
         autoEvaluate={reflection.length > 0}
-        roleName={context?.role_name}
+        roleName={roleName}
         backLabel="Back to interview setup"
         saveNotice={saveNotice}
         onSave={async (edited) => {
-          const next = reflection.map((turn, index) => ({
-            ...turn,
-            answer: edited[index]?.answer ?? turn.answer,
-          }));
-          await save(next, endingRef.current ? "ended_early" : "completed");
-          setReflection(next);
+          await correctInterviewTranscript(
+            token,
+            resultsId,
+            edited.map((turn) => turn.answer),
+          );
           setSaveNotice("");
         }}
         initialTurns={reflection.map((turn) => ({
           question: turn.question,
           answer: turn.answer,
-          label: labels[turn.stage],
+          label: STAGE_LABELS[turn.stage],
           stage: turn.stage,
         }))}
         onClose={onClose}
@@ -409,483 +482,367 @@ export function StructuredInterview({
           setCurrent(null);
           setTurns([]);
           setPending(null);
+          setDraft(null);
           setError("");
         }}
       />
     );
 
-  const phase = busy
-    ? busyText
-    : voiceStatus === "speaking"
-      ? "Asking your question"
-      : voiceStatus === "requesting"
-        ? "Waiting for microphone permission"
-        : voiceStatus === "recording"
-          ? "Listening. Pause when you finish"
-          : voiceStatus === "processing"
-            ? "Preparing your recording"
-            : "Ready when you are";
-  const inSession = started || Boolean(current);
+  const recording = voiceStatus === "recording";
+  const phase = ending
+    ? "Saving your interview"
+    : busy
+      ? busyText
+      : draft
+        ? "Your turn to write"
+        : error
+          ? "Paused"
+          : {
+              idle: "Ready when you are",
+              speaking: "Asking your question",
+              requesting: "Waiting for microphone permission",
+              recording: "Listening",
+              processing: "Preparing your recording",
+            }[voiceStatus];
+  const mood = busy ? "thinking" : draft ? "idle" : voiceStatus;
+  const liveText = [live.settled, live.changing].filter(Boolean).join(" ");
+  const secondsLeft = Math.max(0, MAX_ANSWER_SECONDS - elapsedSeconds);
+  const wordCount = liveText ? liveText.split(/\s+/).length : 0;
+
+  if (!started)
+    return (
+      <section
+        className="voice-studio structured-interview"
+        aria-labelledby="structured-title"
+      >
+        <div className="iv-page">
+          <header className="iv-header">
+            <strong>Interview practice</strong>
+            <button
+              type="button"
+              className="iv-icon-button"
+              onClick={onClose}
+              aria-label="Close interview studio"
+            >
+              <CloseIcon size={20} />
+            </button>
+          </header>
+          <InterviewSetup
+            context={context}
+            loading={loading}
+            error={error}
+            busy={busy}
+            speech={speech}
+            resumable={resumable}
+            finalRound={finalRound}
+            onFinalRound={setFinalRound}
+            speechTerms={speechTerms}
+            onSpeechTerms={setSpeechTerms}
+            confirmed={confirmed}
+            onConfirmed={setConfirmed}
+            preferences={preferences}
+            onPreferences={setPreferences}
+            onStart={start}
+            onResume={resume}
+            onSinglePractice={onSinglePractice}
+          />
+        </div>
+      </section>
+    );
+
   return (
     <section
-      className={`voice-studio structured-interview${inSession ? " structured-live-page" : ""}`}
+      className="voice-studio structured-interview"
       aria-labelledby="structured-title"
     >
-      {!inSession && (
-        <aside className="studio-nav">
-          <div className="studio-brand">
-            <span>✦</span> CareerPilot
-          </div>
-          <div className="studio-nav-caption">YOUR PRACTICE SPACE</div>
-          <button type="button" className="studio-back" onClick={onClose}>
-            ← Back to workspace
-          </button>
-          <div className="studio-nav-active">◉ &nbsp; Structured interview</div>
-          <div className="studio-nav-note">
-            <span>✳</span>
-            <strong>Make room to grow.</strong>
-            <p>Practice out loud, one conversation at a time.</p>
-          </div>
-        </aside>
-      )}
-      <div className="studio-content">
-        <header className="studio-header">
-          <div className="studio-header-left">
-            {inSession && (
-              <button
-                type="button"
-                className="studio-header-back"
-                onClick={onClose}
-              >
-                ← Workspace
-              </button>
-            )}
-            <span className="studio-dot" />
-            {inSession && current
-              ? `ROUND ${current.roundIndex} OF ${current.totalRounds} · ${current.roundTitle.toUpperCase()}`
-              : "INTERVIEW PRACTICE"}
+      <div className="iv-page iv-live">
+        <header className="iv-header">
+          <div>
+            <strong>{roleName || "Interview"}</strong>
+            <span>Question {turns.length + 1}</span>
           </div>
           <button
             type="button"
-            onClick={onClose}
+            className="iv-secondary iv-end"
+            disabled={ending || !current}
+            onClick={() => setAsking("end")}
+          >
+            {ending ? "Saving…" : "End interview"}
+          </button>
+          <button
+            type="button"
+            className="iv-icon-button"
+            onClick={() => setAsking("leave")}
             aria-label="Close interview studio"
           >
             <CloseIcon size={20} />
           </button>
         </header>
-        <div
-          className={`studio-layout${inSession ? "" : " studio-layout-setup"}`}
-        >
-          <div className="studio-main">
-            {!inSession && (
-              <div className="studio-intro">
-                <div>
-                  <h2 id="structured-title">
-                    Your interview<span>.</span>
-                  </h2>
-                  <p>
-                    Introduction, projects, technical questions and a final
-                    round.
-                  </p>
-                </div>
+        <ol className="iv-progress" aria-label="Interview progress">
+          {ROUNDS.map((round, index) => {
+            const active = index + 1 === current?.round_index;
+            const complete = index + 1 < (current?.round_index ?? 0);
+            return (
+              <li
+                key={round.key}
+                className={complete ? "complete" : active ? "current" : ""}
+                aria-current={active ? "step" : undefined}
+              >
+                <strong>{round.title}</strong>
+                <small>
+                  {complete
+                    ? "Done"
+                    : active && current?.stage.endsWith("_followup")
+                      ? "Follow-up"
+                      : (active && current?.focus) || round.detail}
+                </small>
+              </li>
+            );
+          })}
+        </ol>
+        <div className="iv-body">
+          <div
+            className={`iv-stage voice-${mood}`}
+            style={{ "--voice-level": voiceLevel } as CSSProperties}
+          >
+            <div className="iv-interviewer">
+              <div className="iv-orb" aria-hidden="true">
+                <span />
+                <i>
+                  <SparkleIcon size={24} />
+                </i>
               </div>
-            )}
-            {!started && !current && (
-              <div className="structured-setup">
-                <h3>Ready to practice?</h3>
-                {loading && (
-                  <p role="status">
-                    Loading your selected role and active resume…
-                  </p>
-                )}
-                {context && (
-                  <>
-                    <div className="structured-context">
-                      <div>
-                        <span>YOUR TARGET ROLE</span>
-                        <strong>{context.role_name}</strong>
-                      </div>
-                      <div>
-                        <span>ACTIVE RESUME</span>
-                        <strong>{context.resume_name}</strong>
-                      </div>
-                    </div>
-                    <div
-                      className="structured-stage-list"
-                      aria-label="Interview structure"
-                    >
-                      {ROUNDS.map((round, index) => (
-                        <div key={round.key}>
-                          <span>{index + 1}</span>
-                          <div>
-                            <strong>{round.title}</strong>
-                            <small>
-                              {round.key === "final"
-                                ? finalRound === "dsa"
-                                  ? "Two-sum problem & complexity"
-                                  : "AI & ML reasoning"
-                                : round.detail}
-                            </small>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                    <label>
-                      Final round{" "}
-                      <select
-                        value={finalRound}
-                        onChange={(event) =>
-                          setFinalRound(event.target.value as "dsa" | "ai")
-                        }
-                      >
-                        <option value="dsa">
-                          Data structures and algorithms
-                        </option>
-                        <option value="ai">AI and machine learning</option>
-                      </select>
-                    </label>
-                    <details>
-                      <summary>
-                        Personalize and see how your data is used
-                      </summary>
-                      {(context.confirmed_skills.length > 0 ||
-                        context.role_skills.length > 0) && (
-                        <div className="structured-skills">
-                          {context.confirmed_skills.length > 0 && (
-                            <div>
-                              <span>CONFIRMED RESUME SKILLS</span>
-                              <div className="structured-skill-tags">
-                                {context.confirmed_skills
-                                  .slice(0, 8)
-                                  .map((skill) => (
-                                    <em key={skill}>{skill}</em>
-                                  ))}
-                              </div>
-                            </div>
-                          )}
-                          {context.role_skills.length > 0 && (
-                            <div>
-                              <span>ROLE FOCUS AREAS</span>
-                              <div className="structured-skill-tags">
-                                {context.role_skills
-                                  .slice(0, 8)
-                                  .map((skill) => (
-                                    <em key={skill}>{skill}</em>
-                                  ))}
-                              </div>
-                            </div>
-                          )}
-                        </div>
-                      )}
-                      <p>
-                        The interviewer uses your selected role, role skills,
-                        confirmed skills, and the projects section of your
-                        active resume. Your resume text and answer transcripts
-                        are sent to your local language model.
-                      </p>
-                      <p>
-                        Generated questions may misunderstand your resume or
-                        invent details. You can correct the interviewer in your
-                        answer.
-                      </p>
-                      <details>
-                        <summary>See the project context</summary>
-                        <p className="structured-excerpt">
-                          {context.project_excerpt ||
-                            "No clearly labeled projects section was found. The interviewer will ask you to describe a project instead."}
-                        </p>
-                      </details>
-                      <p>
-                        Explain your reasoning aloud. The DSA round uses a
-                        prepared problem; follow-ups are generated locally. This
-                        session does not execute code.
-                      </p>
-                      <label htmlFor="speech-terms">
-                        Names and terms for transcription (optional)
-                      </label>
-                      <input
-                        id="speech-terms"
-                        type="text"
-                        maxLength={300}
-                        value={speechTerms}
-                        onChange={(event) => setSpeechTerms(event.target.value)}
-                        placeholder="e.g. project or company names"
-                      />
-                      <p>
-                        Your profile name, confirmed skills, and these terms are
-                        sent to the local speech model as hints. It can still
-                        make mistakes.
-                      </p>
-                    </details>
-                    <label className="interview-confirm">
-                      <input
-                        type="checkbox"
-                        checked={confirmed}
-                        onChange={(event) => setConfirmed(event.target.checked)}
-                      />{" "}
-                      Use this role and resume context for this local interview.
-                      My resume and answers go to the local AI model, and
-                      transcripts are saved to my private history.
-                    </label>
-                    <button
-                      type="button"
-                      className="structured-start"
-                      disabled={!confirmed || busy}
-                      onClick={() => void start()}
-                    >
-                      Start structured interview →
-                    </button>
-                  </>
-                )}
-                {error && <p role="alert">{error}</p>}
-                <button
-                  type="button"
-                  className="structured-link"
-                  onClick={onSinglePractice}
-                >
-                  Practice a single question instead ↗
-                </button>
-              </div>
-            )}
-            {(started || current) && (
-              <>
-                {current && (
-                  <div
-                    className="structured-stage-list structured-stage-live"
-                    aria-label="Interview progress"
-                  >
-                    {ROUNDS.map((round, index) => {
-                      const number = index + 1;
-                      const complete = number < current.roundIndex;
-                      const active = number === current.roundIndex;
-                      const isFollowup = current.stage.endsWith("_followup");
-                      return (
-                        <div
-                          key={round.key}
-                          className={
-                            complete
-                              ? "complete"
-                              : active
-                                ? "current"
-                                : undefined
-                          }
-                        >
-                          <span>{complete ? "✓" : number}</span>
-                          <div>
-                            <strong>{round.title}</strong>
-                            <small>
-                              {active
-                                ? isFollowup
-                                  ? "Follow-up"
-                                  : current.focus || round.detail
-                                : round.detail}
-                            </small>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-                <div
-                  className={`studio-stage voice-${busy ? "thinking" : voiceStatus}`}
-                  style={
-                    {
-                      "--voice-level": voiceLevel,
-                    } as CSSProperties
-                  }
-                >
-                  <div className="studio-orb" aria-hidden="true">
-                    <div className="studio-orb-aura" />
-                    <div className="studio-pulse-ring" />
-                    <div className="studio-pulse-ring studio-pulse-ring-delay" />
-                    <div className="studio-orb-core">
-                      <span>
-                        <SparkleIcon size={30} />
-                      </span>
-                    </div>
-                    <div className="studio-orbit studio-orbit-one" />
-                    <div className="studio-orbit studio-orbit-two" />
-                    <div className="studio-orbit studio-orbit-three" />
-                  </div>
-                  <h1
-                    key={current?.question ?? "preparing"}
-                    id="structured-title"
-                    className="studio-question studio-question-animate"
-                  >
-                    {current?.question ?? "Preparing your interview…"}
-                  </h1>
-                  <div className="studio-wave" aria-hidden="true">
-                    {Array.from({ length: 36 }, (_, index) => (
-                      <i
-                        key={index}
-                        style={{
-                          height: `${voiceStatus === "recording" ? 5 + voiceLevel * (12 + ((index * 17 + 9) % 30)) : 8 + ((index * 17 + 9) % 30)}px`,
-                        }}
-                      />
-                    ))}
-                  </div>
-                  <div className="studio-state" role="status">
-                    <span className="studio-state-dot" />
-                    {voiceStatus === "recording" && (
-                      <MicIcon size={14} className="studio-state-icon" />
-                    )}
-                    {phase}
-                    {voiceStatus === "recording" && (
-                      <span className="studio-timer">
-                        {" "}
-                        · {formatDuration(elapsedSeconds)} / 2:00
-                      </span>
-                    )}
-                  </div>
-                  {current && started && !pending && (
-                    <div
-                      className={`studio-live-box${voiceStatus === "recording" ? " active" : ""}`}
-                    >
-                      <div className="studio-live-box-head">
-                        <span>
-                          {voiceStatus === "recording"
-                            ? "● LIVE TRANSCRIPT"
-                            : "TRANSCRIPT PREVIEW"}
-                        </span>
-                        <span>
-                          {liveTranscript
-                            ? `${liveTranscript.trim().split(/\s+/).length} words`
-                            : voiceStatus === "recording"
-                              ? "Listening…"
-                              : "Waiting"}
-                        </span>
-                      </div>
-                      <p>
-                        {liveTranscript ||
-                          (liveUnavailable
-                            ? "Live preview unavailable — your full answer will be transcribed when you finish."
-                            : voiceStatus === "recording"
-                              ? "Start speaking and your words will appear here…"
-                              : "Your live transcript will appear here once listening starts.")}
-                        {voiceStatus === "recording" && (
-                          <span
-                            className="studio-live-cursor"
-                            aria-hidden="true"
-                          >
-                            ▌
-                          </span>
-                        )}
-                      </p>
-                    </div>
-                  )}
-                </div>
-                <div className="studio-controls">
-                  {current && started && (
-                    <InterviewRecorder
-                      key={recorderKey}
-                      autoStart
-                      startDelay={current.stage === "introduction" ? 450 : 0}
-                      questionText={current.question}
-                      disabled={busy || !!pending}
-                      onStatusChange={setVoiceStatus}
-                      onLevelChange={setVoiceLevel}
-                      onElapsedChange={setElapsedSeconds}
-                      onLiveFile={updateLiveTranscript}
-                      onLiveTranscript={setLiveTranscript}
-                      onLiveError={() => setLiveUnavailable(true)}
-                      finishRequested={finishRequested}
-                      onAbort={() => {
-                        if (endingRef.current)
-                          void showResults(
-                            turns,
-                            "ended_early",
-                            "The answer in progress could not be recorded; earlier answers are available.",
-                          );
-                      }}
-                      onRecording={() => {}}
-                      onFile={(file) => void finishAnswer(file)}
-                    />
-                  )}
-                  <button
-                    type="button"
-                    disabled={ending}
-                    onClick={finishSession}
-                  >
-                    {ending
-                      ? "Saving your interview…"
-                      : "End interview & view results"}
-                  </button>
-                  {pending && error && (
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() => void retry()}
-                    >
-                      Retry next question
-                    </button>
-                  )}
-                </div>
-                <p className="studio-privacy">
-                  ✧ &nbsp; Transcripts may contain errors and are sent to the
-                  local model without review during the conversation. Completed
-                  transcripts are saved in your private interview history.
-                </p>
-                {error && <p role="alert">{error}</p>}
-              </>
-            )}
-          </div>
-          {inSession && (
-            <aside className="studio-side">
-              <div className="studio-side-heading">
-                <h2>Conversation</h2>
-              </div>
-              <div
-                className="studio-conversation"
-                ref={transcriptRef}
-                onScroll={(event) => {
-                  const panel = event.currentTarget;
-                  setFollowTranscript(
-                    panel.scrollHeight - panel.scrollTop - panel.clientHeight <
-                      48,
-                  );
+              <p className="iv-phase" role="status">
+                {recording && <MicIcon size={14} />}
+                {phase}
+              </p>
+            </div>
+            <h1
+              key={current?.question ?? "preparing"}
+              id="structured-title"
+              className="iv-question"
+            >
+              {current?.spoken ?? "Preparing your interview…"}
+            </h1>
+            {draft ? (
+              <form
+                className="iv-answer iv-draft"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  const answer = answerWith(draft.text);
+                  if (answer && !busy) void submit(answer);
                 }}
               >
-                {turns.map((turn, index) => (
-                  <div className="studio-turn" key={index}>
-                    <div className="studio-speaker">
-                      <span>✦</span> INTERVIEWER
-                    </div>
-                    <p className="studio-question-bubble">{turn.question}</p>
-                    <div className="studio-speaker studio-you">
-                      <span>○</span> YOU
-                    </div>
-                    <p className="studio-answer-bubble">{turn.answer}</p>
-                  </div>
-                ))}
-                {pending && (
-                  <div className="studio-turn">
-                    <div className="studio-speaker">
-                      <span>✦</span> INTERVIEWER
-                    </div>
-                    <p className="studio-question-bubble">{pending.question}</p>
-                    <div className="studio-speaker studio-you">
-                      <span>○</span> YOU
-                    </div>
-                    <p className="studio-answer-bubble">{pending.answer}</p>
-                  </div>
-                )}
-                {turns.length === 0 && !pending && (
-                  <p className="studio-transcript-note">
-                    Your finished answers will appear here.
-                  </p>
-                )}
-              </div>
-              <div className="studio-side-foot">
-                <span>◈</span>
-                <div>
-                  <strong>Local practice</strong>
-                  <p>Completed answers are saved to your interview history.</p>
+                <label htmlFor="answer-draft">{draft.title}</label>
+                <textarea
+                  id="answer-draft"
+                  autoFocus
+                  value={draft.text}
+                  maxLength={MAX_ANSWER_LENGTH}
+                  disabled={busy}
+                  onChange={(event) =>
+                    setDraft({ ...draft, text: event.target.value })
+                  }
+                />
+                <div className="iv-actions">
+                  <button
+                    type="submit"
+                    className="iv-primary"
+                    disabled={busy || !draft.text.trim()}
+                  >
+                    Send answer
+                  </button>
+                  {speech !== "unavailable" && (
+                    <button
+                      type="button"
+                      className="iv-secondary"
+                      disabled={busy}
+                      onClick={listenAgain}
+                    >
+                      Record instead
+                    </button>
+                  )}
                 </div>
-              </div>
-            </aside>
-          )}
+              </form>
+            ) : (
+              <>
+                <div
+                  className={`iv-answer${recording ? " active" : ""}`}
+                  data-testid="live-transcript"
+                >
+                  <div className="iv-answer-head">
+                    <span>{pending ? "Your answer" : "Live transcript"}</span>
+                    {recording && (
+                      <span
+                        className={
+                          secondsLeft <= LOW_TIME_SECONDS ? "iv-low-time" : ""
+                        }
+                      >
+                        {wordCount > 0 && `${wordCount} words · `}
+                        {secondsLeft <= LOW_TIME_SECONDS
+                          ? `${secondsLeft}s left`
+                          : `${formatDuration(elapsedSeconds)} / ${formatDuration(MAX_ANSWER_SECONDS)}`}
+                      </span>
+                    )}
+                  </div>
+                  <div className="iv-words" ref={words}>
+                    {pending ? (
+                      <p>{pending.answer}</p>
+                    ) : liveText ? (
+                      <p>
+                        {live.settled}{" "}
+                        <span className="iv-changing">{live.changing}</span>
+                      </p>
+                    ) : (
+                      <p className="iv-placeholder">
+                        {!recording
+                          ? busy
+                            ? "One moment…"
+                            : "Your words will appear here as you speak."
+                          : liveUnavailable
+                            ? "Live text is unavailable right now. Keep going, your full answer is being recorded."
+                            : "Start speaking when you're ready."}
+                      </p>
+                    )}
+                  </div>
+                  <div className="iv-hint" role="status">
+                    {hint?.kind === "finishing" &&
+                      `Finishing in ${hint.seconds}s. Keep talking to continue.`}
+                    {hint?.kind === "not-heard" &&
+                      "We can't hear you yet. Check that the right microphone is on, or type your answer."}
+                  </div>
+                </div>
+                {error && <p role="alert">{error}</p>}
+                <div className="iv-actions">
+                  {pending ? (
+                    error && (
+                      <button
+                        type="button"
+                        className="iv-primary"
+                        disabled={busy}
+                        onClick={() => void submit(pending)}
+                      >
+                        Retry next question
+                      </button>
+                    )
+                  ) : unsentAudio ? (
+                    <button
+                      type="button"
+                      className="iv-primary"
+                      disabled={busy}
+                      onClick={() => void finishAnswer(unsentAudio)}
+                    >
+                      Try transcribing again
+                    </button>
+                  ) : (
+                    current && (
+                      <InterviewRecorder
+                        key={recorderKey}
+                        autoStart
+                        autoFinish={preferences.autoFinish}
+                        readAloud={preferences.readAloud}
+                        startDelay={turns.length === 0 ? 450 : 0}
+                        questionText={current.spoken}
+                        disabled={busy}
+                        onStatusChange={setVoiceStatus}
+                        onLevelChange={setVoiceLevel}
+                        onElapsedChange={setElapsedSeconds}
+                        onHint={setHint}
+                        onLiveFile={transcribePreview}
+                        onLiveTranscript={(settled, changing) =>
+                          setLive({ settled, changing })
+                        }
+                        onLiveError={() => setLiveUnavailable(true)}
+                        finishRequested={finishRequested}
+                        onAbort={() => {
+                          if (endingRef.current)
+                            void endEarly(
+                              null,
+                              "The answer in progress could not be recorded; earlier answers are available.",
+                            );
+                        }}
+                        onRecording={() => {}}
+                        onFile={(file) => void finishAnswer(file)}
+                      />
+                    )
+                  )}
+                  {current && !pending && !busy && !ending && (
+                    <>
+                      <button
+                        type="button"
+                        className="iv-secondary"
+                        onClick={listenAgain}
+                      >
+                        {unsentAudio ? "Record again" : "Restart question"}
+                      </button>
+                      <button
+                        type="button"
+                        className="iv-secondary"
+                        onClick={() => writeAnswer(liveText)}
+                      >
+                        Type instead
+                      </button>
+                    </>
+                  )}
+                </div>
+              </>
+            )}
+            {draft && error && <p role="alert">{error}</p>}
+          </div>
+          <aside className="iv-side" aria-labelledby="conversation-title">
+            <h2 id="conversation-title">Conversation</h2>
+            <div
+              className="iv-conversation"
+              ref={conversation}
+              tabIndex={0}
+              role="group"
+              aria-labelledby="conversation-title"
+              onScroll={(event) => {
+                const panel = event.currentTarget;
+                setFollow(
+                  panel.scrollHeight - panel.scrollTop - panel.clientHeight <
+                    48,
+                );
+              }}
+            >
+              {turns.map((turn, index) => (
+                <article key={index}>
+                  <span>{STAGE_LABELS[turn.stage]}</span>
+                  <p>{turn.question}</p>
+                  <p className="iv-said">{turn.answer}</p>
+                </article>
+              ))}
+              {turns.length === 0 && (
+                <p className="iv-placeholder">
+                  Your finished answers will appear here.
+                </p>
+              )}
+            </div>
+            <p className="iv-note">
+              Answers are saved as you go. You can correct the wording at the
+              end, before you ask for feedback.
+            </p>
+          </aside>
         </div>
       </div>
+      {asking === "end" && (
+        <ConfirmDialog
+          title="End this interview?"
+          description="Your answers so far will be saved and you will go to your results. You cannot continue this interview afterwards."
+          confirmLabel="End and view results"
+          onCancel={() => setAsking(null)}
+          onConfirm={endInterview}
+        />
+      )}
+      {asking === "leave" && (
+        <ConfirmDialog
+          title="Leave for now?"
+          description="Finished answers are saved and you can continue later. The answer you are giving now will be lost."
+          confirmLabel="Leave interview"
+          onCancel={() => setAsking(null)}
+          onConfirm={onClose}
+        />
+      )}
     </section>
   );
 }

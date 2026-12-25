@@ -74,7 +74,9 @@ const errorMessage = (error: unknown) =>
         ? "That email and password did not match. Please try again."
         : error.code === "ACCOUNT_EXISTS"
           ? "An account with that email already exists. Try signing in."
-          : "The request could not be completed. Check the supplied information."
+          : error.code === "RATE_LIMITED"
+            ? "Too many attempts. Please wait a few minutes and try again."
+            : "The request could not be completed. Check the supplied information."
     : "The request could not be completed.";
 
 export function StudentWorkspace({

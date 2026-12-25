@@ -94,17 +94,13 @@ export function InterviewPractice({
     setError("");
   }
 
-  async function updateLiveTranscript(previewFile: File): Promise<string> {
+  async function transcribePreview(part: File): Promise<string | null> {
     try {
-      const text = await transcribeInterview(token, previewFile, "", "preview");
-      if (text) setLiveTranscript(text);
+      const text = await transcribeInterview(token, part, "", "preview");
       setLiveUnavailable(false);
       return text;
-    } catch (failure) {
-      if (!(failure instanceof ApiError && failure.code === "INTERVIEW_BUSY")) {
-        setLiveUnavailable(true);
-      }
-      return "";
+    } catch {
+      return null;
     }
   }
 
@@ -442,8 +438,12 @@ export function InterviewPractice({
                 key={recorderKey}
                 autoStart={autoStart}
                 onStatusChange={setVoiceStatus}
-                onLiveFile={updateLiveTranscript}
-                onLiveTranscript={setLiveTranscript}
+                onLiveFile={transcribePreview}
+                onLiveTranscript={(settled, changing) =>
+                  setLiveTranscript(
+                    [settled, changing].filter(Boolean).join(" "),
+                  )
+                }
                 onLiveError={() => setLiveUnavailable(true)}
                 onAbort={() => {
                   if (conversationActive.current) {
