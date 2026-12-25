@@ -1,0 +1,40 @@
+/* Stands in for Ollama and the speech service, so browser tests are fast and repeatable. */
+import { createServer } from "node:http";
+
+const TRANSCRIPT = "I built an order service in Python and measured it.";
+const QUESTIONS = [
+  "What drew you to backend work?",
+  "Which part of the order service did you design yourself?",
+  "How did you test the payment retries?",
+  "How does a database index speed up a query?",
+  "When would adding an index slow things down?",
+  "How would duplicate numbers change your approach?",
+];
+let asked = 0;
+
+function reply({ properties }) {
+  if (properties.question)
+    return { question: QUESTIONS[asked++ % QUESTIONS.length] };
+  return Object.fromEntries(
+    Object.entries(properties).map(([key, { enum: values }]) => [
+      key,
+      // The third check is always missed, so results show both outcomes.
+      key === "check_3" ? false : values.includes("yes") ? "yes" : true,
+    ]),
+  );
+}
+
+createServer(async (request, response) => {
+  const chunks = [];
+  for await (const chunk of request) chunks.push(chunk);
+  const send = (body) => {
+    response.writeHead(200, { "Content-Type": "application/json" });
+    response.end(JSON.stringify(body));
+  };
+  if (request.url === "/api/chat") {
+    const { format } = JSON.parse(Buffer.concat(chunks).toString());
+    send({ message: { content: JSON.stringify(reply(format)) } });
+  } else if (request.url === "/v1/audio/transcriptions")
+    send({ text: TRANSCRIPT });
+  else send({ status: "ok" });
+}).listen(8012, "127.0.0.1");

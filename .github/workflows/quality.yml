@@ -36,6 +36,22 @@ jobs:
           export CP_RUN_INTEGRATION=1 TEST_NEO4J_PASSWORD="$NEO4J_LOCAL_PASSWORD"
           cd backend
           uv run --frozen pytest -q -m integration
+      - name: Browser and accessibility tests
+        shell: bash
+        run: |
+          set -a
+          source ../.env
+          set +a
+          export TEST_NEO4J_PASSWORD="$NEO4J_LOCAL_PASSWORD"
+          npx playwright install --with-deps chromium
+          npm run test:browser
+        working-directory: frontend
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: browser-results
+          path: artifacts/browser/results
+          if-no-files-found: ignore
       - name: Cleanup isolated services
         if: always() && steps.integration_services.outcome != 'skipped'
         run: docker compose -p careerpilot-integration -f compose.yaml -f compose.test.yaml down --volumes
