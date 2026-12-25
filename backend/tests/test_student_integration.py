@@ -71,6 +71,11 @@ def test_real_private_resume_cross_store_workflow_and_ownership() -> None:
         owner = authorization(owner_token)
         other = authorization(other_token)
 
+        # Registration also signs the browser in; the latest account owns the cookie.
+        restored = client.get("/api/v1/student/profile")
+        assert restored.status_code == 200
+        assert restored.json()["display_name"] == "Synthetic Other"
+        client.cookies.clear()
         assert client.get("/api/v1/student/profile").status_code == 401
         profile = client.get("/api/v1/student/profile", headers=owner)
         assert profile.status_code == 200 and profile.json()["display_name"] == "Synthetic Owner"
