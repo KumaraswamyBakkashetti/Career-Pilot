@@ -25,6 +25,7 @@ jobs:
         shell: bash
         run: |
           echo "NEO4J_LOCAL_PASSWORD=$(openssl rand -hex 24)" > .env
+          echo "CP_JWT_SECRET=$(openssl rand -hex 32)" >> .env
           docker compose -p careerpilot-integration -f compose.yaml -f compose.test.yaml up -d --wait --wait-timeout 240
       - name: Real adapter integration
         shell: bash
