@@ -46,6 +46,7 @@ export function InterviewRecorder({
   onHint,
   finishRequested = 0,
   startDelay = 0,
+  startLabel = "Start voice interview",
 }: {
   disabled: boolean;
   onRecording: (active: boolean) => void;
@@ -68,6 +69,7 @@ export function InterviewRecorder({
   onHint?: (hint: ListeningHint) => void;
   finishRequested?: number;
   startDelay?: number;
+  startLabel?: string;
 }) {
   const [status, setStatus] = useState<VoiceStatus>("idle");
   const [error, setError] = useState("");
@@ -349,7 +351,7 @@ export function InterviewRecorder({
           {questionText
             ? autoStart
               ? "Start answering"
-              : "Start voice interview"
+              : startLabel
             : "🎙 Start recording"}
         </button>
       )}

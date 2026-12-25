@@ -45,7 +45,7 @@ it("requires transcript review before sending corrected text for evaluation", as
   const transcript = await screen.findByLabelText(
     "Review and correct the transcript",
   );
-  const button = screen.getByRole("button", { name: "Get research feedback" });
+  const button = screen.getByRole("button", { name: "Compare with reference" });
   expect(button).toBeDisabled();
   fireEvent.change(transcript, { target: { value: "corrected answer" } });
   fireEvent.click(
@@ -65,9 +65,11 @@ it("requires transcript review before sending corrected text for evaluation", as
   fireEvent.click(
     screen.getByRole("button", { name: "Ask a follow-up question" }),
   );
-  expect(await screen.findByText(/What about writes\?/)).toBeInTheDocument();
   expect(
-    screen.queryByRole("button", { name: "Get research feedback" }),
+    await screen.findByRole("heading", { name: "What about writes?" }),
+  ).toBeInTheDocument();
+  expect(
+    screen.queryByRole("button", { name: "Compare with reference" }),
   ).not.toBeInTheDocument();
   const followUpCall = fetchMock.mock.calls.find(([input]) =>
     String(input).endsWith("/follow-up"),

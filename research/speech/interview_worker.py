@@ -4,12 +4,14 @@ import json
 import os
 import sys
 
-from faster_whisper import WhisperModel
+from faster_whisper import BatchedInferencePipeline, WhisperModel
 from transcribe import inspect_audio
 
 # The most accurate installed model writes the saved answer; a lighter one drives live text.
 FINAL_MODELS = ("small.en", "small", "base.en", "base", "tiny.en", "tiny")
 PREVIEW_MODELS = ("base.en", "base", "tiny.en", "tiny")
+SMALLEST_MODELS = ("base", "tiny")
+THREADS = min(8, max(4, (os.cpu_count() or 4) // 2))
 
 
 def load_first(names, loaded):
@@ -20,7 +22,11 @@ def load_first(names, loaded):
             return name
         try:
             loaded[name] = WhisperModel(
-                name, device="cpu", compute_type="int8", local_files_only=True
+                name,
+                device="cpu",
+                compute_type="int8",
+                local_files_only=True,
+                cpu_threads=THREADS,
             )
             return name
         except Exception as exc:  # Missing and damaged snapshots raise different types.
@@ -49,15 +55,32 @@ def handle(request, models):
     if mode not in models:
         raise ValueError("Invalid transcription mode")
     inspect_audio(request["audio"])
-    segments, _ = models[mode][1].transcribe(
-        request["audio"],
-        language="en",
-        beam_size=1 if mode == "preview" else 5,
-        vad_filter=True,
+    name, model = models[mode]
+    options = {
+        "language": "en",
+        "vad_filter": True,
         # Carrying text forward can make Whisper repeat one phrase for a whole answer.
-        condition_on_previous_text=False,
-        hotwords=hints or None,
-    )
+        "condition_on_previous_text": False,
+    }
+    if mode == "final" and not name.startswith(SMALLEST_MODELS):
+        # A bare word list makes larger models drop full stops; a sentence does not.
+        # Batching long answers is faster and was as accurate as a wider search.
+        segments, _ = BatchedInferencePipeline(model=model).transcribe(
+            request["audio"],
+            beam_size=1,
+            batch_size=8,
+            hotwords=f"Hello, this is a job interview. We will talk about {hints}."
+            if hints
+            else None,
+            **options,
+        )
+    else:
+        segments, _ = model.transcribe(
+            request["audio"],
+            beam_size=1 if mode == "preview" else 5,
+            hotwords=hints or None,
+            **options,
+        )
     text = " ".join(segment.text.strip() for segment in segments).strip()
     # Hints can make Whisper start a sentence in lower case.
     return {"transcript": text[:1].upper() + text[1:]}

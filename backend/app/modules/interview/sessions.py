@@ -131,8 +131,10 @@ class InterviewSessions:
             ]
             if turns == record["turns"]:
                 return record
-            # Old feedback describes different words, so it is dropped.
-            saved = await self.repository.replace_if(record, {"turns": turns, "feedback": None})
+            # Old feedback describes different words, so it is no longer shown.
+            saved = await self.repository.replace_if(
+                record, {"turns": turns, "feedback": None, **self._remember_scores(record)}
+            )
             if saved is not None:
                 return saved
         raise ApplicationError("INTERVIEW_STATE_CHANGED")
@@ -147,7 +149,11 @@ class InterviewSessions:
                 return record
             if not existing or existing["status"] != "queued":
                 saved = await self.repository.replace_if(
-                    record, {"feedback": {"status": "queued", "request_id": uuid4().hex}}
+                    record,
+                    {
+                        "feedback": {"status": "queued", "request_id": uuid4().hex},
+                        **self._remember_scores(record),
+                    },
                 )
                 if saved is None:
                     continue
@@ -170,7 +176,11 @@ class InterviewSessions:
         if request["status"] != "queued":
             return
         result = await self.pool.run(
-            feedback.evaluate, record["role_name"], record["turns"], self.model
+            feedback.evaluate,
+            record["role_name"],
+            record["turns"],
+            self.model,
+            record.get("scored_rounds", []),
         )
         await self._store(payload, {"status": "ready", "result": result})
 
@@ -201,6 +211,12 @@ class InterviewSessions:
         saved = await self.repository.replace_if(record, changes)
         # If another request got there first, its question is the one that counts.
         return saved or await self.get(record["student_id"], record["session_id"])
+
+    @staticmethod
+    def _remember_scores(record: Record) -> dict[str, Any]:
+        """Keep the last scores aside, so rounds that were not corrected can reuse them."""
+        result = (record.get("feedback") or {}).get("result")
+        return {"scored_rounds": result.get("categories", [])} if result else {}
 
     @staticmethod
     def _turn(current: dict[str, Any], answer: str) -> dict[str, str]:

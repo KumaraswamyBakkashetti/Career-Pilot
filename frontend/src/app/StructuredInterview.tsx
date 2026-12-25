@@ -35,6 +35,7 @@ import "./structured-interview.css";
 
 const MAX_ANSWER_LENGTH = 4000;
 const LOW_TIME_SECONDS = 20;
+const MAX_HINTS_LENGTH = 500;
 
 function formatQuestion(
   { stage, question }: StructuredQuestion,
@@ -378,7 +379,7 @@ export function StructuredInterview({
     let answer: StructuredTurn | null = null;
     try {
       const text = await retryTemporary(() =>
-        transcribeInterview(token, file, speechHints()),
+        transcribeInterview(token, file, speechHints(true)),
       );
       if (!running.current || run !== epoch.current) return;
       answer = answerWith(text);
@@ -429,11 +430,25 @@ export function StructuredInterview({
     }
   }
 
-  function speechHints(): string {
-    return [displayName, ...(context?.confirmed_skills ?? []), speechTerms]
-      .filter(Boolean)
-      .join(", ")
-      .slice(0, 500);
+  /** Words the speech model should expect, most important first, never cut in half. */
+  function speechHints(final = false): string {
+    const terms = new Set(
+      [
+        ...speechTerms.split(","),
+        displayName,
+        ...(context?.confirmed_skills ?? []),
+        // Short live pieces are easily swayed, so they only get the person's own words.
+        ...(final ? (context?.role_skills ?? []) : []),
+      ]
+        .map((term) => term.trim())
+        .filter(Boolean),
+    );
+    let hints = "";
+    for (const term of terms) {
+      const longer = hints ? `${hints}, ${term}` : term;
+      if (longer.length <= MAX_HINTS_LENGTH) hints = longer;
+    }
+    return hints;
   }
 
   function endInterview() {
@@ -454,14 +469,11 @@ export function StructuredInterview({
     return (
       <InterviewReflection
         token={token}
-        questionId=""
-        openingQuestion=""
         sessionId={resultsId}
-        allowEvaluation={false}
-        autoEvaluate={reflection.length > 0}
+        autoScore
         roleName={roleName}
         backLabel="Back to interview setup"
-        saveNotice={saveNotice}
+        notice={saveNotice}
         onSave={async (edited) => {
           await correctInterviewTranscript(
             token,

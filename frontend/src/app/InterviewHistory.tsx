@@ -6,6 +6,7 @@ import {
   type InterviewSession,
 } from "../api/interview";
 import { InterviewReflection } from "./InterviewReflection";
+import { STAGE_LABELS } from "./interviewRounds";
 import { ConfirmDialog } from "./ui/ConfirmDialog";
 import "./interview-history.css";
 
@@ -21,6 +22,8 @@ export function InterviewHistory({
   const [toDelete, setToDelete] = useState<InterviewSession | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  // Scores can arrive while results are open, so the list is fetched again on return.
+  const [reloads, setReloads] = useState(0);
   useEffect(() => {
     let active = true;
     listInterviewSessions(token)
@@ -41,7 +44,7 @@ export function InterviewHistory({
     return () => {
       active = false;
     };
-  }, [token]);
+  }, [token, reloads]);
   async function remove(session: InterviewSession) {
     try {
       await deleteInterviewSession(token, session.session_id);
@@ -56,15 +59,18 @@ export function InterviewHistory({
     return (
       <InterviewReflection
         token={token}
-        questionId=""
-        openingQuestion=""
         sessionId={selected.session_id}
         savedFeedback={selected.feedback?.result ?? null}
-        allowEvaluation={false}
         roleName={selected.role_name}
         backLabel="Back to history"
-        initialTurns={selected.turns}
-        onBack={() => setSelected(null)}
+        initialTurns={selected.turns.map((turn) => ({
+          ...turn,
+          label: STAGE_LABELS[turn.stage],
+        }))}
+        onBack={() => {
+          setSelected(null);
+          setReloads((value) => value + 1);
+        }}
         onClose={onClose}
         onSave={async (turns) => {
           const updated = await correctInterviewTranscript(
@@ -72,7 +78,6 @@ export function InterviewHistory({
             selected.session_id,
             turns.map((turn) => turn.answer),
           );
-          setSelected(updated);
           setSessions((values) =>
             values.map((item) =>
               item.session_id === updated.session_id ? updated : item,
@@ -121,7 +126,7 @@ export function InterviewHistory({
               </div>
               <div>
                 <button type="button" onClick={() => setSelected(session)}>
-                  View transcript →
+                  View results
                 </button>
                 <button
                   type="button"

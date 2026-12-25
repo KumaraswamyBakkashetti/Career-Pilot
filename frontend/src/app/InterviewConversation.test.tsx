@@ -72,11 +72,11 @@ it("generates and starts the next spoken turn using the unreviewed transcript", 
     ).not.toBeInTheDocument(),
   );
   expect(
-    screen.getByRole("heading", { name: /Your interview, in perspective/ }),
+    screen.getByRole("heading", { name: "Your results" }),
   ).toBeInTheDocument();
   expect(
-    screen.getByRole("button", { name: /Explore research feedback/ }),
-  ).toBeDisabled();
+    screen.getByRole("button", { name: "Compare my opening answer" }),
+  ).toBeEnabled();
 });
 
 it("does not start a follow-up that arrives after the conversation is stopped", async () => {

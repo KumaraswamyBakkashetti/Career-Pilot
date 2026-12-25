@@ -1,0 +1,253 @@
+/* Interview results. Shares the .iv-* parts in structured-interview.css. */
+.ir-page {
+  max-width: 920px;
+}
+.ir-page h1 {
+  margin: 0 0 20px;
+  color: var(--cp-text-light);
+  font: 400 clamp(32px, 4vw, 44px)/1.1 var(--cp-font-display);
+  letter-spacing: -1px;
+}
+.iv-setup.ir-page h2 {
+  margin: 0;
+  font: 600 20px/1.3 var(--cp-font-sans);
+  letter-spacing: 0;
+}
+.ir-page h3 {
+  margin: 0;
+  color: var(--cp-text-light);
+  font: 600 16px/1.45 var(--cp-font-sans);
+}
+.ir-page b {
+  color: var(--cp-text-light);
+  font-weight: 600;
+}
+.ir-summary {
+  display: grid;
+  justify-items: start;
+  gap: 18px;
+}
+.ir-summary > * {
+  max-width: 100%;
+}
+.ir-page .ir-notice {
+  margin-bottom: 0;
+  color: var(--cp-amber-400);
+  font-weight: 600;
+}
+.ir-page > .ir-notice {
+  margin-bottom: 16px;
+}
+.ir-low {
+  --tier: var(--cp-amber-400);
+}
+.ir-mid {
+  --tier: var(--cp-indigo-400);
+}
+.ir-high {
+  --tier: var(--cp-mint-400);
+}
+.ir-none {
+  --tier: var(--cp-text-light-subtle);
+}
+.ir-overall {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+}
+.ir-total {
+  flex: none;
+  color: var(--cp-text-light-muted);
+  white-space: nowrap;
+}
+.ir-total strong {
+  margin-right: 6px;
+  color: var(--cp-text-light);
+  font: 400 64px/1 var(--cp-font-display);
+}
+.ir-meta {
+  font-size: 14px;
+}
+.ir-rounds {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  width: 100%;
+}
+.ir-rounds article {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px;
+  border: 1px solid var(--cp-border-dark);
+  border-radius: var(--cp-radius-sm);
+  font-size: 14px;
+}
+.ir-rounds header,
+.ir-answers header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.ir-rounds header strong {
+  color: var(--cp-text-light);
+  white-space: nowrap;
+}
+.ir-bar {
+  height: 6px;
+  overflow: hidden;
+  border-radius: 6px;
+  background: #ffffff1f;
+}
+.ir-bar span {
+  display: block;
+  height: 100%;
+  border-radius: 6px;
+  background: var(--tier);
+}
+.ir-checks {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ir-checks li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ir-checks li.met {
+  color: var(--cp-text-light);
+}
+.ir-checks svg {
+  flex: none;
+  color: var(--cp-mint-400);
+}
+.ir-checks i {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin: 1px;
+  border: 2px solid var(--cp-text-light-subtle);
+  border-radius: 50%;
+}
+.ir-checks span {
+  margin-left: auto;
+  color: var(--cp-text-light-muted);
+  font-size: 13px;
+  white-space: nowrap;
+}
+.ir-rounds blockquote {
+  margin: 0;
+  padding-left: 12px;
+  border-left: 2px solid var(--cp-border-mint);
+  overflow-wrap: anywhere;
+}
+.ir-working {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--cp-text-light);
+  font-size: 16px;
+}
+.ir-working i {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border: 2px solid #ffffff33;
+  border-top-color: var(--cp-mint-400);
+  border-radius: 50%;
+  animation: ir-spin 900ms linear infinite;
+}
+.ir-answers {
+  display: grid;
+  gap: 14px;
+  margin-top: 36px;
+}
+.ir-answers article {
+  display: grid;
+  gap: 10px;
+}
+.ir-answers header span {
+  font-size: 13px;
+}
+.ir-answers article p {
+  color: var(--cp-text-light);
+  font-size: 16px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.voice-studio .ir-answers textarea {
+  resize: vertical;
+  font-size: 16px;
+  line-height: 1.6;
+}
+.ir-save {
+  position: sticky;
+  z-index: 2;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 12px 28px;
+  border-top: 1px solid var(--cp-border-dark);
+  background: var(--cp-ink-900);
+}
+.ir-save p {
+  margin-right: 12px;
+  color: var(--cp-text-light);
+  font-weight: 600;
+}
+.ir-reference {
+  display: grid;
+  gap: 16px;
+}
+.ir-reference dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px 40px;
+  margin: 0;
+}
+.ir-reference dd {
+  margin: 0;
+  color: var(--cp-text-light);
+  font: 400 34px/1.2 var(--cp-font-display);
+}
+.ir-reference ul {
+  margin: 6px 0 0;
+  padding-left: 20px;
+}
+@keyframes ir-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+@media (max-width: 800px) {
+  .ir-rounds {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ir-overall {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+  }
+  .ir-save {
+    flex-wrap: wrap;
+    padding: 12px 16px;
+  }
+  .ir-save p {
+    flex-basis: 100%;
+    margin: 0;
+  }
+  .voice-studio .ir-save button {
+    flex: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ir-working i {
+    animation-duration: 4s;
+  }
+}

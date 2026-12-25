@@ -502,6 +502,57 @@
 .voice-recording .iv-phase {
   color: var(--cp-mint-300);
 }
+.iv-choice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 10px 20px;
+}
+.iv-choice label:first-child {
+  display: grid;
+  flex: 1 1 280px;
+  gap: 6px;
+  min-width: 0;
+  color: var(--cp-text-light-muted);
+  font-size: 14px;
+}
+.voice-studio .iv-toggle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  color: var(--cp-text-light);
+  font-size: 14px;
+  font-weight: 400;
+}
+.iv-toggle input {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  margin: 0;
+}
+/* Beside a finished answer, recording again is the second choice. */
+.voice-studio .iv-again .interview-recorder button {
+  border: 1px solid #c4cfff40;
+  background: transparent;
+  color: var(--cp-text-light);
+}
+.voice-studio .iv-again .interview-recorder button:hover {
+  background: #ffffff14;
+}
+.iv-stage > div.iv-draft {
+  flex: none;
+}
+.iv-stage > .iv-card,
+.iv-stage > .iv-details {
+  flex: none;
+  color: var(--cp-text-light-muted);
+  font-size: 15px;
+  line-height: 1.6;
+}
+.iv-stage > .iv-details button {
+  margin-top: 12px;
+}
 .iv-question {
   max-width: 46ch;
   margin: 0 auto;
@@ -690,6 +741,11 @@
 @media (max-width: 800px) {
   .iv-header {
     padding: 8px 16px;
+  }
+  .iv-header span {
+    display: block;
+    margin: 0;
+    font-size: 13px;
   }
   .iv-setup {
     padding: 24px 16px 40px;

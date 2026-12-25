@@ -193,7 +193,7 @@ it("saves completed answers when the interview ends early", async () => {
     expect(transcribeInterview).toHaveBeenCalledWith(
       "token",
       expect.any(File),
-      "Kumaraswamy, Tablex, Zeta Global",
+      "Tablex, Zeta Global, Kumaraswamy",
     ),
   );
   await screen.findByText("Spoken: Why backend?");
@@ -201,7 +201,7 @@ it("saves completed answers when the interview ends early", async () => {
   fireEvent.click(screen.getByRole("button", { name: "End interview" }));
   fireEvent.click(screen.getByRole("button", { name: "End and view results" }));
   await screen.findByRole("heading", {
-    name: /Your interview, in perspective/,
+    name: "Your results",
   });
   expect(submitInterviewAnswer).toHaveBeenCalledWith(
     "token",
@@ -214,9 +214,7 @@ it("saves completed answers when the interview ends early", async () => {
     "interview_test",
     undefined,
   );
-  expect(
-    screen.getByDisplayValue("I enjoy building APIs."),
-  ).toBeInTheDocument();
+  expect(screen.getByText("I enjoy building APIs.")).toBeInTheDocument();
 });
 
 it("uses the selected role and resume and advances through every voice round", async () => {
@@ -268,13 +266,13 @@ it("uses the selected role and resume and advances through every voice round", a
   }
   expect(
     await screen.findByRole("heading", {
-      name: /Your interview, in perspective/,
+      name: "Your results",
     }),
   ).toBeInTheDocument();
   expect(await screen.findByText("8.0")).toBeInTheDocument();
   expect(screen.getByText(/Interview-ready/)).toBeInTheDocument();
   expect(
-    screen.queryByRole("button", { name: /Explore research feedback/ }),
+    screen.queryByRole("button", { name: "Compare my opening answer" }),
   ).not.toBeInTheDocument();
   expect(vi.mocked(createInterviewSession).mock.calls[0]?.[2]).toBe("ai");
   expect(submitInterviewAnswer).toHaveBeenCalledTimes(8);

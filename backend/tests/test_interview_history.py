@@ -186,7 +186,7 @@ def test_finishing_early_keeps_the_answer_in_progress(api: Harness) -> None:
 def test_corrections_change_only_words_and_drop_old_feedback(
     api: Harness, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(feedback, "evaluate", lambda role, turns, model: {"seen": turns})
+    monkeypatch.setattr(feedback, "evaluate", lambda role, turns, *_: {"seen": turns})
     path = api.start()
     api.answer(path, 0, "I bild APIs")
     api.client.post(f"{path}/finish", json={})
@@ -207,7 +207,7 @@ def test_feedback_is_queued_once_saved_and_regenerated_on_request(
 ) -> None:
     runs: list[str] = []
     monkeypatch.setattr(
-        feedback, "evaluate", lambda role, turns, model: (runs.append(role), {"run": len(runs)})[1]
+        feedback, "evaluate", lambda role, turns, *_: (runs.append(role), {"run": len(runs)})[1]
     )
     path = api.start()
     review = {"confirmed_reviewed": True}
@@ -227,6 +227,36 @@ def test_feedback_is_queued_once_saved_and_regenerated_on_request(
     api.client.post(f"{path}/feedback", json={**review, "regenerate": True})
     api.run_jobs()
     assert api.client.get(path).json()["feedback"]["result"] == {"run": 2}
+
+
+def test_only_corrected_rounds_are_scored_again(
+    api: Harness, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    scored: list[str] = []
+
+    def run_checks(checks: Any, turns: list[dict[str, str]], _model: Any) -> list[bool]:
+        scored.append(turns[0]["stage"])
+        return [len(scored) == 1] * len(checks)
+
+    monkeypatch.setattr(feedback, "run_checks", run_checks)
+    path = api.start()
+    review = {"confirmed_reviewed": True, "regenerate": True}
+    for index in range(3):
+        api.answer(path, index)
+
+    def scores() -> list[int | None]:
+        api.client.post(f"{path}/feedback", json=review)
+        api.run_jobs()
+        result = api.client.get(path).json()["feedback"]["result"]
+        return [item["score"] for item in result["categories"]]
+
+    assert scores() == [9, 1, None, None]
+    answers = [turn["answer"] for turn in api.client.get(path).json()["turns"]]
+    for corrected in ("First correction", "Second correction"):
+        api.client.put(f"{path}/transcript", json={"answers": [*answers[:2], corrected]})
+        assert scores() == [9, 1, None, None]
+    assert scores() == [9, 1, None, None]
+    assert scored == ["introduction", "project", "project", "project"]
 
 
 def test_stale_feedback_never_replaces_a_corrected_transcript(

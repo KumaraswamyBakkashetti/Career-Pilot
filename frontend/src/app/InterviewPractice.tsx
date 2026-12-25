@@ -1,11 +1,19 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { ApiError } from "../api/client";
-import { InterviewRecorder, type VoiceStatus } from "./InterviewRecorder";
+import {
+  InterviewRecorder,
+  type ListeningHint,
+  type VoiceStatus,
+} from "./InterviewRecorder";
 import {
   InterviewReflection,
   type ReflectionTurn,
 } from "./InterviewReflection";
+import { ReferenceFeedback } from "./ReferenceFeedback";
+import { CloseIcon, MicIcon, SparkleIcon } from "./ui/Icons";
 import "./interview-studio.css";
+import "./structured-interview.css";
+import "./interview-results.css";
 import {
   evaluateInterview,
   getInterviewQuestions,
@@ -62,7 +70,9 @@ export function InterviewPractice({
   const [recorderKey, setRecorderKey] = useState(0);
   const [error, setError] = useState("");
   const [voiceStatus, setVoiceStatus] = useState<VoiceStatus>("idle");
-  const [liveTranscript, setLiveTranscript] = useState("");
+  const [live, setLive] = useState({ settled: "", changing: "" });
+  const [hint, setHint] = useState<ListeningHint>(null);
+  const [voiceLevel, setVoiceLevel] = useState(0);
   const [liveUnavailable, setLiveUnavailable] = useState(false);
   const [processingStep, setProcessingStep] = useState<
     "transcribing" | "thinking" | null
@@ -87,7 +97,8 @@ export function InterviewPractice({
     setFile(value);
     setTranscript("");
     setHasTranscript(false);
-    setLiveTranscript("");
+    setLive({ settled: "", changing: "" });
+    setHint(null);
     setLiveUnavailable(false);
     setReviewed(false);
     setFeedback(null);
@@ -289,7 +300,7 @@ export function InterviewPractice({
           : voiceStatus === "requesting"
             ? "Waiting for microphone"
             : voiceStatus === "recording"
-              ? "Listening to your answer"
+              ? "Listening"
               : voiceStatus === "processing"
                 ? "Preparing your recording"
                 : "Ready when you are";
@@ -298,10 +309,12 @@ export function InterviewPractice({
     return (
       <InterviewReflection
         token={token}
-        questionId={question}
-        openingQuestion={
-          questions.find((item) => item.id === question)?.question ?? ""
-        }
+        practice={{
+          questionId: question,
+          openingQuestion:
+            questions.find((item) => item.id === question)?.question ?? "",
+        }}
+        backLabel="Back to practice"
         initialTurns={reflectionTurns}
         onClose={onClose}
         onBack={(values) => {
@@ -316,98 +329,67 @@ export function InterviewPractice({
     );
   }
 
+  const listening = voiceStatus === "recording";
+  const reviewing = hasTranscript && !busy && !conversation;
+  const locked = busy || recording || conversation;
+  const mood = processingStep ? "thinking" : voiceStatus;
+  const hasLiveText = !!(live.settled || live.changing);
+
   return (
-    <section className="voice-studio" aria-labelledby="interview-title">
-      <aside className="studio-nav">
-        <div className="studio-brand">
-          <span aria-hidden="true">✦</span> CareerPilot
-        </div>
-        <div className="studio-nav-caption">YOUR PRACTICE SPACE</div>
-        {onClose && (
-          <button type="button" className="studio-back" onClick={onClose}>
-            ← Back to workspace
-          </button>
-        )}
-        <div className="studio-nav-active">
-          <span aria-hidden="true">◉</span> Voice interview
-        </div>
-        <div className="studio-nav-note">
-          <span>✳</span>
-          <strong>Make room to grow.</strong>
-          <p>Practice out loud. Learn with every answer.</p>
-        </div>
-      </aside>
-      <div className="studio-content">
-        <header className="studio-header">
+    <section
+      className="voice-studio structured-interview"
+      aria-labelledby="interview-title"
+    >
+      <div className="iv-page iv-live">
+        <header className="iv-header">
           <div>
-            <span className="studio-dot" /> INTERVIEW PRACTICE{" "}
-            <span className="studio-header-separator">/</span> RESEARCH PREVIEW
+            <strong>Question practice</strong>
+            <span>
+              {turns.length} of 5 {turns.length === 1 ? "answer" : "answers"}
+            </span>
           </div>
+          {conversation ? (
+            <button
+              type="button"
+              className="iv-secondary iv-end"
+              onClick={reflectOnSession}
+            >
+              End conversation
+            </button>
+          ) : (
+            (turns.length > 0 || hasTranscript) && (
+              <button
+                type="button"
+                className="iv-secondary iv-end"
+                disabled={busy || recording}
+                onClick={reflectOnSession}
+              >
+                View results
+              </button>
+            )
+          )}
           {onClose && (
             <button
               type="button"
+              className="iv-icon-button"
               onClick={onClose}
               aria-label="Close interview studio"
             >
-              ×
+              <CloseIcon size={20} />
             </button>
           )}
         </header>
-        <div className="studio-layout">
-          <div className="studio-main">
-            <div className="studio-intro">
-              <div>
-                <p className="studio-kicker">YOUR SPACE TO PRACTICE</p>
-                <h2 id="interview-title">
-                  The interview studio<span>.</span>
-                </h2>
-                <p>A little practice can change the whole conversation.</p>
-              </div>
-              <span className="studio-session-tag">✦ &nbsp; VOICE SESSION</span>
-            </div>
-            <div className="studio-stage">
-              <div className="studio-stage-top">
-                <span>✳ &nbsp; CAREERPILOT INTERVIEWER</span>
-                <span className="studio-stage-index">
-                  {followUp ? "FOLLOW-UP QUESTION" : "OPENING QUESTION"}
-                </span>
-              </div>
-              <div className="studio-orb" aria-hidden="true">
-                <div className="studio-orb-core">
-                  <span>✦</span>
-                </div>
-                <div className="studio-orbit studio-orbit-one" />
-                <div className="studio-orbit studio-orbit-two" />
-              </div>
-              <p className="studio-question-label">
-                {followUp
-                  ? "LET’S GO A LITTLE DEEPER"
-                  : "LET’S BEGIN WITH A QUESTION"}
-              </p>
-              <h3 className="studio-question">
-                {currentQuestion ?? "Choose a question to begin."}
-              </h3>
-              <div className="studio-wave" aria-hidden="true">
-                {Array.from({ length: 36 }, (_, i) => (
-                  <i
-                    key={i}
-                    style={{ height: `${8 + ((i * 17 + 9) % 30)}px` }}
-                  />
-                ))}
-              </div>
-              <div className="studio-state" role="status">
-                <span className="studio-state-dot" />
-                {phase}
-              </div>
-            </div>
-            <div className="studio-controls">
+        <div className="iv-body">
+          <div
+            className={`iv-stage voice-${mood}`}
+            style={{ "--voice-level": voiceLevel } as CSSProperties}
+          >
+            <div className="iv-choice">
               <label>
-                Interview question
+                Question
                 <select
                   value={question}
-                  disabled={
-                    busy || recording || conversation || !questions.length
-                  }
+                  disabled={locked || !questions.length}
                   onChange={(event) => {
                     setQuestion(event.target.value);
                     resetInterview();
@@ -420,29 +402,142 @@ export function InterviewPractice({
                   ))}
                 </select>
               </label>
-              <label className="interview-confirm studio-continue">
+              <label className="iv-toggle">
                 <input
                   type="checkbox"
                   checked={continuous}
-                  disabled={busy || recording || conversation}
+                  disabled={locked}
                   onChange={(event) => setContinuous(event.target.checked)}
-                />{" "}
-                Automatically continue with follow-up questions
+                />
+                Continue with follow-up questions
               </label>
-              {conversation && (
-                <button type="button" onClick={reflectOnSession}>
-                  End conversation
-                </button>
-              )}
+            </div>
+            <div className="iv-interviewer">
+              <div className="iv-orb" aria-hidden="true">
+                <span />
+                <i>
+                  <SparkleIcon size={24} />
+                </i>
+              </div>
+              <p className="iv-phase" role="status">
+                {listening && <MicIcon size={14} />}
+                {phase}
+              </p>
+            </div>
+            <h1
+              key={currentQuestion}
+              id="interview-title"
+              className="iv-question"
+            >
+              {currentQuestion ?? "Choose a question to begin."}
+            </h1>
+            {reviewing ? (
+              <div className="iv-answer iv-draft">
+                <label htmlFor="practice-answer">
+                  Review and correct the transcript
+                </label>
+                <textarea
+                  id="practice-answer"
+                  ref={reviewField}
+                  value={transcript}
+                  maxLength={20000}
+                  onChange={(event) => {
+                    setTranscript(event.target.value);
+                    setReviewed(false);
+                    setFeedback(null);
+                  }}
+                />
+                <label className="iv-toggle">
+                  <input
+                    type="checkbox"
+                    checked={reviewed}
+                    onChange={(event) => setReviewed(event.target.checked)}
+                  />
+                  I reviewed and corrected the transcript.
+                </label>
+                <div className="iv-actions">
+                  <button
+                    type="button"
+                    className="iv-primary"
+                    disabled={
+                      !reviewed ||
+                      !transcript.trim() ||
+                      transcript.length > 4000 ||
+                      noMoreFollowUps
+                    }
+                    onClick={() => void nextFollowUp()}
+                  >
+                    Ask a follow-up question
+                  </button>
+                  {!followUp && (
+                    <button
+                      type="button"
+                      className="iv-secondary"
+                      disabled={!reviewed || !transcript.trim()}
+                      onClick={() => void evaluate()}
+                    >
+                      Compare with reference
+                    </button>
+                  )}
+                </div>
+                {(followUp || noMoreFollowUps || transcript.length > 4000) && (
+                  <p className="iv-note">
+                    {transcript.length > 4000
+                      ? "Shorten the answer to 4,000 characters to ask for a follow-up."
+                      : noMoreFollowUps
+                        ? "No more follow-ups are available for this question."
+                        : "Follow-up answers are not compared with the original reference."}
+                  </p>
+                )}
+              </div>
+            ) : (
+              <div
+                className={`iv-answer${listening ? " active" : ""}`}
+                data-testid="live-transcript"
+              >
+                <div className="iv-answer-head">
+                  <span>Live transcript</span>
+                </div>
+                <div className="iv-words">
+                  {transcript ? (
+                    <p>{transcript}</p>
+                  ) : hasLiveText ? (
+                    <p>
+                      {live.settled}{" "}
+                      <span className="iv-changing">{live.changing}</span>
+                    </p>
+                  ) : (
+                    <p className="iv-placeholder">
+                      {!listening
+                        ? "Your words will appear here as you speak."
+                        : liveUnavailable
+                          ? "Live text is unavailable right now. Keep going, your full answer is being recorded."
+                          : "Start speaking when you're ready."}
+                    </p>
+                  )}
+                </div>
+                <div className="iv-hint" role="status">
+                  {hint?.kind === "finishing" &&
+                    `Finishing in ${hint.seconds}s. Keep talking to continue.`}
+                  {hint?.kind === "not-heard" &&
+                    "We can't hear you yet. Check that the right microphone is on."}
+                </div>
+              </div>
+            )}
+            {error && <p role="alert">{error}</p>}
+            <div className={`iv-actions${reviewing ? " iv-again" : ""}`}>
               <InterviewRecorder
                 key={recorderKey}
                 autoStart={autoStart}
+                startLabel={
+                  reviewing ? "Record again" : "Start voice interview"
+                }
                 onStatusChange={setVoiceStatus}
+                onLevelChange={setVoiceLevel}
+                onHint={setHint}
                 onLiveFile={transcribePreview}
                 onLiveTranscript={(settled, changing) =>
-                  setLiveTranscript(
-                    [settled, changing].filter(Boolean).join(" "),
-                  )
+                  setLive({ settled, changing })
                 }
                 onLiveError={() => setLiveUnavailable(true)}
                 onAbort={() => {
@@ -461,10 +556,7 @@ export function InterviewPractice({
                   }
                 }}
                 disabled={busy || !question}
-                questionText={
-                  followUp ??
-                  questions.find((item) => item.id === question)?.question
-                }
+                questionText={currentQuestion}
                 onRecording={(active) => {
                   setRecording(active);
                   if (active) {
@@ -483,269 +575,72 @@ export function InterviewPractice({
                   );
                 }}
               />
-            </div>
-            <p className="studio-privacy">
-              ✧ &nbsp; Automatic follow-ups use unreviewed transcripts and your
-              local model. Review before scoring.
-              {conversation &&
-                " Ending while an answer is recording or processing discards that unfinished answer."}
-            </p>
-            {!conversation && (turns.length > 0 || hasTranscript) && (
-              <button
-                type="button"
-                className="studio-reflect-button"
-                disabled={busy || recording}
-                onClick={reflectOnSession}
-              >
-                View interview reflection ↗
-              </button>
-            )}
-            <details className="studio-tools" open>
-              <summary>
-                Session setup &amp; answer review <span>⌄</span>
-              </summary>
-              <div className="studio-tools-inner">
-                <label>
-                  Answer recording (PCM WAV, up to 120 seconds and 20 MiB)
-                  <input
-                    type="file"
-                    ref={upload}
-                    accept=".wav,audio/wav,audio/x-wav"
-                    disabled={busy || recording || conversation}
-                    onChange={(event) => {
-                      selectFile(event.target.files?.[0] ?? null);
-                    }}
-                  />
-                </label>
-                {file && <p>Selected answer: {file.name}</p>}
+              {followUp && !locked && (
                 <button
                   type="button"
-                  disabled={
-                    busy || recording || conversation || !file || !question
-                  }
-                  onClick={() => void transcribe()}
+                  className="iv-secondary"
+                  onClick={resetInterview}
                 >
-                  {busy ? "Processing…" : "Transcribe answer"}
+                  Start over
                 </button>
-                {hasTranscript && (
-                  <div className="interview-review">
-                    <label>
-                      Review and correct the transcript
-                      <textarea
-                        ref={reviewField}
-                        value={transcript}
-                        maxLength={20000}
-                        rows={5}
-                        disabled={busy || conversation}
-                        onChange={(event) => {
-                          setTranscript(event.target.value);
-                          setReviewed(false);
-                          setFeedback(null);
-                        }}
-                      />
-                    </label>
-                    <label className="interview-confirm">
-                      <input
-                        type="checkbox"
-                        checked={reviewed}
-                        disabled={busy || conversation}
-                        onChange={(event) => setReviewed(event.target.checked)}
-                      />{" "}
-                      I reviewed and corrected the transcript.
-                    </label>
-                    {!followUp && (
-                      <button
-                        type="button"
-                        disabled={
-                          busy ||
-                          conversation ||
-                          !reviewed ||
-                          !transcript.trim()
-                        }
-                        onClick={evaluate}
-                      >
-                        {busy ? "Processing…" : "Get research feedback"}
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      disabled={
-                        busy ||
-                        conversation ||
-                        !reviewed ||
-                        !transcript.trim() ||
-                        transcript.length > 4000 ||
-                        noMoreFollowUps
-                      }
-                      onClick={() => void nextFollowUp()}
-                    >
-                      Ask a follow-up question
-                    </button>
-                    {followUp && (
-                      <p>
-                        Follow-up answers are not scored against the original
-                        question.
-                      </p>
-                    )}
-                    {transcript.length > 4000 && (
-                      <p>
-                        Shorten the reviewed answer to 4,000 characters to
-                        request a follow-up.
-                      </p>
-                    )}
-                    {noMoreFollowUps && (
-                      <p>No more follow-ups are available for this question.</p>
-                    )}
-                  </div>
-                )}
-                {feedback && (
-                  <div className="interview-feedback" role="status">
-                    <h4>Research feedback</h4>
-                    <p>
-                      MiniLM similarity:{" "}
-                      <strong>{feedback.semantic_similarity.toFixed(3)}</strong>
-                    </p>
-                    <p>Reference answer: {feedback.reference}</p>
-                    <p>
-                      Keyword groups found:{" "}
-                      {
-                        feedback.concept_keyword_groups.filter(
-                          (group) => group.matched,
-                        ).length
-                      }{" "}
-                      of {feedback.concept_keyword_groups.length}
-                    </p>
-                    <ul>
-                      {feedback.concept_keyword_groups.map((group, index) => (
-                        <li key={index}>
-                          {group.aliases.join(", ")}:{" "}
-                          {group.matched ? "matched" : "not matched"}
-                        </li>
-                      ))}
-                    </ul>
-                    <p>{feedback.warning}</p>
-                  </div>
-                )}
-                {error && <p role="alert">{error}</p>}
-                {followUp && (
-                  <button
-                    type="button"
-                    disabled={busy || recording}
-                    onClick={resetInterview}
-                  >
-                    Start over
-                  </button>
-                )}
+              )}
+            </div>
+            {feedback && (
+              <div className="iv-card">
+                <ReferenceFeedback feedback={feedback} />
               </div>
+            )}
+            <details className="iv-card iv-details">
+              <summary>Use a recording instead</summary>
+              <label className="iv-field">
+                Answer recording (PCM WAV, up to 120 seconds and 20 MiB)
+                <input
+                  type="file"
+                  ref={upload}
+                  accept=".wav,audio/wav,audio/x-wav"
+                  disabled={locked}
+                  onChange={(event) =>
+                    selectFile(event.target.files?.[0] ?? null)
+                  }
+                />
+              </label>
+              <button
+                type="button"
+                className="iv-secondary"
+                disabled={locked || !file || !question}
+                onClick={() => void transcribe()}
+              >
+                {busy ? "Processing…" : "Transcribe answer"}
+              </button>
             </details>
-            <div className="studio-footer">
-              <span>✦ &nbsp; A space to learn, not a test to pass.</span>
-              <span>CAREERPILOT / PRACTICE</span>
-            </div>
           </div>
-          <aside className="studio-side" aria-label="Interview conversation">
-            <div className="studio-side-heading">
-              <div>
-                <span className="studio-kicker">YOUR SESSION</span>
-                <h3>Conversation</h3>
-              </div>
-              <span className="studio-side-icon">≋</span>
-            </div>
-            <div className="studio-session-info">
-              <div>
-                <span>SESSION TYPE</span>
-                <strong>Voice interview</strong>
-              </div>
-              <div>
-                <span>FOLLOW-UPS</span>
-                <strong>{turns.length} / 5</strong>
-              </div>
-            </div>
-            <div className="studio-transcript-header">
-              <h4>Live transcript</h4>
-              <span>
-                {voiceStatus === "recording" ? "● LISTENING" : "SESSION"}
-              </span>
-            </div>
-            <p className="studio-transcript-note">
-              {liveUnavailable
-                ? "Live preview is unavailable. Your answer will be transcribed when you finish."
-                : "Words appear in short updates while you speak and may change when finalized."}
-            </p>
-            <div className="studio-conversation">
-              {turns.length === 0 &&
-                !hasTranscript &&
-                voiceStatus !== "recording" &&
-                !liveTranscript && (
-                  <div className="studio-empty">
-                    <span>✧</span>
-                    <strong>Your conversation starts here</strong>
-                    <p>
-                      Answer the first question and your transcript will appear
-                      here.
-                    </p>
-                  </div>
-                )}
+          <aside className="iv-side" aria-labelledby="practice-conversation">
+            <h2 id="practice-conversation">Conversation</h2>
+            <div
+              className="iv-conversation"
+              tabIndex={0}
+              role="group"
+              aria-labelledby="practice-conversation"
+            >
               {turns.map((turn, index) => (
-                <div className="studio-turn" key={index}>
-                  <div className="studio-speaker">
-                    <span>✦</span> INTERVIEWER
-                  </div>
-                  <p className="studio-question-bubble">{turn.question}</p>
-                  <div className="studio-speaker studio-you">
-                    <span>○</span> YOU
-                  </div>
-                  <p className="studio-answer-bubble">{turn.answer}</p>
-                  <button
-                    type="button"
-                    className="studio-review-turn"
-                    disabled={conversation || busy || recording}
-                    onClick={() => {
-                      setFollowUp(index === 0 ? null : turn.question);
-                      setFile(null);
-                      setTranscript(turn.answer);
-                      setHasTranscript(true);
-                      setReviewed(false);
-                      setFeedback(null);
-                      requestAnimationFrame(() => reviewField.current?.focus());
-                    }}
-                  >
-                    Review this answer <span aria-hidden="true">↗</span>
-                  </button>
-                </div>
+                <article key={index}>
+                  <span>{index === 0 ? "Opening question" : "Follow-up"}</span>
+                  <p>{turn.question}</p>
+                  <p className="iv-said">{turn.answer}</p>
+                </article>
               ))}
-              {voiceStatus === "recording" && (
-                <div className="studio-turn">
-                  <div className="studio-speaker studio-you">
-                    <span>●</span> YOU
-                  </div>
-                  <p
-                    className="studio-answer-bubble live-answer"
-                    aria-live="polite"
-                  >
-                    {liveTranscript || "Listening for your answer…"}
-                  </p>
-                </div>
-              )}
-              {hasTranscript && transcript && !busy && (
-                <div className="studio-turn">
-                  <div className="studio-speaker studio-you">
-                    <span>○</span> LATEST ANSWER
-                  </div>
-                  <p className="studio-answer-bubble">{transcript}</p>
-                </div>
-              )}
-            </div>
-            <div className="studio-side-foot">
-              <span>◈</span>
-              <div>
-                <strong>Local practice</strong>
-                <p>
-                  Questions and transcripts are processed on this computer.
-                  Session history is not saved.
+              {turns.length === 0 && (
+                <p className="iv-placeholder">
+                  Your finished answers will appear here.
                 </p>
-              </div>
+              )}
             </div>
+            <p className="iv-note">
+              Automatic follow-ups use your answer before you correct it.
+              Practice is not saved to your history.
+              {conversation &&
+                " Ending now discards an answer still being recorded."}
+            </p>
           </aside>
         </div>
       </div>

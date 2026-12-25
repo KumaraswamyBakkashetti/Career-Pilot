@@ -34,14 +34,14 @@ it("opens and deletes an early-ended saved transcript", async () => {
   vi.mocked(deleteInterviewSession).mockResolvedValue(undefined);
   render(<InterviewHistory token="token" onClose={vi.fn()} />);
   expect(await screen.findByText(/Ended early/)).toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: /View transcript/ }));
-  expect(screen.getByDisplayValue("I build APIs.")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "View results" }));
+  expect(screen.getByText("I build APIs.")).toBeInTheDocument();
   expect(
-    screen.getByText(/Practice estimates are generated/),
+    screen.getByRole("button", { name: "Score my answers" }),
   ).toBeInTheDocument();
-  fireEvent.click(
-    screen.getAllByRole("button", { name: /Back to history/ })[0]!,
-  );
+  fireEvent.click(screen.getByRole("button", { name: "Back to history" }));
+  // Scores may have arrived meanwhile, so the list is loaded again.
+  await waitFor(() => expect(listInterviewSessions).toHaveBeenCalledTimes(2));
   fireEvent.click(screen.getByRole("button", { name: "Delete" }));
   fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();

@@ -12,6 +12,8 @@ from app.core.metrics import metrics
 
 DEFAULT_LLM_URL = "http://127.0.0.1:11434"
 MAX_RESPONSE_BYTES = 65536
+# Ollama's default can be smaller than a full interview, and it drops the excess silently.
+CONTEXT_TOKENS = 8192
 
 
 @dataclass(frozen=True)
@@ -39,6 +41,7 @@ class LanguageModel:
                 "options": {
                     "temperature": temperature + self.variation,
                     "num_predict": max_tokens,
+                    "num_ctx": CONTEXT_TOKENS,
                 },
                 "messages": [
                     {"role": "system", "content": system},

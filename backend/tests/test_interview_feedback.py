@@ -3,242 +3,106 @@ from typing import Any
 
 import pytest
 
-from app.core.errors import ApplicationError
 from app.modules.interview import feedback, llm
 
 MODEL = llm.LanguageModel("model")
+FULL = [
+    {"stage": "introduction", "question": "Who are you?", "answer": "A backend engineer."},
+    {"stage": "project", "question": "What did you build?", "answer": "An order service."},
+    {"stage": "technical", "question": "What is an index?", "answer": "A sorted copy of keys."},
+    {"stage": "final", "question": feedback.DSA_QUESTION, "answer": "Use a hash map."},
+]
 
 
-@pytest.fixture
-def per_category(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Make the batch pass unusable so categories are scored one at a time."""
+def model_says(monkeypatch: pytest.MonkeyPatch, decide: Any) -> list[dict[str, Any]]:
+    """Answer every check with decide(criterion, prompt), and record what was asked."""
+    asked: list[dict[str, Any]] = []
 
-    def invalid(*_args: Any) -> None:
-        raise ApplicationError("INTERVIEW_LLM_INVALID_OUTPUT")
+    def chat(self: Any, system: str, data: Any, schema: Any, temperature: float, _n: int) -> str:
+        asked.append({**data, "temperature": temperature + self.variation})
+        if "check" in data:
+            return json.dumps({"result": "yes" if decide(data["check"], system) else "no"})
+        return json.dumps({key: decide(text, system) for key, text in data["checks"].items()})
 
-    monkeypatch.setattr(feedback, "assess_all", invalid)
-
-
-def test_reference_matching_is_exact_and_handles_spoken_acknowledgement() -> None:
-    bank = feedback.references()
-    question = "What is a database index, and what are its trade-offs?"
-    assert feedback.matching_reference("Thank you for sharing. " + question, bank)
-    assert feedback.matching_reference(question + " And joins?", bank) is None
-    assert feedback.matching_reference(feedback.DSA_QUESTION, bank) == feedback.DSA_REFERENCE
-    assert (
-        feedback.matching_reference("For our final round: " + feedback.DSA_QUESTION, bank)
-        == feedback.DSA_REFERENCE
-    )
+    monkeypatch.setattr(llm.LanguageModel, "chat", chat)
+    return asked
 
 
-def test_answered_categories_receive_scores_and_readiness_summary(
-    monkeypatch: pytest.MonkeyPatch,
-    per_category: None,
-) -> None:
-    monkeypatch.setattr(
-        feedback,
-        "assess_category",
-        lambda label, turns, model: feedback.Assessment(
-            score=8,
-            evidence=turns[0]["answer"][:20],
-            recommendation="Explain latency and memory trade-offs.",
-        ),
-    )
-    history = [
-        {
-            "stage": "introduction",
-            "question": "Could you introduce yourself?",
-            "answer": "I am a backend engineer building APIs.",
-        },
-        {
-            "stage": "project",
-            "question": "Describe your project?",
-            "answer": "I built a FastAPI and PostgreSQL service.",
-        },
-        {
-            "stage": "technical",
-            "question": "What is a database index, and what are its trade-offs?",
-            "answer": "Indexes speed reads using B-trees while slowing writes.",
-        },
-        {
-            "stage": "final",
-            "question": feedback.DSA_QUESTION,
-            "answer": "Use a hash map for O(n) time and O(n) space.",
-        },
-    ]
-    result = feedback.evaluate("Backend Developer", history, MODEL)
-    by_key = {item["key"]: item for item in result["categories"]}
-    assert by_key["introduction"]["score"] == 8
-    assert by_key["project"]["score"] == 8
-    assert by_key["technical"]["score"] == 8
-    assert by_key["final"]["score"] == 8
-    assert by_key["communication"]["score"] == 8
-    assert by_key["technical"]["basis"] == "Draft reference matched"
-    assert by_key["final"]["basis"] == "Draft reference matched"
-    assert result["readiness"]["overall_score"] == 8.0
-    assert result["readiness"]["overall_percent"] == 80
+def by_key(result: dict[str, Any]) -> dict[str, Any]:
+    return {item["key"]: item for item in result["categories"]}
+
+
+def test_a_complete_strong_interview_is_ready(monkeypatch: pytest.MonkeyPatch) -> None:
+    asked = model_says(monkeypatch, lambda *_: True)
+    result = feedback.evaluate("Backend Developer", FULL, MODEL)
+    assert [item["score"] for item in result["categories"]] == [9, 9, 9, 9]
     assert result["readiness"]["level"] == "Interview-ready"
     assert result["readiness"]["rounds_completed"] == 4
+    assert {item["temperature"] for item in asked} == {0.0}
 
 
-def test_categories_without_relevant_answers_are_unscored(
-    monkeypatch: pytest.MonkeyPatch,
-    per_category: None,
+def test_missing_points_lower_the_score_and_become_advice(monkeypatch: pytest.MonkeyPatch) -> None:
+    model_says(monkeypatch, lambda check, _: "trade-off" not in check and "tested" not in check)
+    result = by_key(feedback.evaluate("Backend Developer", FULL, MODEL))
+    assert result["project"]["score"] == 7
+    assert result["project"]["recommendation"].startswith("Describe how you tested")
+    assert {"label": "Costs and limits", "met": False} in result["technical"]["checks"]
+
+
+@pytest.mark.parametrize("doubter", ["against a list", "one fact"])
+@pytest.mark.parametrize("with_examples", [True, False])
+def test_every_way_of_asking_must_agree(
+    monkeypatch: pytest.MonkeyPatch, doubter: str, with_examples: bool
 ) -> None:
-    monkeypatch.setattr(
-        feedback,
-        "assess_category",
-        lambda *args: feedback.Assessment(
-            score=6, evidence="I built APIs", recommendation="Add a concrete example."
-        ),
-    )
-    result = feedback.evaluate(
-        "Backend Developer",
-        [{"stage": "introduction", "question": "Tell me?", "answer": "I built APIs"}],
-        MODEL,
-    )
-    by_key = {x["key"]: x for x in result["categories"]}
-    assert by_key["introduction"]["score"] == 6
-    assert by_key["communication"]["score"] == 6
-    assert by_key["project"]["score"] is None
-    assert by_key["technical"]["score"] is None
-    assert by_key["final"]["score"] is None
+    def decide(_check: str, system: str) -> bool:
+        return not (doubter in system and ("Example." in system) == with_examples)
+
+    model_says(monkeypatch, decide)
+    result = feedback.evaluate("Backend Developer", FULL, MODEL)
+    assert [item["score"] for item in result["categories"]] == [1, 1, 1, 1]
+    assert result["readiness"]["level"] == "Needs practice"
+
+
+def test_only_unanswered_rounds_are_left_unscored(monkeypatch: pytest.MonkeyPatch) -> None:
+    model_says(monkeypatch, lambda *_: False)
+    turns = [{**FULL[2], "answer": "I don't know."}, {**FULL[1], "answer": " "}]
+    result = feedback.evaluate("Backend Developer", turns, MODEL)
+    assert by_key(result)["technical"]["score"] == 1
+    assert by_key(result)["project"]["score"] is None
     assert result["readiness"]["level"] == "Partial session"
-    assert result["readiness"]["rounds_completed"] == 1
 
 
-def test_evaluate_uses_single_batch_ollama_call_and_grounds_evidence(
+def test_the_final_round_uses_checks_for_its_type(monkeypatch: pytest.MonkeyPatch) -> None:
+    model_says(monkeypatch, lambda *_: True)
+    other = [{**FULL[3], "question": "How would you check a model can be trusted?"}]
+    for turns, label in ((FULL, "Time complexity"), (other, "Risks and limits")):
+        checks = by_key(feedback.evaluate("Role", turns, MODEL))["final"]["checks"]
+        assert label in {check["label"] for check in checks}
+
+
+def test_unusable_replies_are_retried_differently_then_left_unscored(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    calls = 0
+    temperatures: list[float] = []
 
-    class Response:
-        def __enter__(self) -> "Response":
-            return self
+    def chat(self: Any, _system: str, _data: Any, _schema: Any, heat: float, _n: int) -> str:
+        temperatures.append(heat + self.variation)
+        return '{"check_1": "perhaps"}'
 
-        def __exit__(self, *args: Any) -> None:
-            pass
-
-        def read(self, size: int) -> bytes:
-            payload = {
-                "introduction": {
-                    "score": 8,
-                    "evidence": "paraphrased intro",
-                    "recommendation": "Highlight backend scale numbers.",
-                },
-                "communication": {
-                    "score": 7,
-                    "evidence": "building FastAPI services",
-                    "recommendation": "Keep answers structured around trade-offs.",
-                },
-            }
-            return json.dumps({"message": {"content": json.dumps(payload)}}).encode()
-
-    class Opener:
-        def open(self, *args: Any, **kwargs: Any) -> Response:
-            nonlocal calls
-            calls += 1
-            return Response()
-
-    monkeypatch.setattr(llm.urllib.request, "build_opener", lambda *args: Opener())
-    history = [
-        {
-            "stage": "introduction",
-            "question": "Could you introduce yourself?",
-            "answer": "I enjoy building FastAPI services and distributed APIs.",
-        }
-    ]
-    result = feedback.evaluate("Backend Developer", history, MODEL)
-    assert calls == 1
-    by_key = {item["key"]: item for item in result["categories"]}
-    assert by_key["introduction"]["score"] == 8
-    assert (
-        by_key["introduction"]["evidence"]
-        == "I enjoy building FastAPI services and distributed APIs"
-    )
-    assert by_key["communication"]["score"] == 7
-    assert by_key["communication"]["evidence"] == "building FastAPI services"
+    monkeypatch.setattr(llm.LanguageModel, "chat", chat)
+    result = by_key(feedback.evaluate("Role", FULL[:1], MODEL))["introduction"]
+    assert temperatures == [0.0, 0.2, 0.4]
+    assert result["score"] is None and "Try scoring again" in result["recommendation"]
 
 
-def test_evidence_must_come_from_the_candidate_answer(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    values = iter(
-        [
-            {
-                "score": 8,
-                "evidence": "invented claim",
-                "recommendation": "Describe a design choice.",
-            },
-            {
-                "score": 6,
-                "evidence": "built an API",
-                "recommendation": "Describe a design choice.",
-            },
-        ]
-    )
-
-    class Response:
-        def __enter__(self) -> "Response":
-            return self
-
-        def __exit__(self, *args: Any) -> None:
-            pass
-
-        def read(self, size: int) -> bytes:
-            return json.dumps({"message": {"content": json.dumps(next(values))}}).encode()
-
-    class Opener:
-        def open(self, *args: Any, **kwargs: Any) -> Response:
-            return Response()
-
-    monkeypatch.setattr(llm.urllib.request, "build_opener", lambda *args: Opener())
-    result = feedback.assess_category(
-        "Self-introduction",
-        [{"question": "Tell me?", "answer": "I built an API."}],
-        MODEL,
-    )
-    assert result.score == 6
-    assert result.evidence == "built an API"
-
-
-def test_bad_evidence_after_retries_is_rejected(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    class Response:
-        def __enter__(self) -> "Response":
-            return self
-
-        def __exit__(self, *args: Any) -> None:
-            pass
-
-        def read(self, size: int) -> bytes:
-            return json.dumps(
-                {
-                    "message": {
-                        "content": json.dumps(
-                            {
-                                "score": 9,
-                                "evidence": "invented",
-                                "recommendation": "Practice more examples.",
-                            }
-                        )
-                    }
-                }
-            ).encode()
-
-    class Opener:
-        def open(self, *args: Any, **kwargs: Any) -> Response:
-            return Response()
-
-    monkeypatch.setattr(llm.urllib.request, "build_opener", lambda *args: Opener())
-    with pytest.raises(ApplicationError) as error:
-        feedback.assess_category(
-            "Technical concepts",
-            [{"question": "Explain?", "answer": "A real answer"}],
-            MODEL,
-        )
-    assert error.value.code == "INTERVIEW_LLM_INVALID_OUTPUT"
+def test_whole_answers_are_read_within_one_shared_limit(monkeypatch: pytest.MonkeyPatch) -> None:
+    asked = model_says(monkeypatch, lambda *_: True)
+    spoken = "word " * 700 + "then I moved the work to a queue"
+    feedback.evaluate("Role", [{**FULL[1], "answer": spoken}] * 2, MODEL)
+    assert all(item["answer"].count("to a queue") == 2 for item in asked)
+    asked.clear()
+    feedback.evaluate("Role", [{**FULL[1], "answer": "x" * 4000}] * 8, MODEL)
+    assert all(len(item["answer"]) <= feedback.ANSWER_BUDGET + 8 for item in asked)
 
 
 def test_transcription_forwards_bounded_hints(settings, probes, monkeypatch):

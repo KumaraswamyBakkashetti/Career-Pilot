@@ -67,6 +67,8 @@ export type StructuredFeedback = {
     score: number | null;
     evidence: string;
     recommendation: string;
+    /** Missing in results saved before checklists were added. */
+    checks?: { label: string; met: boolean }[];
   }[];
   readiness?: PracticeReadiness;
   role?: string;

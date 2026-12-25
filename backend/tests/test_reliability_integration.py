@@ -129,7 +129,7 @@ def test_interview_and_background_feedback_end_to_end(
         structured, "ask_model", lambda _system, data, _model: f"Discuss {data['stage']}?"
     )
     monkeypatch.setattr(
-        feedback, "evaluate", lambda role, turns, _model: {"role": role, "turns": len(turns)}
+        feedback, "evaluate", lambda role, turns, *_: {"role": role, "turns": len(turns)}
     )
     with TestClient(create_app(own_database)) as client:
         owner = authorization(register(client, f"{uuid4().hex}@example.test", "Owner"))
