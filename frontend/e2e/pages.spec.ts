@@ -39,10 +39,13 @@ test("workspace pages are accessible", async ({ page }) => {
   await expectAccessible(page, "delete dialog");
   await page.getByRole("button", { name: "Cancel" }).click();
   await page.getByRole("tab", { name: /Skills/ }).click();
-  await page
-    .getByRole("button", { name: "Confirm", exact: true })
-    .first()
-    .click();
+  const unknown = page
+    .getByRole("listitem")
+    .filter({ has: page.getByLabel(/Which skill is/) });
+  const confirm = unknown.getByRole("button", { name: "Confirm", exact: true });
+  await expect(confirm).toBeDisabled();
+  await page.getByLabel(/Which skill is/).selectOption({ label: "Python" });
+  await confirm.click();
   await expect(page.getByText("Confirmed (1)")).toBeVisible();
   await expectAccessible(page, "profile, skills");
   await page.getByRole("tab", { name: "Role fit" }).click();
@@ -63,7 +66,7 @@ test("workspace pages are accessible", async ({ page }) => {
 test("interview pages are accessible", async ({ page }) => {
   await signedIn(page, { resume: true });
   await page.goto("/#history");
-  await expect(page.getByText(/No saved interviews/)).toBeVisible();
+  await expect(page.getByText("No interviews yet")).toBeVisible();
   await expectAccessible(page, "history, empty");
 
   await page.goto("/#interview");

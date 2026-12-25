@@ -1,0 +1,194 @@
+/* Before an interview starts. */
+.iv-setup-intro {
+  margin-bottom: 28px;
+}
+.iv-setup-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+.iv-resume {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 20px;
+  border-color: var(--cp-border-mint);
+}
+.iv-context {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+}
+.iv-context dt {
+  font-size: 13px;
+}
+.iv-context dd {
+  margin: 0;
+  color: var(--cp-text-light);
+  font-size: 18px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.iv-outline {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin: 20px 0;
+  padding: 18px 0;
+  border-block: 1px solid var(--cp-border-dark);
+  list-style: none;
+  counter-reset: round;
+}
+.iv-outline li {
+  display: grid;
+  grid-template-columns: 28px 1fr;
+  align-content: start;
+  counter-increment: round;
+}
+.iv-outline li::before {
+  content: counter(round);
+  grid-row: span 2;
+  color: var(--cp-mint-300);
+  font: 600 18px/1.2 var(--cp-font-sans);
+}
+.iv-checks {
+  display: grid;
+  gap: 4px;
+  margin: 0 0 20px;
+  padding: 0;
+  list-style: none;
+}
+.iv-checks li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+}
+.iv-checks li > div {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+.iv-check-dot {
+  width: 10px;
+  height: 10px;
+  flex: 0 0 10px;
+  border: 2px solid var(--cp-text-light-subtle);
+  border-radius: 50%;
+}
+.iv-checks .ready .iv-check-dot {
+  border-color: var(--cp-mint-400);
+  background: var(--cp-mint-400);
+}
+.iv-checks .problem .iv-check-dot {
+  border-color: var(--cp-amber-400);
+  background: var(--cp-amber-400);
+}
+.iv-checks .working .iv-check-dot {
+  animation: iv-blink 1.2s ease-in-out infinite;
+}
+.iv-meter {
+  width: 96px;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--cp-white) 12.2%, transparent);
+}
+.iv-meter i {
+  display: block;
+  height: 100%;
+  background: var(--cp-mint-400);
+  transform-origin: left;
+  transition: transform 100ms linear;
+}
+.iv-options {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+  padding: 18px 0 0;
+  border: 0;
+  border-top: 1px solid var(--cp-border-dark);
+}
+.iv-options legend {
+  float: left;
+  padding: 0;
+  color: var(--cp-text-light);
+  font-size: 16px;
+  font-weight: 600;
+}
+.iv-options label {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  cursor: pointer;
+}
+.iv-options label:has(:disabled) {
+  opacity: 0.55;
+  cursor: default;
+}
+.iv-options label > span {
+  display: grid;
+}
+.iv-options input,
+.iv-start input {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 18px;
+  margin: 3px 0 0;
+}
+.iv-skills {
+  margin-top: 16px;
+  font-size: 13px;
+}
+.iv-skills ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.iv-skills li {
+  padding: 3px 10px;
+  border: 1px solid var(--cp-border-mint);
+  border-radius: 99px;
+  color: var(--cp-text-light);
+}
+.iv-excerpt {
+  max-height: 180px;
+  margin-bottom: 14px !important;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.iv-start {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: center;
+  gap: 28px;
+}
+.iv-start .interview-confirm {
+  flex: 1;
+  align-items: flex-start;
+  margin: 0;
+  gap: 12px;
+  font-size: 14px;
+  line-height: 1.55;
+}
+.voice-studio .iv-start .iv-primary {
+  flex: none;
+  min-height: 50px;
+  padding-inline: 26px;
+}
+@media (max-width: 800px) {
+  .iv-setup-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .iv-start {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 18px;
+  }
+}

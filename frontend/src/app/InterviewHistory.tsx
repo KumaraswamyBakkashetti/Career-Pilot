@@ -7,15 +7,20 @@ import {
 } from "../api/interview";
 import { InterviewReflection } from "./InterviewReflection";
 import { STAGE_LABELS } from "./interviewRounds";
+import { StudioHeader } from "./studio/StudioHeader";
 import { ConfirmDialog } from "./ui/ConfirmDialog";
+import { TrashIcon } from "./ui/Icons";
+import "./interview-studio.css";
 import "./interview-history.css";
 
 export function InterviewHistory({
   token,
   onClose,
+  onPractice,
 }: {
   token: string;
   onClose: () => void;
+  onPractice: () => void;
 }) {
   const [sessions, setSessions] = useState<InterviewSession[]>([]);
   const [selected, setSelected] = useState<InterviewSession | null>(null);
@@ -86,58 +91,53 @@ export function InterviewHistory({
         }}
       />
     );
+  const scored = sessions
+    .map(overallScore)
+    .filter((score): score is number => score !== null);
   return (
-    <main className="history-screen">
-      <div className="history-wrap">
-        <button type="button" onClick={onClose}>
-          ← Back to dashboard
-        </button>
-        <p className="history-kicker">YOUR PRACTICE SPACE</p>
-        <h1>
-          Interview history<span>.</span>
-        </h1>
-        <p>
-          Revisit your conversations, including interviews you ended early.
-          Review and correct transcripts before requesting practice feedback.
-        </p>
-        {loading && <p role="status">Loading your interviews…</p>}
-        {error && <p role="alert">{error}</p>}
-        {!loading && !error && sessions.length === 0 && (
-          <p>
-            No saved interviews yet. Complete an answer in your next interview
-            to see it here.
-          </p>
-        )}
-        <div className="history-list">
-          {sessions.map((session) => (
-            <article key={session.session_id}>
-              <div>
-                <span>{new Date(session.updated_at).toLocaleString()}</span>
-                <h2>{session.role_name}</h2>
-                <p>
-                  {session.status === "completed"
-                    ? "Completed"
-                    : session.status === "ended_early"
-                      ? "Ended early"
-                      : "In progress or interrupted"}{" "}
-                  · {session.turns.length}{" "}
-                  {session.turns.length === 1 ? "answer" : "answers"}
-                </p>
-              </div>
-              <div>
-                <button type="button" onClick={() => setSelected(session)}>
-                  View results
-                </button>
-                <button
-                  type="button"
-                  className="history-delete"
-                  onClick={() => setToDelete(session)}
-                >
-                  Delete
-                </button>
-              </div>
-            </article>
-          ))}
+    <section
+      className="voice-studio structured-interview"
+      aria-labelledby="history-title"
+    >
+      <div className="iv-page">
+        <StudioHeader
+          title="Interview history"
+          closeLabel="Close interview history"
+          onClose={onClose}
+        />
+        <div className="iv-setup ih-page">
+          <h1 id="history-title">Your interviews</h1>
+          {scored.length > 0 && (
+            <p className="ih-summary">
+              Latest score <b>{scored[0]!.toFixed(1)}</b> · Best{" "}
+              <b>{Math.max(...scored).toFixed(1)}</b> · {scored.length} scored
+            </p>
+          )}
+          {loading && <p role="status">Loading your interviews…</p>}
+          {error && <p role="alert">{error}</p>}
+          {!loading && !error && sessions.length === 0 && (
+            <div className="iv-card ih-empty">
+              <h2>No interviews yet</h2>
+              <p>
+                Answer one question in a structured interview and it will be
+                saved here, even if you stop early.
+              </p>
+              <button type="button" className="iv-primary" onClick={onPractice}>
+                Start an interview
+              </button>
+            </div>
+          )}
+          <ul className="ih-list">
+            {sessions.map((session) => (
+              <HistoryItem
+                key={session.session_id}
+                session={session}
+                onOpen={() => setSelected(session)}
+                onContinue={onPractice}
+                onDelete={() => setToDelete(session)}
+              />
+            ))}
+          </ul>
         </div>
       </div>
       {toDelete && (
@@ -153,6 +153,91 @@ export function InterviewHistory({
           }}
         />
       )}
-    </main>
+    </section>
+  );
+}
+
+const overallScore = (session: InterviewSession) =>
+  session.feedback?.result?.readiness?.overall_score ?? null;
+
+const STATUS: Record<InterviewSession["status"], string> = {
+  completed: "Completed",
+  ended_early: "Ended early",
+  in_progress: "Not finished",
+};
+
+function HistoryItem({
+  session,
+  onOpen,
+  onContinue,
+  onDelete,
+}: {
+  session: InterviewSession;
+  onOpen: () => void;
+  onContinue: () => void;
+  onDelete: () => void;
+}) {
+  const score = overallScore(session);
+  const unfinished = session.status === "in_progress";
+  const when = new Date(session.updated_at).toLocaleString(undefined, {
+    dateStyle: "medium",
+    timeStyle: "short",
+  });
+  const subject = `${session.role_name}, ${when}`;
+  const count = session.turns.length;
+  return (
+    <li className="iv-card">
+      <p
+        className="ih-score"
+        aria-label={
+          score === null
+            ? "Not scored"
+            : `Overall score ${score.toFixed(1)} out of 10`
+        }
+      >
+        <strong>{score?.toFixed(1) ?? "–"}</strong>
+        <span>{score === null ? "Not scored" : "/ 10"}</span>
+      </p>
+      <div className="ih-about">
+        <h2>{session.role_name}</h2>
+        <p>{when}</p>
+        <p>
+          <span className={`ih-status ih-${session.status}`}>
+            {STATUS[session.status]}
+          </span>{" "}
+          {count} {count === 1 ? "answer" : "answers"}
+        </p>
+      </div>
+      <div className="ih-actions">
+        {unfinished && (
+          <button
+            type="button"
+            className="iv-primary"
+            aria-label={`Continue: ${subject}`}
+            onClick={onContinue}
+          >
+            Continue
+          </button>
+        )}
+        {count > 0 && (
+          <button
+            type="button"
+            className="iv-secondary"
+            aria-label={`View results: ${subject}`}
+            onClick={onOpen}
+          >
+            View results
+          </button>
+        )}
+        <button
+          type="button"
+          className="iv-icon-button"
+          aria-label={`Delete: ${subject}`}
+          onClick={onDelete}
+        >
+          <TrashIcon size={18} />
+        </button>
+      </div>
+    </li>
   );
 }

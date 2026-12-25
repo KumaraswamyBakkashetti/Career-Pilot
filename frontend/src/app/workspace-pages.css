@@ -46,16 +46,11 @@
 .student-dashboard .privacy-note {
   margin: 16px 0;
   padding: 12px 15px;
-  border: 1px solid #d7eee3;
+  border: 1px solid var(--cp-border-soft);
   border-radius: 8px;
   background: var(--cp-mint-soft);
   color: var(--cp-text-dark-subtle);
   font-size: 13px;
-}
-.profile-setup-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px;
 }
 .profile-card {
   min-width: 0;
@@ -63,7 +58,7 @@
   border: 1px solid var(--cp-ivory-200);
   border-radius: 11px;
   background: var(--cp-white);
-  box-shadow: 0 7px 20px #111a3508;
+  box-shadow: 0 7px 20px color-mix(in srgb, var(--cp-ink-850) 3.1%, transparent);
 }
 .profile-role-card {
   background: var(--cp-indigo-soft);
@@ -87,7 +82,7 @@
 }
 .profile-interests {
   margin-top: 18px;
-  border-top: 1px solid #dfddf4;
+  border-top: 1px solid var(--cp-border-soft);
   padding-top: 14px;
   color: var(--cp-text-dark-subtle);
   font-size: 13px;
@@ -116,22 +111,15 @@
 .profile-primary select {
   min-height: 40px;
   padding: 8px;
-  border: 1px solid #d9dde6;
+  border: 1px solid var(--cp-border-soft);
   border-radius: 7px;
-  background: white;
+  background: var(--cp-white);
 }
 .student-dashboard .profile-interests button {
   border: 0;
   background: var(--cp-indigo-500);
-  color: white;
+  color: var(--cp-white);
   border-radius: 7px;
-}
-.profile-card-kicker {
-  margin: 0 0 7px;
-  color: var(--cp-text-dark-subtle);
-  font-size: 12px;
-  font-weight: 800;
-  letter-spacing: 1.25px;
 }
 .student-dashboard .profile-card h3,
 .student-dashboard .review h3,
@@ -141,7 +129,7 @@
   letter-spacing: -0.3px;
   margin: 0 0 8px;
 }
-.profile-card > p:not(.profile-card-kicker),
+.profile-card > p,
 .profile-review-intro {
   margin: 0;
   color: var(--cp-text-dark-subtle);
@@ -163,12 +151,19 @@
 }
 .student-dashboard .upload-row input,
 .student-dashboard .target-row select,
+.review-actions label {
+  display: grid;
+  flex-basis: 100%;
+  gap: 6px;
+  color: var(--cp-text-dark-muted);
+  font-size: 13px;
+}
 .student-dashboard .review-actions select {
   width: 100%;
   max-width: 100%;
   min-height: 41px;
   padding: 9px;
-  border: 1px solid #d9dde6;
+  border: 1px solid var(--cp-border-soft);
   border-radius: 7px;
   background: var(--cp-white);
   color: var(--cp-text-dark-muted);
@@ -214,7 +209,7 @@
   gap: 13px;
   margin-top: 16px;
   padding: 20px 22px;
-  border: 1px dashed #d9dce8;
+  border: 1px dashed var(--cp-border-soft);
   border-radius: 10px;
   background: var(--cp-white);
 }
@@ -262,7 +257,7 @@
   place-items: center;
   padding: 7px;
   border-radius: 7px;
-  border: 1px solid rgba(190, 18, 60, 0.2);
+  border: 1px solid color-mix(in srgb, var(--cp-rose-600) 20%, transparent);
   background: var(--cp-ivory-100);
   color: var(--cp-rose-600);
 }
@@ -338,7 +333,7 @@
   color: var(--cp-mint-600);
 }
 .pill-partial {
-  background: #fef3c7;
+  background: var(--cp-amber-soft);
   color: var(--cp-amber-600);
 }
 .pill-unverified {
@@ -354,7 +349,7 @@
   margin-bottom: 18px;
 }
 .gap-coverage-bar .bar-supported {
-  background: linear-gradient(90deg, #10b981, #34d399);
+  background: linear-gradient(90deg, var(--cp-mint-600), var(--cp-mint-400));
   transition: width 450ms var(--cp-ease-spring);
 }
 .gap-coverage-bar .bar-partial {
@@ -386,11 +381,11 @@
   font: 600 25px var(--cp-font-display);
 }
 .auth-diagnostics .brand-dot {
-  background: #83e8b8;
+  background: var(--cp-mint-400);
 }
 .auth-diagnostics .phase-tag {
   color: var(--cp-text-dark-subtle);
-  border-color: #e1dff3;
+  border-color: var(--cp-border-soft);
   border-radius: 6px;
 }
 .auth-diagnostics main > .eyebrow {
@@ -410,7 +405,7 @@
 .auth-diagnostics .status-panel {
   background: var(--cp-white);
   border-color: var(--cp-ivory-200);
-  box-shadow: 0 7px 22px #111a3508;
+  box-shadow: 0 7px 22px color-mix(in srgb, var(--cp-ink-850) 3.1%, transparent);
 }
 .auth-diagnostics .panel-header h2 {
   color: var(--cp-text-dark);
@@ -420,7 +415,7 @@
   color: var(--cp-text-dark-subtle);
 }
 .auth-diagnostics .panel-header button {
-  color: white;
+  color: var(--cp-white);
   background: var(--cp-indigo-500);
   border: 0;
   border-radius: 7px;
@@ -452,9 +447,6 @@
   color: var(--cp-text-dark-subtle);
 }
 @media (max-width: 700px) {
-  .profile-setup-grid {
-    grid-template-columns: 1fr;
-  }
   .profile-overview {
     padding: 21px;
   }

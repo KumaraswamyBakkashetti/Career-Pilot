@@ -11,7 +11,6 @@ import { ReferenceFeedback } from "./ReferenceFeedback";
 import { ConfirmDialog } from "./ui/ConfirmDialog";
 import { CheckCircleIcon, CloseIcon } from "./ui/Icons";
 import "./interview-studio.css";
-import "./structured-interview.css";
 import "./interview-results.css";
 
 export type ReflectionTurn = {
@@ -59,12 +58,11 @@ function Scores({ feedback }: { feedback: StructuredFeedback }) {
           <div>
             <h2>{readiness.level}</h2>
             <p>{readiness.summary}</p>
-            <p className="ir-meta">
-              {readiness.rounds_completed} of {readiness.total_rounds} rounds
-              answered
-              {readiness.focus_areas.length > 0 &&
-                ` · Work on first: ${readiness.focus_areas.slice(0, 2).join(", ")}`}
-            </p>
+            {readiness.focus_areas.length > 0 && (
+              <p className="ir-meta">
+                Work on first: {readiness.focus_areas.slice(0, 2).join(", ")}
+              </p>
+            )}
           </div>
         </div>
       )}

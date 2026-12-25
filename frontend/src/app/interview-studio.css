@@ -1,33 +1,4 @@
-.interview-launch {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 24px;
-  margin-top: 32px;
-  padding: 25px;
-  background: var(--cp-indigo-soft);
-  border: 1px solid #d9dffc;
-  border-radius: 12px;
-}
-.interview-launch h3 {
-  margin: 0 0 8px;
-  color: var(--cp-text-dark);
-  font: 600 22px var(--cp-font-display);
-}
-.interview-launch p:not(.eyebrow) {
-  margin: 0;
-  color: var(--cp-text-dark-muted);
-  font-size: 15px;
-}
-.interview-launch button {
-  background: var(--cp-indigo-500);
-  color: white;
-  border: 0;
-  padding: 14px 18px;
-}
-.interview-launch button:hover {
-  background: #3028bd;
-}
+/* The frame, buttons and cards shared by every interview screen. */
 .voice-studio {
   position: fixed;
   inset: 0;
@@ -36,6 +7,7 @@
   overflow: auto;
   background: var(--cp-ink-900);
   color: var(--cp-text-light);
+  color-scheme: dark;
   font-family: var(--cp-font-sans);
   text-align: left;
 }
@@ -51,7 +23,7 @@
 .voice-studio select,
 .voice-studio textarea {
   width: 100%;
-  border: 1px solid #858fb043;
+  border: 1px solid color-mix(in srgb, var(--cp-slate-400) 26.3%, transparent);
   border-radius: 8px;
   background: var(--cp-ink-800);
   color: var(--cp-text-light);
@@ -74,20 +46,226 @@
   font-size: 14px;
 }
 .voice-studio .interview-recorder button:hover {
-  background: #c7ffe5;
+  background: var(--cp-mint-200);
 }
 .voice-studio .interview-recorder span {
   color: var(--cp-text-light-muted);
 }
 .voice-studio [role="alert"] {
-  color: #ffb4bd;
+  color: var(--cp-rose-300);
 }
 @media (max-width: 800px) {
   .voice-studio {
     display: block;
   }
-  .interview-launch {
-    align-items: flex-start;
-    flex-direction: column;
+}
+.iv-page {
+  flex: 1;
+  align-self: flex-start;
+  min-width: 0;
+  min-height: 100%;
+  background: radial-gradient(
+    ellipse at 50% 0%,
+    var(--cp-ink-700) 0%,
+    var(--cp-ink-850) 55%,
+    var(--cp-ink-900) 100%
+  );
+}
+.iv-page p {
+  margin: 0;
+}
+.iv-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 60px;
+  padding: 8px 28px;
+  border-bottom: 1px solid var(--cp-border-dark);
+}
+.iv-header > :first-child {
+  flex: 1;
+  min-width: 0;
+  font-size: 15px;
+}
+.iv-header span {
+  margin-left: 12px;
+  color: var(--cp-text-light-muted);
+  font-size: 14px;
+}
+.voice-studio .iv-primary,
+.voice-studio .iv-secondary,
+.iv-actions .interview-recorder button {
+  min-height: 44px;
+  padding: 10px 20px;
+  border: 1px solid transparent;
+  border-radius: var(--cp-radius-sm);
+  font-size: 15px;
+  font-weight: 600;
+}
+.voice-studio .iv-primary {
+  background: var(--cp-mint-300);
+  color: var(--cp-ink-900);
+}
+.voice-studio .iv-primary:hover:not(:disabled) {
+  background: var(--cp-mint-200);
+}
+.voice-studio .iv-secondary {
+  border-color: color-mix(in srgb, var(--cp-indigo-soft) 25.1%, transparent);
+  background: transparent;
+  color: var(--cp-text-light);
+}
+.voice-studio .iv-secondary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--cp-white) 7.8%, transparent);
+}
+.voice-studio .iv-end {
+  min-height: 38px;
+  padding: 6px 14px;
+  font-size: 14px;
+}
+.voice-studio .iv-icon-button {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--cp-text-light-muted);
+}
+.voice-studio .iv-icon-button:hover {
+  background: color-mix(in srgb, var(--cp-white) 7.8%, transparent);
+}
+.voice-studio .iv-quiet {
+  min-height: 34px;
+  padding: 4px 12px;
+  border: 1px solid color-mix(in srgb, var(--cp-indigo-soft) 25.1%, transparent);
+  background: transparent;
+  color: var(--cp-text-light);
+  font-size: 13px;
+}
+.voice-studio .iv-quiet:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--cp-white) 7.8%, transparent);
+}
+.voice-studio .iv-link {
+  margin-top: 20px;
+  padding: 8px 0;
+  border: 0;
+  background: transparent;
+  color: var(--cp-text-light-muted);
+  font-size: 14px;
+}
+.voice-studio .iv-link:hover {
+  color: var(--cp-text-light);
+}
+.structured-interview button:disabled {
+  opacity: 0.5;
+}
+.voice-studio :focus-visible {
+  outline: 2px solid var(--cp-focus-dark);
+  outline-offset: 3px;
+}
+.iv-setup {
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: 36px 28px 56px;
+  color: var(--cp-text-light-muted);
+  font-size: 15px;
+  line-height: 1.6;
+}
+.iv-setup h2 {
+  margin: 0 0 8px;
+  color: var(--cp-text-light);
+  font: 400 clamp(32px, 4vw, 44px)/1.1 var(--cp-font-display);
+  letter-spacing: -1px;
+}
+.iv-setup h2 span {
+  color: var(--cp-mint-300);
+}
+.iv-setup small {
+  color: var(--cp-text-light-muted);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.iv-card,
+.iv-resume {
+  padding: 24px;
+  border: 1px solid var(--cp-border-dark);
+  border-radius: var(--cp-radius-lg);
+  background: color-mix(in srgb, var(--cp-ink-850) 72.2%, transparent);
+}
+.iv-card h3,
+.iv-details h4 {
+  margin: 0 0 14px;
+  color: var(--cp-text-light);
+  font: 600 16px var(--cp-font-sans);
+}
+.iv-details h4 {
+  margin: 18px 0 6px;
+  font-size: 14px;
+}
+.iv-resume strong,
+.iv-setup label strong,
+.iv-checks strong,
+.iv-outline strong {
+  color: var(--cp-text-light);
+  font-size: 15px;
+  font-weight: 600;
+}
+.iv-field {
+  display: grid;
+  gap: 6px;
+  margin-top: 16px;
+  color: var(--cp-text-light);
+  font-size: 14px;
+}
+.iv-field input {
+  width: 100%;
+  padding: 11px;
+  border: 1px solid color-mix(in srgb, var(--cp-slate-400) 40%, transparent);
+  border-radius: var(--cp-radius-sm);
+  background: var(--cp-ink-800);
+  color: var(--cp-text-light);
+  font: 15px var(--cp-font-sans);
+}
+.iv-field input::placeholder {
+  color: var(--cp-text-light-subtle);
+}
+.iv-details {
+  grid-column: 1 / -1;
+  padding: 16px 24px;
+}
+.iv-details summary {
+  color: var(--cp-text-light);
+  font-weight: 600;
+  cursor: pointer;
+}
+.iv-details > p {
+  max-width: 75ch;
+}
+.iv-note {
+  padding-top: 14px;
+  color: var(--cp-text-light-subtle);
+  font-size: 13px;
+  line-height: 1.5;
+}
+@keyframes iv-blink {
+  50% {
+    opacity: 0.55;
+  }
+}
+@media (max-width: 800px) {
+  .iv-header {
+    padding: 8px 16px;
+  }
+  .iv-header span {
+    display: block;
+    margin: 0;
+    font-size: 13px;
+  }
+  .iv-setup {
+    padding: 24px 16px 40px;
+  }
+  .iv-card {
+    padding: 20px;
   }
 }

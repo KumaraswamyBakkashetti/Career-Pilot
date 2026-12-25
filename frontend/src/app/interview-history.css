@@ -1,122 +1,81 @@
-.history-screen {
-  position: fixed;
-  inset: 0;
-  z-index: 105;
-  overflow: auto;
-  background:
-    radial-gradient(
-      circle at 80% 8%,
-      rgba(110, 245, 191, 0.08),
-      transparent 40%
-    ),
-    radial-gradient(
-      circle at 20% 20%,
-      rgba(124, 117, 255, 0.12),
-      transparent 45%
-    ),
-    var(--cp-ink-900);
+/* Saved interviews. Shares the frame and cards in interview-studio.css. */
+.ih-page {
+  max-width: 920px;
+}
+.ih-page h1 {
+  margin: 0 0 8px;
   color: var(--cp-text-light);
-  font-family: var(--cp-font-sans);
+  font: 400 clamp(32px, 4vw, 44px)/1.1 var(--cp-font-display);
+  letter-spacing: -1px;
 }
-.history-screen :focus-visible {
-  outline: 2px solid var(--cp-focus-dark);
-  outline-offset: 3px;
+.iv-setup.ih-page h2 {
+  margin: 0;
+  font: 600 18px/1.35 var(--cp-font-sans);
+  letter-spacing: 0;
 }
-.history-wrap {
-  max-width: 980px;
-  margin: auto;
-  padding: clamp(24px, 6vw, 72px);
-  animation: cp-rise 380ms var(--cp-ease-spring) both;
+.ih-page b {
+  color: var(--cp-text-light);
 }
-.history-screen button {
-  cursor: pointer;
-  border: 0;
-  border-radius: 9px;
-  padding: 11px 16px;
-  color: var(--cp-ink-900);
-  background: var(--cp-mint-400);
-  font-weight: 600;
-  transition:
-    transform 160ms var(--cp-ease-spring),
-    background-color 160ms ease;
+.ih-empty {
+  display: grid;
+  justify-items: start;
+  gap: 14px;
+  margin-top: 20px;
 }
-.history-screen button:hover:not(:disabled) {
-  transform: translateY(-1px);
-  background: var(--cp-mint-300);
-}
-.history-screen > div > button {
-  background: transparent;
-  color: var(--cp-text-light-muted);
-  padding: 0;
-}
-.history-kicker {
-  color: var(--cp-mint-400) !important;
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 1.8px;
-  margin-top: 44px;
-}
-.history-screen h1 {
-  font: 46px var(--cp-font-display);
-  margin: 10px 0 15px;
-}
-.history-screen h1 span {
-  color: var(--cp-mint-400);
-}
-.history-screen p {
-  color: var(--cp-text-light-muted);
-  line-height: 1.6;
-}
-.history-list {
+.ih-list {
   display: grid;
   gap: 12px;
-  margin-top: 28px;
+  margin: 24px 0 0;
+  padding: 0;
+  list-style: none;
 }
-.history-list article {
-  display: flex;
-  justify-content: space-between;
-  gap: 20px;
+.ih-list > li {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr) auto;
   align-items: center;
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid var(--cp-border-dark);
-  padding: 20px 22px;
-  border-radius: 14px;
-  animation: cp-rise 380ms var(--cp-ease-spring) both;
-  transition:
-    transform 180ms var(--cp-ease-spring),
-    border-color 180ms ease,
-    background-color 180ms ease;
+  gap: 20px;
+  padding: 18px 20px;
 }
-.history-list article:hover {
-  transform: translateY(-2px);
-  border-color: var(--cp-border-mint);
-  background: rgba(255, 255, 255, 0.06);
+.ih-score {
+  display: grid;
+  justify-items: center;
+  font-size: 13px;
+  text-align: center;
 }
-.history-list article h2 {
-  font: 23px var(--cp-font-display);
-  margin: 8px 0;
+.ih-score strong {
+  color: var(--cp-text-light);
+  font: 600 30px/1.1 var(--cp-font-sans);
 }
-.history-list article span,
-.history-list article p {
+.ih-about {
   font-size: 14px;
-  margin: 0;
-  color: var(--cp-text-light-muted);
 }
-.history-list article > div:last-child {
+.ih-status {
+  color: var(--cp-text-light);
+  font-weight: 600;
+}
+.ih-status::after {
+  content: " ·";
+}
+.ih-completed {
+  color: var(--cp-mint-300);
+}
+.ih-in_progress {
+  color: var(--cp-amber-400);
+}
+.ih-actions {
   display: flex;
+  align-items: center;
   gap: 8px;
 }
-.history-screen .history-delete {
-  background: transparent;
-  color: var(--cp-text-light-muted);
-  border: 1px solid #e3b7bd55;
-}
-@media (max-width: 600px) {
-  .history-list article {
-    align-items: flex-start;
-    flex-direction: column;
+@media (max-width: 700px) {
+  .ih-list > li {
+    grid-template-columns: 76px minmax(0, 1fr);
+    gap: 12px 16px;
   }
-  .history-screen h1 {
-    font-size: 36px;
+  .ih-actions {
+    grid-column: 1 / -1;
+  }
+  .ih-actions > :not(.iv-icon-button) {
+    flex: 1;
   }
 }

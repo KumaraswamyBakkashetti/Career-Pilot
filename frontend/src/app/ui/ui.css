@@ -39,7 +39,7 @@
   box-shadow: var(--cp-shadow-dark);
 }
 .ui-dialog::backdrop {
-  background: rgba(6, 9, 20, 0.6);
+  background: color-mix(in srgb, var(--cp-ink-950) 60%, transparent);
 }
 .ui-dialog h2 {
   margin: 0 0 8px;
@@ -102,7 +102,6 @@
   background: var(--cp-rose-600);
   filter: brightness(0.9);
 }
-
 .ui-field {
   display: grid;
   gap: 7px;
@@ -110,7 +109,6 @@
   font-size: 14px;
   font-weight: 600;
 }
-
 .ui-password {
   position: relative;
 }
@@ -156,7 +154,8 @@
   color: var(--cp-text-dark);
   font: 15px var(--cp-font-sans);
 }
-.ui-dialog .ui-form {
+.ui-dialog .ui-form,
+.profile-card .ui-form {
   margin-top: 20px;
 }
 .ui-form .ui-error,
@@ -173,7 +172,6 @@
   background: var(--cp-mint-soft);
   color: var(--cp-mint-600);
 }
-
 .screen-message {
   position: fixed;
   inset: 0;

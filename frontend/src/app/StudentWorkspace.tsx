@@ -131,6 +131,10 @@ function SignedInWorkspace({ onSignOut }: { onSignOut: () => void }) {
   const { profile } = records;
   const covered = screen === "interview" || screen === "history";
   const close = () => open(view);
+  const startInterview = () => {
+    setSinglePractice(false);
+    open("interview");
+  };
 
   useEffect(() => onSessionExpired(() => setExpired(true)), []);
 
@@ -184,10 +188,7 @@ function SignedInWorkspace({ onSignOut }: { onSignOut: () => void }) {
           onViewChange={open}
           onSignOut={onSignOut}
           onOpenInterviewHistory={() => open("history")}
-          onOpenInterview={() => {
-            setSinglePractice(false);
-            open("interview");
-          }}
+          onOpenInterview={startInterview}
         >
           <ProfilePage token={token} profile={profile} records={records} />
         </StudentDashboard>
@@ -202,7 +203,11 @@ function SignedInWorkspace({ onSignOut }: { onSignOut: () => void }) {
             }
           >
             {screen === "history" ? (
-              <InterviewHistory token={token} onClose={close} />
+              <InterviewHistory
+                token={token}
+                onClose={close}
+                onPractice={startInterview}
+              />
             ) : singlePractice ? (
               <InterviewPractice token={token} onClose={close} />
             ) : (

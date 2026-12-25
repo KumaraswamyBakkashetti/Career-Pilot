@@ -21,7 +21,12 @@
   padding: 38px clamp(35px, 5vw, 78px) 28px;
   color: var(--cp-text-light);
   background:
-    linear-gradient(180deg, #091025ee 0%, #0d1632eb 45%, #111f40cc 100%),
+    linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--cp-ink-900) 93.3%, transparent) 0%,
+      color-mix(in srgb, var(--cp-ink-850) 92.2%, transparent) 45%,
+      color-mix(in srgb, var(--cp-ink-800) 80%, transparent) 100%
+    ),
     url("../assets/dashboard-mountains.jpg") 69% center / cover;
 }
 .auth-story::before {
@@ -31,12 +36,12 @@
   background:
     radial-gradient(
       circle at 20% 28%,
-      rgba(110, 245, 191, 0.14),
+      color-mix(in srgb, var(--cp-mint-400) 14%, transparent),
       transparent 40%
     ),
     radial-gradient(
       circle at 82% 70%,
-      rgba(124, 117, 255, 0.18),
+      color-mix(in srgb, var(--cp-indigo-400) 18%, transparent),
       transparent 46%
     );
   animation: cp-aurora-drift 14s ease-in-out infinite;
@@ -49,12 +54,12 @@
   bottom: -230px;
   width: 600px;
   height: 600px;
-  border: 1px solid #bfc6f020;
+  border: 1px solid color-mix(in srgb, var(--cp-indigo-300) 12.5%, transparent);
   border-radius: 50%;
   box-shadow:
-    0 0 0 55px #ffffff08,
-    0 0 0 110px #ffffff06,
-    0 0 0 165px #ffffff05;
+    0 0 0 55px color-mix(in srgb, var(--cp-white) 3.1%, transparent),
+    0 0 0 110px color-mix(in srgb, var(--cp-white) 2.4%, transparent),
+    0 0 0 165px color-mix(in srgb, var(--cp-white) 2%, transparent);
   pointer-events: none;
 }
 .auth-brand,
@@ -124,7 +129,7 @@
   max-width: 420px;
   border-radius: var(--cp-radius-md);
   border: 1px solid var(--cp-border-dark);
-  background: rgba(255, 255, 255, 0.04);
+  background: color-mix(in srgb, var(--cp-white) 4%, transparent);
   backdrop-filter: blur(12px);
 }
 .auth-story-quote > span {
@@ -186,7 +191,7 @@
   height: 46px;
   display: grid;
   place-items: center;
-  border: 1px solid rgba(79, 70, 229, 0.22);
+  border: 1px solid color-mix(in srgb, var(--cp-indigo-500) 22%, transparent);
   border-radius: 14px;
   background: linear-gradient(
     145deg,
@@ -195,7 +200,8 @@
   );
   color: var(--cp-indigo-500);
   margin-bottom: 22px;
-  box-shadow: 0 8px 20px rgba(79, 70, 229, 0.1);
+  box-shadow: 0 8px 20px
+    color-mix(in srgb, var(--cp-indigo-500) 10%, transparent);
 }
 .auth-form-kicker {
   color: var(--cp-text-dark-subtle);
@@ -229,7 +235,7 @@
   width: 100%;
   min-height: 46px;
   padding: 12px 14px;
-  border: 1px solid rgba(17, 24, 53, 0.14);
+  border: 1px solid color-mix(in srgb, var(--cp-ink-850) 14%, transparent);
   border-radius: var(--cp-radius-sm);
   background: var(--cp-white);
   color: var(--cp-text-dark);
@@ -244,7 +250,8 @@
 .auth-form input:focus {
   outline: none;
   border-color: var(--cp-indigo-500);
-  box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.16);
+  box-shadow: 0 0 0 3px
+    color-mix(in srgb, var(--cp-indigo-500) 16%, transparent);
 }
 .auth-page .auth-submit {
   display: flex;
@@ -263,12 +270,18 @@
   color: var(--cp-white);
   font-size: 15px;
   font-weight: 600;
-  box-shadow: 0 8px 20px rgba(79, 70, 229, 0.25);
+  box-shadow: 0 8px 20px
+    color-mix(in srgb, var(--cp-indigo-500) 25%, transparent);
 }
 .auth-page .auth-submit:hover:not(:disabled) {
-  background: linear-gradient(135deg, var(--cp-indigo-600), #3730a3);
+  background: linear-gradient(
+    135deg,
+    var(--cp-indigo-600),
+    var(--cp-indigo-700)
+  );
   transform: translateY(-1px);
-  box-shadow: 0 12px 24px rgba(79, 70, 229, 0.32);
+  box-shadow: 0 12px 24px
+    color-mix(in srgb, var(--cp-indigo-500) 32%, transparent);
 }
 .auth-page .auth-submit span {
   display: inline-flex;
@@ -280,7 +293,7 @@
 .auth-error {
   margin: 0;
   padding: 10px 12px;
-  border: 1px solid #f0c8c7;
+  border: 1px solid var(--cp-rose-200);
   border-radius: 7px;
   background: var(--cp-rose-soft);
   color: var(--cp-rose-600);

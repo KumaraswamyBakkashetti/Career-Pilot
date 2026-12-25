@@ -76,15 +76,15 @@
     color 160ms ease;
 }
 .student-dashboard .dash-nav nav button:hover {
-  background: rgba(255, 255, 255, 0.06);
+  background: color-mix(in srgb, var(--cp-white) 6%, transparent);
   color: var(--cp-white);
   transform: translateX(2px);
 }
 .student-dashboard .dash-nav nav button.selected {
-  background: linear-gradient(135deg, #353f8a, var(--cp-ink-600));
-  border-color: rgba(137, 147, 220, 0.35);
+  background: linear-gradient(135deg, var(--cp-indigo-700), var(--cp-ink-600));
+  border-color: color-mix(in srgb, var(--cp-indigo-300) 35%, transparent);
   color: var(--cp-white);
-  box-shadow: 0 8px 20px rgba(7, 11, 30, 0.35);
+  box-shadow: 0 8px 20px color-mix(in srgb, var(--cp-ink-900) 35%, transparent);
 }
 .dash-nav nav button span {
   display: inline-flex;
@@ -99,10 +99,11 @@
   gap: 10px;
   border: 1px solid var(--cp-border-dark);
   border-radius: 12px;
-  background: rgba(255, 255, 255, 0.04);
+  background: color-mix(in srgb, var(--cp-white) 4%, transparent);
 }
 .dash-nav-goal > span {
-  color: var(--cp-text-light-subtle);
+  /* The lighter end of this card's gradient needs the stronger text colour. */
+  color: var(--cp-text-light-muted);
   font-size: 12px;
   font-weight: 700;
   letter-spacing: 1.1px;
@@ -195,9 +196,9 @@
     linear-gradient(
       90deg,
       var(--cp-ivory-50) 0%,
-      #faf8f4f2 32%,
-      #faf8f47a 58%,
-      #faf8f410 100%
+      color-mix(in srgb, var(--cp-ivory-50) 94.9%, transparent) 32%,
+      color-mix(in srgb, var(--cp-ivory-50) 47.8%, transparent) 58%,
+      color-mix(in srgb, var(--cp-ivory-50) 6.3%, transparent) 100%
     ),
     url("../assets/dashboard-mountains.jpg") center 51% / cover;
 }
@@ -206,7 +207,6 @@
   z-index: 1;
   max-width: 580px;
 }
-.dash-overline,
 .dash-section-title p,
 .dash-steps-heading p {
   margin: 0 0 12px;
@@ -214,10 +214,6 @@
   font-size: 12px;
   font-weight: 800;
   letter-spacing: 1.8px;
-}
-.dash-overline span {
-  color: var(--cp-indigo-600);
-  margin-left: 8px;
 }
 .student-dashboard .dash-hero h1 {
   margin: 0 0 13px;
@@ -242,7 +238,7 @@
   transform: rotate(-2deg);
   border-radius: 10px;
 }
-.dash-hero-content > p:not(.dash-overline) {
+.dash-hero-content > p {
   max-width: 450px;
   margin: 0;
   color: var(--cp-text-dark-muted);
@@ -263,7 +259,8 @@
   border-radius: 7px;
   padding: 13px 17px;
   font-size: 14px;
-  box-shadow: 0 5px 12px #3937ca25;
+  box-shadow: 0 5px 12px
+    color-mix(in srgb, var(--cp-indigo-600) 14.5%, transparent);
 }
 .student-dashboard .dash-primary:hover,
 .student-dashboard .dash-card-primary:hover {
@@ -275,32 +272,18 @@
   margin-left: 20px;
 }
 .student-dashboard .dash-secondary {
-  background: #ffffffad;
-  border: 1px solid #ccd0d8;
+  background: color-mix(in srgb, var(--cp-white) 67.8%, transparent);
+  border: 1px solid var(--cp-border-soft);
   color: var(--cp-text-dark);
   border-radius: 7px;
   padding: 13px 16px;
   font-size: 14px;
 }
-.dash-hero-caption {
-  position: absolute;
-  right: 35px;
-  bottom: 25px;
-  color: #ffffffd9;
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 1.4px;
-  text-shadow: 0 1px 8px var(--cp-ink-800);
-}
-.dash-hero-caption span {
-  color: var(--cp-mint-300);
-  margin-left: 8px;
-}
 .dash-alert {
   margin: 14px 0;
   padding: 12px 14px;
   background: var(--cp-amber-soft);
-  border: 1px solid #f0d4b6;
+  border: 1px solid var(--cp-amber-200);
   border-radius: 8px;
   color: var(--cp-amber-600);
   font-size: 14px;
@@ -360,7 +343,7 @@
 .dash-card:hover {
   transform: translateY(-3px);
   box-shadow: var(--cp-shadow-md);
-  border-color: rgba(79, 70, 229, 0.25);
+  border-color: color-mix(in srgb, var(--cp-indigo-500) 25%, transparent);
 }
 .dash-card-head {
   display: flex;
@@ -442,11 +425,11 @@
   background:
     radial-gradient(
       circle at 90% 10%,
-      rgba(110, 245, 191, 0.14),
+      color-mix(in srgb, var(--cp-mint-400) 14%, transparent),
       transparent 48%
     ),
     linear-gradient(155deg, var(--cp-ink-800), var(--cp-ink-850));
-  border-color: rgba(124, 117, 255, 0.3);
+  border-color: color-mix(in srgb, var(--cp-indigo-400) 30%, transparent);
   color: var(--cp-text-light);
 }
 .dash-practice .dash-card-head {
@@ -464,8 +447,8 @@
   align-items: center;
   margin: 16px 0;
   padding: 12px;
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(196, 207, 255, 0.14);
+  background: color-mix(in srgb, var(--cp-white) 6%, transparent);
+  border: 1px solid color-mix(in srgb, var(--cp-indigo-soft) 14%, transparent);
   border-radius: 10px;
 }
 .dash-mini-orb {
@@ -479,7 +462,7 @@
     var(--cp-mint-400) 45%,
     var(--cp-indigo-500) 95%
   );
-  box-shadow: 0 0 18px rgba(110, 245, 191, 0.55);
+  box-shadow: 0 0 18px color-mix(in srgb, var(--cp-mint-400) 55%, transparent);
   animation: cp-float 3s ease-in-out infinite;
 }
 .dash-practice-note div {
@@ -548,7 +531,7 @@
   gap: 3px;
 }
 .dash-evidence-stats strong {
-  font: 26px var(--cp-font-display);
+  font: 600 24px var(--cp-font-sans);
   color: var(--cp-text-dark);
 }
 .dash-evidence-bar {
@@ -632,23 +615,9 @@
   margin-left: auto;
   color: var(--cp-text-dark-subtle);
 }
-.dash-bottom {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  margin-top: 20px;
-  color: var(--cp-text-dark-subtle);
-  font-size: 13px;
-}
-.dash-bottom span:last-child {
-  letter-spacing: 1px;
-}
 .dash-inner {
   padding: 34px clamp(22px, 3.4vw, 52px);
   max-width: 1050px;
-}
-.dash-inner .dash-overline {
-  margin-top: 32px;
 }
 .student-dashboard .dash-inner h1 {
   margin: 0 0 10px;
@@ -676,9 +645,6 @@
   .dash-evidence {
     grid-column: 1 / -1;
     min-height: 200px;
-  }
-  .dash-hero-caption {
-    display: none;
   }
 }
 @media (max-width: 700px) {
@@ -725,7 +691,7 @@
     padding: 9px 12px;
   }
   .student-dashboard .dash-mobile-nav button:hover:not(:disabled) {
-    background: rgba(255, 255, 255, 0.08);
+    background: color-mix(in srgb, var(--cp-white) 8%, transparent);
     color: var(--cp-white);
   }
   .student-dashboard .dash-mobile-nav button[aria-current="page"] {
@@ -744,7 +710,7 @@
   .student-dashboard .dash-hero h1 {
     font-size: 41px;
   }
-  .dash-hero-content > p:not(.dash-overline) {
+  .dash-hero-content > p {
     max-width: 310px;
   }
   .dash-hero-actions {
@@ -767,9 +733,6 @@
   }
   .dash-step-list button + button {
     border-top: 1px solid var(--cp-ivory-200);
-  }
-  .dash-bottom span:last-child {
-    display: none;
   }
   .dash-inner {
     padding: 22px 18px;

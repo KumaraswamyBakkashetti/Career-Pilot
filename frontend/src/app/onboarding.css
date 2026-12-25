@@ -87,7 +87,7 @@
   place-items: center;
   flex: 0 0 30px;
   height: 30px;
-  border: 1px solid #b0bad04a;
+  border: 1px solid color-mix(in srgb, var(--cp-indigo-300) 29%, transparent);
   border-radius: 50%;
   font-size: 13px;
 }
@@ -182,12 +182,13 @@
 }
 .onboarding-roles label:hover {
   transform: translateY(-2px);
-  border-color: rgba(79, 70, 229, 0.35);
+  border-color: color-mix(in srgb, var(--cp-indigo-500) 35%, transparent);
 }
 .onboarding-roles label.selected {
   border-color: var(--cp-indigo-500);
   background: var(--cp-indigo-soft);
-  box-shadow: 0 8px 20px rgba(79, 70, 229, 0.12);
+  box-shadow: 0 8px 20px
+    color-mix(in srgb, var(--cp-indigo-500) 12%, transparent);
 }
 .onboarding-roles input {
   margin-top: 4px;
@@ -228,9 +229,9 @@
 .onboarding-field select {
   min-height: 43px;
   padding: 10px;
-  border: 1px solid #d8dce5;
+  border: 1px solid var(--cp-border-soft);
   border-radius: 7px;
-  background: white;
+  background: var(--cp-white);
   color: var(--cp-text-dark);
   font: 14px var(--cp-font-sans);
 }
@@ -312,7 +313,7 @@
   width: max-content;
   max-width: 100%;
   padding: 9px 11px;
-  border: 1px solid #d9d9ee;
+  border: 1px solid var(--cp-border-soft);
   border-radius: 7px;
   background: var(--cp-indigo-soft);
   color: var(--cp-indigo-600);
@@ -335,7 +336,7 @@
 .onboarding-message {
   padding: 12px;
   background: var(--cp-amber-soft);
-  border: 1px solid #f0d4b6;
+  border: 1px solid var(--cp-amber-200);
   border-radius: 8px;
   color: var(--cp-amber-600);
   font-size: 14px;

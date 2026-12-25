@@ -23,17 +23,27 @@
   --cp-indigo-500: #4f46e5;
   --cp-indigo-600: #4338ca;
   --cp-indigo-400: #7c75ff;
+  --cp-indigo-700: #3730a3;
+  --cp-indigo-300: #9c9ef0;
   --cp-indigo-soft: #eef0ff;
   --cp-mint-400: #6ef5bf;
   --cp-mint-300: #9ef9d4;
+  --cp-mint-200: #c7ffe5;
   --cp-mint-600: #12805c;
   --cp-mint-soft: #e6fbf1;
   --cp-amber-400: #fbbf24;
   --cp-amber-600: #8a4f0d;
+  --cp-amber-200: #f0d4b6;
   --cp-amber-soft: #fff4e0;
   --cp-rose-soft: #fff1f2;
+  --cp-rose-200: #f0c8c7;
+  --cp-rose-300: #ffb4bd;
   --cp-rose-400: #fb7185;
   --cp-rose-600: #be123c;
+
+  --cp-teal-600: #2f6f76;
+  --cp-teal-900: #1d343a;
+  --cp-slate-400: #7f8bae;
 
   /* Text Hierarchy (WCAG AA compliant) */
   --cp-text-dark: #10172f;
@@ -44,6 +54,7 @@
   --cp-text-light-subtle: #96a3c7;
 
   /* Borders & Glass */
+  --cp-border-soft: #d9dde6;
   --cp-border-field: rgba(17, 24, 53, 0.14);
   --cp-border-light: rgba(17, 24, 53, 0.09);
   --cp-border-dark: rgba(196, 207, 255, 0.14);
@@ -66,7 +77,6 @@
   --cp-ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
   --cp-ease-snappy: cubic-bezier(0.16, 1, 0.3, 1);
 }
-
 @keyframes cp-rise {
   from {
     opacity: 0;
@@ -77,7 +87,6 @@
     transform: translateY(0);
   }
 }
-
 @keyframes cp-fade-in {
   from {
     opacity: 0;
@@ -86,7 +95,6 @@
     opacity: 1;
   }
 }
-
 @keyframes cp-scale-in {
   from {
     opacity: 0;
@@ -97,7 +105,6 @@
     transform: scale(1);
   }
 }
-
 @keyframes cp-aurora-drift {
   0%,
   100% {
@@ -107,7 +114,6 @@
     transform: translate3d(2%, -3%, 0) scale(1.06);
   }
 }
-
 @keyframes cp-pulse-ring {
   0% {
     opacity: 0.55;
@@ -118,7 +124,6 @@
     transform: scale(1.52);
   }
 }
-
 @keyframes cp-float {
   0%,
   100% {
@@ -128,7 +133,6 @@
     transform: translateY(-4px);
   }
 }
-
 @keyframes cp-equalizer {
   0%,
   100% {
@@ -138,11 +142,11 @@
     transform: scaleY(1);
   }
 }
-
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
+    animation-delay: 0s !important;
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import type { Evidence } from "../../api/student";
 import { statusLabel } from "../statusLabel";
 import { Button } from "../ui/Button";
 import { SparkleIcon } from "../ui/Icons";
@@ -76,59 +77,78 @@ export function SkillsPanel({ records }: { records: StudentRecords }) {
       </div>
       <ul>
         {filteredEvidence.map((item) => (
-          <li key={item.evidence_id}>
-            <div>
-              <div className="review-item-title">
-                <strong>{item.skill_name ?? item.raw_text}</strong>
-                <span
-                  className={`evidence-pill ${item.verification_status.toLowerCase()}`}
-                >
-                  {evidenceLabel(item.verification_status)}
-                </span>
-              </div>
-              <small>Found in {statusLabel(item.section)}</small>
-              <p>{item.evidence_text}</p>
-            </div>
-            <div className="review-actions">
-              {item.verification_status !== "CONFIRMED" && (
-                <Button
-                  variant="secondary"
-                  disabled={busy}
-                  onClick={() => decide(item, "CONFIRM")}
-                >
-                  Confirm
-                </Button>
-              )}
-              {item.verification_status !== "REJECTED" && (
-                <Button
-                  variant="quiet"
-                  disabled={busy}
-                  onClick={() => decide(item, "REJECT")}
-                >
-                  Reject
-                </Button>
-              )}
-              {!item.skill_id && (
-                <select
-                  aria-label={`Correct ${item.raw_text}`}
-                  defaultValue=""
-                  onChange={(event) =>
-                    event.target.value &&
-                    decide(item, "CONFIRM", event.target.value)
-                  }
-                >
-                  <option value="">Match to a known skill…</option>
-                  {skills.map((skill) => (
-                    <option key={skill.id} value={skill.id}>
-                      {skill.name}
-                    </option>
-                  ))}
-                </select>
-              )}
-            </div>
-          </li>
+          <SkillRow
+            key={item.evidence_id}
+            item={item}
+            skills={skills}
+            busy={busy}
+            decide={decide}
+          />
         ))}
       </ul>
     </div>
+  );
+}
+
+function SkillRow({
+  item,
+  skills,
+  busy,
+  decide,
+}: { item: Evidence } & Pick<StudentRecords, "skills" | "busy" | "decide">) {
+  // Only skills the career data knows can be compared with a role, so others need a match first.
+  const [match, setMatch] = useState("");
+  const unknown = !item.skill_id;
+  return (
+    <li>
+      <div>
+        <div className="review-item-title">
+          <strong>{item.skill_name ?? item.raw_text}</strong>
+          <span
+            className={`evidence-pill ${item.verification_status.toLowerCase()}`}
+          >
+            {evidenceLabel(item.verification_status)}
+          </span>
+        </div>
+        <small>Found in {statusLabel(item.section)}</small>
+        <p>{item.evidence_text}</p>
+      </div>
+      <div className="review-actions">
+        {unknown && (
+          <label>
+            Which skill is “{item.raw_text}”?
+            <select
+              value={match}
+              onChange={(event) => setMatch(event.target.value)}
+            >
+              <option value="">Choose a skill…</option>
+              {skills.map((skill) => (
+                <option key={skill.id} value={skill.id}>
+                  {skill.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        {item.verification_status !== "CONFIRMED" && (
+          <Button
+            variant="secondary"
+            disabled={busy || (unknown && !match)}
+            onClick={() => decide(item, "CONFIRM", match || undefined)}
+          >
+            Confirm
+          </Button>
+        )}
+        {item.verification_status !== "REJECTED" && (
+          <Button
+            variant="quiet"
+            disabled={busy}
+            onClick={() => decide(item, "REJECT")}
+          >
+            Reject
+          </Button>
+        )}
+      </div>
+    </li>
   );
 }
