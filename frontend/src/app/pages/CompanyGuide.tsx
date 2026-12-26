@@ -20,6 +20,7 @@ const KINDS: [QuestionKind, string][] = [
   ["other", "Other questions"],
 ];
 const FEW_PAGES = 3;
+const FEW_QUESTIONS = 5;
 
 const siteOf = (url: string) => new URL(url).hostname.replace(/^www\./, "");
 const pagesText = (count: number) =>
@@ -132,7 +133,7 @@ export function CompanyGuide({
           Nothing here comes from {company}, and your interview can be
           different.
         </p>
-        {sources.length < FEW_PAGES && (
+        {(sources.length < FEW_PAGES || questions.length < FEW_QUESTIONS) && (
           <p className="pg-alert">
             {sources.length
               ? `Very little is written about interviews at ${company}, so treat this as a hint only.`

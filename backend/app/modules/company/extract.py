@@ -200,14 +200,15 @@ INSTRUCTION = re.compile(
 # A question of no known kind is kept only when it stands on its own and asks for knowledge.
 STANDS_ALONE = re.compile(
     r"(?:how (?:would you|do you|does|do|to)|what(?:'s| is| are| happens| does| do you)"
-    r"|when would you|why (?:do|does|is|are|would)|can you|have you|explain|describe|define|differentiate|walk"
-    r"|write|design|implement|given)\b(?! (?:it|this|that|they|these)\b)",
+    r"|when would you|why (?:do|does|is|are|would)|can you|have you|explain|describe|define"
+    r"|differentiate|walk|write|design|implement|given)\b(?! (?:it|this|that|they|these)\b)",
     re.I,
 )
-MARKER = re.compile(
-    r"^\s*(?:#{1,6}\s+|[-*+•]\s+|>\s+)*(?:\**\s*(?:q(?:uestion)?\s*)?\d{1,3}\s*[.):]\s+)?", re.I
+NUMBER = (
+    r"(?:q(?:uestion)?\s*)?\d{1,3}(?:\s*[.):]|(?:\.\d{1,2})+[.):]?)\s"  # "1.", "Q2:" or "3.1.5"
 )
-NUMBERED = re.compile(r"^\s*(?:[#*\-\s]*)(?:q(?:uestion)?\s*)?\d{1,3}\s*[.):]\s", re.I)
+MARKER = re.compile(rf"^\s*(?:#{{1,6}}\s+|[-*+•]\s+|>\s+)*(?:\**\s*{NUMBER}\s*)?", re.I)
+NUMBERED = re.compile(rf"^\s*(?:[#*\-\s]*){NUMBER}", re.I)
 IMAGE = re.compile(r"!\[[^\]]*\]\([^)]*\)")
 FIRST_LINK = re.compile(r"\[([^\]]{20,})\]\(")
 LINK = re.compile(r"!?\[([^\]]*)\]\([^)]*\)")
@@ -315,8 +316,8 @@ def questions_in(page: WebPage, company: str) -> list[FoundQuestion]:
         if not line.strip():
             continue
         heading = line.lstrip().startswith("#")
-        listed = heading or bool(re.match(r"\s*(?:[-*+•>\"“]|\d{1,3}\s*[.)])", line))
         numbered = bool(NUMBERED.match(line))
+        listed = heading or numbered or bool(re.match(r"\s*[-*+•>\"“]", line))
         if heading:
             answering = False
         elif answering and not numbered:

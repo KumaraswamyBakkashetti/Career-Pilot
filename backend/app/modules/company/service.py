@@ -31,7 +31,7 @@ from app.modules.student.service import StudentService
 COMPANY_JOB = "company_guide"
 NEW_SEARCHES_PER_DAY = 10
 # Increase it when the rules in extract.py improve, so saved guides are not used any more.
-RULES_VERSION = 2
+RULES_VERSION = 3
 KEPT = timedelta(days=30)
 KEPT_INCOMPLETE = timedelta(days=1)  # Some of the searches failed.
 QUEUED_FOR = timedelta(hours=1)

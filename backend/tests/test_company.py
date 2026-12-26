@@ -61,6 +61,8 @@ def test_clutter_from_real_pages_is_removed() -> None:
         "![](https://a.example/logo.png)+3215 days ago118 answers",
         r"* Design a payment webhook processor— system\_design— medium",
         "- How would you keep one large customer's queries from slowing down the others?",
+        "3.1.5 **How would you repair a nightly data pipeline?**",
+        "Q2: What is a mutex?",
         "- Is it coding only?",
         "- Did you know?",
         "- Where is Cloudflare located?",
@@ -76,6 +78,8 @@ def test_clutter_from_real_pages_is_removed() -> None:
             "technical",
             "How would you keep one large customer's queries from slowing down the others?",
         ),
+        ("other", "How would you repair a nightly data pipeline?"),
+        ("technical", "What is a mutex?"),
     ]
 
 
