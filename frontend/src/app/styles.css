@@ -277,14 +277,6 @@ button:disabled {
   font-weight: 600;
   color: var(--cp-text-light-muted);
 }
-.knowledge-panel select {
-  padding: 11px 13px;
-  border: 1px solid var(--cp-border-dark);
-  border-radius: var(--cp-radius-sm);
-  background: var(--cp-ink-800);
-  color: var(--cp-text-light);
-  font: inherit;
-}
 .knowledge-panel [role="alert"] {
   color: var(--cp-rose-300);
 }
@@ -372,23 +364,12 @@ button:disabled {
   background: var(--cp-ink-850);
   color: var(--cp-text-light);
 }
-.upload-row label,
 .target-row label {
   display: grid;
   gap: 6px;
   font-size: 14px;
   font-weight: 650;
 }
-.upload-row input,
-.target-row select,
-.review-actions select {
-  padding: 10px;
-  border: 1px solid var(--cp-border-dark);
-  border-radius: 5px;
-  background: var(--cp-ink-850);
-  font: inherit;
-}
-.upload-row,
 .target-row {
   display: flex;
   align-items: end;

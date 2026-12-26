@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { Entity } from "../api/knowledge";
 import { completeOnboarding, type Profile } from "../api/student";
 import { preparePhoto } from "./profilePhoto";
+import { FilePicker } from "./ui/FilePicker";
 
 export function RoleInterests({
   token,
@@ -85,28 +86,25 @@ export function RoleInterests({
           </select>
         </label>
       )}
-      <label className="profile-primary">
-        Profile photo (optional)
-        <input
-          type="file"
-          accept="image/jpeg,image/png,image/webp"
-          disabled={busy}
-          onChange={(event) => {
-            const file = event.target.files?.[0];
-            if (!file) return;
-            setBusy(true);
-            setError("");
-            void preparePhoto(file)
-              .then(setPhoto)
-              .catch(() =>
-                setError(
-                  "Choose a readable JPEG, PNG, or WebP image under 5 MB.",
-                ),
-              )
-              .finally(() => setBusy(false));
-          }}
-        />
-      </label>
+      <FilePicker
+        label="Profile photo (optional)"
+        hint="JPEG, PNG or WebP, up to 5 MB"
+        accept="image/jpeg,image/png,image/webp"
+        current={photo && "Photo ready"}
+        disabled={busy}
+        onFile={(file) => {
+          setBusy(true);
+          setError("");
+          void preparePhoto(file)
+            .then(setPhoto)
+            .catch(() =>
+              setError(
+                "Choose a readable JPEG, PNG, or WebP image under 5 MB.",
+              ),
+            )
+            .finally(() => setBusy(false));
+        }}
+      />
       {photo && (
         <button type="button" disabled={busy} onClick={() => setPhoto(null)}>
           Remove photo

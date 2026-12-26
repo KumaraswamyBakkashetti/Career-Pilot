@@ -1,0 +1,187 @@
+/* Every dropdown and file picker in the app. */
+select {
+  width: 100%;
+  min-width: 0;
+  min-height: 46px;
+  padding: 11px 42px 11px 14px;
+  border: 1px solid var(--cp-border-field);
+  border-radius: var(--cp-radius-sm);
+  background: var(--cp-ink-800) var(--cp-chevron) no-repeat right 14px center /
+    16px;
+  color: var(--cp-text-light);
+  font: 500 14px/1.45 var(--cp-font-sans);
+  text-overflow: ellipsis;
+  cursor: pointer;
+  appearance: none;
+  transition:
+    border-color 160ms ease,
+    background-color 160ms ease;
+}
+select:hover:not(:disabled) {
+  border-color: var(--cp-indigo-300);
+  background-color: var(--cp-ink-700);
+}
+select:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+option {
+  background: var(--cp-ink-850);
+  color: var(--cp-text-light);
+}
+/* Browsers that can style the open list. The others show their own list. */
+@supports (appearance: base-select) {
+  select,
+  ::picker(select) {
+    appearance: base-select;
+  }
+  select::picker-icon {
+    display: none;
+  }
+  select:open {
+    border-color: var(--cp-indigo-300);
+  }
+  ::picker(select) {
+    box-sizing: border-box;
+    width: anchor-size(width);
+    min-width: 200px;
+    max-height: 320px;
+    margin: 6px 0;
+    padding: 6px;
+    border: 1px solid var(--cp-border-field);
+    border-radius: var(--cp-radius-md);
+    background: var(--cp-ink-850);
+    box-shadow: var(--cp-shadow-md);
+  }
+  option {
+    align-items: center;
+    min-height: 44px;
+    padding: 10px 12px;
+    border-radius: var(--cp-radius-sm);
+    background: transparent;
+    font: 500 14px/1.45 var(--cp-font-sans);
+    white-space: normal;
+    cursor: pointer;
+  }
+  option:hover,
+  option:focus-visible {
+    outline: none;
+    background: var(--cp-ink-600);
+  }
+  option:checked {
+    background: var(--cp-indigo-soft);
+    font-weight: 650;
+  }
+  option:checked:is(:hover, :focus-visible) {
+    background: var(--cp-indigo-600);
+  }
+  option::checkmark {
+    order: 1;
+    margin-left: auto;
+    color: var(--cp-mint-300);
+  }
+}
+
+.ui-file {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-width: 0;
+  padding: 14px 16px;
+  border: 1.5px dashed var(--cp-border-field);
+  border-radius: var(--cp-radius-md);
+  background: var(--cp-ink-800);
+  color: var(--cp-text-light);
+  text-align: left;
+  transition:
+    border-color 160ms ease,
+    background-color 160ms ease;
+}
+.ui-file:hover:not(:has(:disabled)),
+.ui-file[data-over] {
+  border-color: var(--cp-indigo-300);
+  background: var(--cp-indigo-soft);
+}
+.ui-file[data-chosen] {
+  border-style: solid;
+}
+.ui-file:has(:focus-visible) {
+  outline: 2px solid var(--cp-focus-light);
+  outline-offset: 3px;
+}
+.ui-file:has(:disabled) {
+  opacity: 0.6;
+}
+.ui-file input[type="file"] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.ui-file input[type="file"]::file-selector-button {
+  cursor: pointer;
+}
+.ui-file input[type="file"]:disabled {
+  cursor: not-allowed;
+}
+.ui-file-icon {
+  display: grid;
+  flex: 0 0 42px;
+  place-items: center;
+  height: 42px;
+  border-radius: var(--cp-radius-sm);
+  background: var(--cp-indigo-soft);
+  color: var(--cp-indigo-300);
+}
+.ui-file[data-chosen] .ui-file-icon {
+  background: var(--cp-mint-soft);
+  color: var(--cp-mint-300);
+}
+.ui-file-text {
+  display: grid;
+  flex: 1 1 auto;
+  gap: 3px;
+  min-width: 0;
+}
+.ui-file-text strong {
+  color: var(--cp-text-light);
+  font-size: 14px;
+  font-weight: 600;
+}
+.ui-file-text small {
+  color: var(--cp-text-light-muted);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.ui-file-action {
+  flex: 0 0 auto;
+  padding: 9px 14px;
+  border-radius: var(--cp-radius-sm);
+  background: var(--cp-indigo-500);
+  color: var(--cp-white);
+  font-size: 13px;
+  font-weight: 600;
+}
+.ui-file[data-chosen] .ui-file-action {
+  background: var(--cp-ink-600);
+}
+@media (max-width: 480px) {
+  .ui-file {
+    flex-wrap: wrap;
+  }
+  .ui-file-text {
+    flex-basis: calc(100% - 60px);
+  }
+  .ui-file-action {
+    flex: 1 0 100%;
+    text-align: center;
+  }
+}

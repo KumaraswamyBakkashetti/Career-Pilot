@@ -50,12 +50,8 @@
   gap: 6px;
   margin: 12px 0;
 }
-.profile-primary select {
-  min-height: 40px;
-  padding: 8px;
-  border: 1px solid var(--cp-border-dark);
-  border-radius: 7px;
-  background: var(--cp-ink-850);
+.profile-interests .ui-file {
+  margin: 14px 0;
 }
 .student-dashboard .profile-interests button {
   border: 0;
@@ -77,39 +73,28 @@
   font-size: 13px;
   line-height: 1.6;
 }
-.student-dashboard .upload-row,
+.upload-row {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+  margin-top: 19px;
+}
 .student-dashboard .target-row {
   margin-top: 19px;
   gap: 12px;
   align-items: end;
 }
-.student-dashboard .upload-row label,
 .student-dashboard .target-row label {
   flex: 1 1 180px;
   min-width: 0;
   color: var(--cp-text-light-muted);
   font-size: 13px;
 }
-.student-dashboard .upload-row input,
-.student-dashboard .target-row select,
 .review-actions label {
   display: grid;
   flex-basis: 100%;
   gap: 6px;
   color: var(--cp-text-light-muted);
-  font-size: 13px;
-}
-.student-dashboard .review-actions select {
-  width: 100%;
-  max-width: 100%;
-  min-height: 41px;
-  padding: 9px;
-  border: 1px solid var(--cp-border-dark);
-  border-radius: 7px;
-  background: var(--cp-ink-850);
-  color: var(--cp-text-light-muted);
-}
-.student-dashboard .upload-row input {
   font-size: 13px;
 }
 .student-dashboard .version-note {

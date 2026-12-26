@@ -6,6 +6,7 @@ import { Conversation } from "./studio/Conversation";
 import { Interviewer } from "./studio/Interviewer";
 import { LiveTranscript } from "./studio/LiveTranscript";
 import { StudioHeader } from "./studio/StudioHeader";
+import { FilePicker } from "./ui/FilePicker";
 import {
   useQuestionPractice,
   type QuestionPractice,
@@ -234,18 +235,16 @@ function UploadedAnswer({ practice }: { practice: QuestionPractice }) {
   return (
     <details className="iv-card iv-details">
       <summary>Use a recording instead</summary>
-      <label className="iv-field">
-        Answer recording (PCM WAV, up to 120 seconds and 20 MiB)
-        <input
-          key={practice.uploadKey}
-          type="file"
+      <div className="iv-field">
+        <FilePicker
+          label="Answer recording"
+          hint="PCM WAV, up to 120 seconds and 20 MiB"
           accept=".wav,audio/wav,audio/x-wav"
+          current={file?.name}
           disabled={locked}
-          onChange={(event) =>
-            practice.chooseFile(event.target.files?.[0] ?? null)
-          }
+          onFile={practice.chooseFile}
         />
-      </label>
+      </div>
       <button
         type="button"
         className="iv-secondary"

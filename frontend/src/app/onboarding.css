@@ -226,15 +226,6 @@
   font-size: 13px;
   font-weight: 650;
 }
-.onboarding-field select {
-  min-height: 43px;
-  padding: 10px;
-  border: 1px solid var(--cp-border-dark);
-  border-radius: 7px;
-  background: var(--cp-ink-850);
-  color: var(--cp-text-light);
-  font: 14px var(--cp-font-sans);
-}
 .onboarding-actions {
   display: flex;
   justify-content: space-between;
@@ -253,8 +244,7 @@
   color: var(--cp-text-light-muted);
   font-size: 13px;
 }
-.onboarding-photo,
-.onboarding-resume {
+.onboarding-photo {
   display: flex;
   align-items: center;
   gap: 18px;
@@ -278,55 +268,12 @@
   color: var(--cp-indigo-300);
   font: 32px var(--cp-font-display);
 }
-.onboarding-photo > div,
-.onboarding-resume > div {
+.onboarding-photo > div {
   display: grid;
-  gap: 7px;
+  flex: 1;
+  justify-items: start;
+  gap: 10px;
   min-width: 0;
-}
-.onboarding-photo strong,
-.onboarding-resume strong {
-  color: var(--cp-text-light);
-  font-size: 15px;
-  overflow-wrap: anywhere;
-}
-.onboarding-photo small,
-.onboarding-resume small {
-  color: var(--cp-text-light-subtle);
-  font-size: 13px;
-}
-.onboarding-resume > span {
-  display: grid;
-  place-items: center;
-  flex: 0 0 45px;
-  height: 45px;
-  border-radius: 10px;
-  background: var(--cp-indigo-soft);
-  color: var(--cp-indigo-300);
-  font-size: 22px;
-}
-.onboarding-resume .onboarding-upload {
-  margin-left: auto;
-}
-.onboarding-upload {
-  display: inline-block;
-  width: max-content;
-  max-width: 100%;
-  padding: 9px 11px;
-  border: 1px solid var(--cp-border-dark);
-  border-radius: 7px;
-  background: var(--cp-indigo-soft);
-  color: var(--cp-indigo-300);
-  font-size: 13px;
-  font-weight: 700;
-  cursor: pointer;
-}
-.onboarding-upload input {
-  display: block;
-  max-width: 100%;
-  margin-top: 8px;
-  color: var(--cp-text-light-subtle);
-  font-size: 13px;
 }
 .onboarding .onboarding-note {
   margin-top: 18px !important;
@@ -418,11 +365,14 @@
   .onboarding-roles {
     grid-template-columns: 1fr;
   }
-  .onboarding-resume {
-    align-items: flex-start;
-    flex-wrap: wrap;
+  .onboarding-photo {
+    flex-direction: column;
   }
-  .onboarding-resume .onboarding-upload {
-    margin-left: 0;
+  .onboarding-photo > div {
+    width: 100%;
+  }
+  .onboarding-photo > img,
+  .onboarding-photo > span {
+    flex-basis: auto;
   }
 }

@@ -4,6 +4,7 @@ import { App } from "./app/App";
 import { ErrorBoundary } from "./app/ErrorBoundary";
 import "@fontsource-variable/inter";
 import "./app/tokens.css";
+import "./app/ui/controls.css";
 import "./app/styles.css";
 import "./app/workspace-pages.css";
 

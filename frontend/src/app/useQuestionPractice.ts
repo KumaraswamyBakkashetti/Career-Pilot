@@ -51,7 +51,6 @@ export function useQuestionPractice(token: string) {
   const [continuous, setContinuous] = useState(true);
   const [conversation, setConversation] = useState(false);
   const [autoStart, setAutoStart] = useState(false);
-  const [uploadKey, setUploadKey] = useState(0);
   const [recorderKey, setRecorderKey] = useState(0);
   const [error, setError] = useState("");
   const [voiceStatus, setVoiceStatus] = useState<VoiceStatus>("idle");
@@ -79,9 +78,7 @@ export function useQuestionPractice(token: string) {
   const opening = questions.find((item) => item.id === question)?.question;
   const currentQuestion = followUp ?? opening;
 
-  function selectFile(value: File | null, chosenByHand = false) {
-    // A file input cannot be cleared by value, so a new key replaces it.
-    if (!chosenByHand) setUploadKey((key) => key + 1);
+  function selectFile(value: File | null) {
     setFile(value);
     setTranscript("");
     setHasTranscript(false);
@@ -297,8 +294,7 @@ export function useQuestionPractice(token: string) {
     noMoreFollowUps,
     turns,
     file,
-    uploadKey,
-    chooseFile: (value: File | null) => selectFile(value, true),
+    chooseFile: (value: File) => selectFile(value),
     transcribeFile: () => void transcribe(),
     transcript,
     hasTranscript,

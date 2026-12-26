@@ -20,7 +20,6 @@
   white-space: normal;
   font-family: inherit;
 }
-.voice-studio select,
 .voice-studio textarea {
   width: 100%;
   border: 1px solid color-mix(in srgb, var(--cp-slate-400) 26.3%, transparent);

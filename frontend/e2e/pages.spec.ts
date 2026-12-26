@@ -26,6 +26,7 @@ test("sign-in and setup pages are accessible", async ({ page }) => {
 });
 
 test("workspace pages are accessible", async ({ page }) => {
+  test.slow(); // Scans more than ten pages.
   await signedIn(page, { resume: true });
   await page.goto("/");
   await expect(
@@ -89,6 +90,7 @@ test("workspace pages are accessible", async ({ page }) => {
 });
 
 test("interview pages are accessible", async ({ page }) => {
+  test.slow();
   await signedIn(page, { resume: true });
   await page.goto("/#history");
   await expect(page.getByText("No interviews yet")).toBeVisible();

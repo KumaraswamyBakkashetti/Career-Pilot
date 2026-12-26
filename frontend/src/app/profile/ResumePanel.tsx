@@ -1,7 +1,8 @@
-import { useState, type FormEvent } from "react";
+import { useState } from "react";
 import type { Resume } from "../../api/student";
 import { Button } from "../ui/Button";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
+import { FilePicker } from "../ui/FilePicker";
 import { DocumentIcon, TrashIcon } from "../ui/Icons";
 import type { StudentRecords } from "../useStudentRecords";
 
@@ -9,11 +10,9 @@ export function ResumePanel({ records }: { records: StudentRecords }) {
   const { busy, resumes } = records;
   const [resumeToDelete, setResumeToDelete] = useState<Resume | null>(null);
 
-  const submit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const file = new FormData(event.currentTarget).get("resume");
-    if (file instanceof File && file.size > 0) void records.upload(file);
-  };
+  // Kept with the list it was chosen for: a finished upload reloads the list and clears it.
+  const [chosen, setChosen] = useState<{ file: File; before: Resume[] }>();
+  const file = chosen?.before === resumes ? chosen.file : null;
 
   return (
     <>
@@ -26,20 +25,22 @@ export function ResumePanel({ records }: { records: StudentRecords }) {
           Bring your experience into your workspace and review the evidence we
           find.
         </p>
-        <form onSubmit={submit} className="upload-row">
-          <label>
-            PDF or DOCX resume
-            <input
-              name="resume"
-              type="file"
-              accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-              required
-            />
-          </label>
-          <Button type="submit" disabled={busy}>
-            Upload and process
+        <div className="upload-row">
+          <FilePicker
+            label="PDF or DOCX resume"
+            hint="Up to 5 MB. Click, or drop the file here."
+            accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+            current={file?.name}
+            disabled={busy}
+            onFile={(next) => setChosen({ file: next, before: resumes })}
+          />
+          <Button
+            disabled={busy || !file}
+            onClick={() => file && void records.upload(file)}
+          >
+            {busy && file ? "Uploading…" : "Upload and process"}
           </Button>
-        </form>
+        </div>
         {resumes.length > 0 && (
           <>
             <p className="version-note">

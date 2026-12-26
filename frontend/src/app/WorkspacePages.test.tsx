@@ -240,10 +240,11 @@ it("asks the assistant and keeps the question when it fails", async () => {
   expect(box).toHaveValue("What about SQL?");
   replies["POST /coaching/assistant"] = [
     200,
-    { answer: "Practise joins.", model: "m" },
+    { answer: "Practise joins.", model: "small-model" },
   ];
   press("Ask");
   expect(await screen.findByText("Practise joins.")).toBeInTheDocument();
+  expect(screen.getByText("Answered by small-model")).toBeInTheDocument();
   expect(sent.at(-1)?.body).toEqual({ question: "What about SQL?" });
 });
 

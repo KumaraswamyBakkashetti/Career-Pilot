@@ -8,13 +8,9 @@ import {
   type Resume,
 } from "../api/student";
 import { Button } from "./ui/Button";
+import { FilePicker } from "./ui/FilePicker";
 import { preparePhoto } from "./profilePhoto";
-import {
-  ArrowRightIcon,
-  CompassIcon,
-  DocumentIcon,
-  SparkleIcon,
-} from "./ui/Icons";
+import { ArrowRightIcon, CompassIcon, SparkleIcon } from "./ui/Icons";
 import "./onboarding.css";
 
 export function Onboarding({
@@ -52,8 +48,7 @@ export function Onboarding({
     if (!next.includes(primary)) setPrimary(next[0] ?? "");
     setError("");
   }
-  async function choosePhoto(file: File | undefined) {
-    if (!file) return;
+  async function choosePhoto(file: File) {
     setBusy(true);
     setError("");
     try {
@@ -68,8 +63,7 @@ export function Onboarding({
       setBusy(false);
     }
   }
-  async function chooseResume(file: File | undefined) {
-    if (!file) return;
+  async function chooseResume(file: File) {
     setBusy(true);
     setError("");
     try {
@@ -259,19 +253,14 @@ export function Onboarding({
                   </span>
                 )}
                 <div>
-                  <strong>Your profile photo</strong>
-                  <small>JPEG, PNG, or WebP · up to 5 MB</small>
-                  <label className="onboarding-upload">
-                    Choose photo
-                    <input
-                      type="file"
-                      accept="image/jpeg,image/png,image/webp"
-                      disabled={busy}
-                      onChange={(event) =>
-                        void choosePhoto(event.target.files?.[0])
-                      }
-                    />
-                  </label>
+                  <FilePicker
+                    label="Your profile photo"
+                    hint="JPEG, PNG or WebP, up to 5 MB"
+                    accept="image/jpeg,image/png,image/webp"
+                    current={photo && "Photo ready"}
+                    disabled={busy}
+                    onFile={(file) => void choosePhoto(file)}
+                  />
                   {photo && (
                     <button
                       type="button"
@@ -314,32 +303,14 @@ export function Onboarding({
                 A resume helps CareerPilot identify evidence and ask more
                 relevant project questions. You can add it later.
               </p>
-              <div className="onboarding-resume">
-                <span>
-                  <DocumentIcon size={20} />
-                </span>
-                <div>
-                  <strong>
-                    {resume ? resume.original_filename : "Add your resume"}
-                  </strong>
-                  <small>
-                    {resume
-                      ? `Upload status: ${resume.status.replaceAll("_", " ")}`
-                      : "PDF or DOCX · up to 5 MB"}
-                  </small>
-                </div>
-                <label className="onboarding-upload">
-                  {resume ? "Choose another" : "Upload resume"}
-                  <input
-                    type="file"
-                    accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-                    disabled={busy}
-                    onChange={(event) =>
-                      void chooseResume(event.target.files?.[0])
-                    }
-                  />
-                </label>
-              </div>
+              <FilePicker
+                label="Upload resume"
+                hint="PDF or DOCX, up to 5 MB. Click, or drop the file here."
+                accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                current={resume && `${resume.original_filename} is uploaded`}
+                disabled={busy}
+                onFile={(file) => void chooseResume(file)}
+              />
               <p className="onboarding-note">
                 A resume is needed for the structured interview. Extracted
                 skills remain unconfirmed until you review them.

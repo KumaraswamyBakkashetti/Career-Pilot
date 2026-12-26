@@ -106,7 +106,7 @@ const patientClient = new ApiClient(undefined, 200_000);
 export async function askAssistant(
   token: string,
   question: string,
-): Promise<string> {
+): Promise<{ answer: string; model: string }> {
   const { body } = await patientClient.send(
     "POST",
     "/api/v1/coaching/assistant",
@@ -116,5 +116,5 @@ export async function askAssistant(
     [200],
     "application/json",
   );
-  return (body as { answer: string }).answer;
+  return body as { answer: string; model: string };
 }

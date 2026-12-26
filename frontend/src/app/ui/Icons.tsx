@@ -161,6 +161,16 @@ export function RefreshIcon(props: IconProps & { size?: number }) {
   );
 }
 
+export function UploadIcon(props: IconProps & { size?: number }) {
+  return (
+    <Icon {...props}>
+      <path d="M12 16V4" />
+      <path d="M7 9l5-5 5 5" />
+      <path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" />
+    </Icon>
+  );
+}
+
 export function ChevronDownIcon(props: IconProps & { size?: number }) {
   return (
     <Icon {...props}>

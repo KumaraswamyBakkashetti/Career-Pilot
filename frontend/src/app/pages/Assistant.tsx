@@ -19,7 +19,7 @@ const problem = (failure: unknown) =>
 export function Assistant({ token }: { token: string }) {
   const [question, setQuestion] = useState("");
   const [asked, setAsked] = useState("");
-  const [answer, setAnswer] = useState("");
+  const [reply, setReply] = useState<{ answer: string; model: string }>();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -27,10 +27,10 @@ export function Assistant({ token }: { token: string }) {
     setBusy(true);
     setAsked(text);
     setQuestion("");
-    setAnswer("");
+    setReply(undefined);
     setError("");
     try {
-      setAnswer(await askAssistant(token, text));
+      setReply(await askAssistant(token, text));
     } catch (failure) {
       setQuestion(text);
       setError(problem(failure));
@@ -42,13 +42,19 @@ export function Assistant({ token }: { token: string }) {
   return (
     <Card title="Career assistant" className="pg-assistant">
       <p className="pg-note">
-        Answers from your role, skills and results. It runs on this server, not
-        an outside company, and it can be wrong.
+        Answers come from a small AI model running in Ollama, so no outside
+        company sees them. It knows your target role, practice plan and learning
+        resources, and it can be wrong.
       </p>
       <div className="pg-reply" role="status">
         {asked && <p className="pg-asked">{asked}</p>}
         {busy && <p>Thinking…</p>}
-        {answer && <p>{answer}</p>}
+        {reply && (
+          <>
+            <p>{reply.answer}</p>
+            <small>Answered by {reply.model}</small>
+          </>
+        )}
       </div>
       {error && <p role="alert">{error}</p>}
       {!asked && (

@@ -266,6 +266,10 @@
   margin: 0;
   overflow-wrap: anywhere;
 }
+.pg-reply small {
+  color: var(--cp-text-light-subtle);
+  font-size: 12px;
+}
 .pg-reply .pg-asked {
   justify-self: end;
   padding: 8px 12px;
