@@ -37,6 +37,7 @@ export function useStructuredInterview(
   displayName: string,
   initialSkill = "",
   initialType: InterviewType = "full",
+  initialQuestions: string[] = [],
 ) {
   const [context, setContext] = useState<InterviewContext | null>(null);
   const [loading, setLoading] = useState(true);
@@ -61,7 +62,7 @@ export function useStructuredInterview(
     "";
   const [type, setType] = useState(initialType);
   const [liveType, setLiveType] = useState(initialType);
-  const [ownQuestions, setOwnQuestions] = useState("");
+  const [ownQuestions, setOwnQuestions] = useState(initialQuestions.join("\n"));
   const [roleName, setRoleName] = useState("");
   const [current, setCurrent] = useState<Question | null>(null);
   const [turns, setTurns] = useState<StructuredTurn[]>([]);

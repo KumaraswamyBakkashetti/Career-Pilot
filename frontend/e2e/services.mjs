@@ -1,4 +1,4 @@
-/* Stands in for Ollama and the speech service, so browser tests are fast and repeatable. */
+/* Stands in for Ollama, the speech service and the web search, so browser tests are fast and repeatable. */
 import { createServer } from "node:http";
 
 const TRANSCRIPT = "I built an order service in Python and measured it.";
@@ -10,6 +10,19 @@ const QUESTIONS = [
   "When would adding an index slow things down?",
   "How would duplicate numbers change your approach?",
 ];
+const COMPANY_PAGE = `# Northwind interview questions
+Northwind has an online test, a technical interview and an HR round.
+## 1. Given an array of integers, find two numbers that add up to a target.
+Use a hash table.
+## 2. How would you deal with overfitting?
+## 3. Why do you want to join Northwind?`;
+const webPage = (url) => ({
+  title: "Northwind interview questions",
+  url,
+  content: "",
+  raw_content: COMPANY_PAGE,
+  published_date: "Tue, 11 Mar 2025 17:00:00 GMT",
+});
 let asked = 0;
 
 function reply({ properties }) {
@@ -36,5 +49,12 @@ createServer(async (request, response) => {
     send({ message: { content: JSON.stringify(reply(format)) } });
   } else if (request.url === "/v1/audio/transcriptions")
     send({ text: TRANSCRIPT });
+  else if (request.url === "/search")
+    send({
+      results: [
+        webPage("https://prep.example/northwind"),
+        webPage("https://www.glassdoor.com/northwind"),
+      ],
+    });
   else send({ status: "ok" });
 }).listen(8012, "127.0.0.1");

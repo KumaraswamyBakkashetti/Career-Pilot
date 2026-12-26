@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import {
   getCompanyRole,
   getCompanyRoles,
@@ -6,10 +6,30 @@ import {
 } from "../../api/knowledge";
 import { statusLabel } from "../statusLabel";
 import { Button } from "../ui/Button";
+import { useCompanyGuide } from "../useCompanyGuide";
+import { CompanyGuide } from "./CompanyGuide";
 import type { PageProps } from "./PageProps";
 import { Card, PageHead, SkillState } from "./parts";
 
-export function CompanyPage({ coaching, onPractise }: PageProps) {
+export function CompanyPage({
+  token,
+  profile,
+  coaching,
+  company: lastCompany,
+  onCompany,
+  onOpen,
+  onPractise,
+}: PageProps) {
+  const [name, setName] = useState(lastCompany);
+  const { guide, searching, error, search } = useCompanyGuide(
+    token,
+    lastCompany,
+    onCompany,
+  );
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    if (name.trim() && !searching) void search(name.trim());
+  };
   const [companies, setCompanies] = useState<CompanyRole[] | null>(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
@@ -33,17 +53,63 @@ export function CompanyPage({ coaching, onPractise }: PageProps) {
     <>
       <PageHead
         title="Company prep"
-        intro="Prepare for one company with its own questions and skills."
+        intro="See what people report about a company's interviews, then practise its questions."
       />
       <Card title="Prepare for any company">
-        <p>
-          Copy likely questions from the job advert or the company's website,
-          and practise answering them out loud.
+        {profile.target_role_id ? (
+          <>
+            <p>
+              This searches public web pages for interview rounds, DSA topics,
+              AI topics and reported questions. Only the company and your target
+              role are sent to the search service.
+            </p>
+            <form className="pg-find" onSubmit={submit}>
+              <label htmlFor="company-name">Company name</label>
+              <input
+                id="company-name"
+                value={name}
+                onChange={(event) => setName(event.target.value)}
+                minLength={2}
+                maxLength={80}
+                autoComplete="organization"
+                required
+              />
+              <Button type="submit" disabled={Boolean(searching)}>
+                Find interview questions
+              </Button>
+            </form>
+            <p role="status">
+              {searching &&
+                `Searching the web for ${searching}. This can take up to a minute.`}
+            </p>
+          </>
+        ) : (
+          <>
+            <p>Choose a target role first, so the search fits the job.</p>
+            <Button onClick={() => onOpen("profile")}>
+              Choose a target role
+            </Button>
+          </>
+        )}
+        {error && (
+          <p className="pg-alert" role="alert">
+            {error}
+          </p>
+        )}
+        <p className="pg-note">
+          Do you have questions from a job advert or a friend?
         </p>
-        <Button onClick={() => onPractise("", "custom")}>
+        <Button variant="secondary" onClick={() => onPractise("", "custom")}>
           Practise your own questions
         </Button>
       </Card>
+      {guide && (
+        <CompanyGuide
+          key={guide.guide_id}
+          guide={guide}
+          onPractise={onPractise}
+        />
+      )}
       {failed && (
         <p className="pg-alert" role="alert">
           Company information could not be loaded.
@@ -54,8 +120,8 @@ export function CompanyPage({ coaching, onPractise }: PageProps) {
         <Card key={role.id} title={company.name}>
           {company.synthetic && (
             <p className="pg-alert">
-              This company is made up, to show how this page works. Real
-              companies need checked sources, so none have been added yet.
+              This company is made up, to show how checked skills for one
+              company will look. Use the search above for real companies.
             </p>
           )}
           <p>{role.name}</p>

@@ -69,6 +69,10 @@ ErrorCode = Literal[
     "RATE_LIMITED",
     "MAIL_NOT_CONFIGURED",
     "RESET_LINK_INVALID",
+    "COMPANY_SEARCH_NOT_CONFIGURED",
+    "COMPANY_SEARCH_LIMIT",
+    "COMPANY_SEARCH_FAILED",
+    "COMPANY_GUIDE_NOT_FOUND",
 ]
 
 
@@ -130,6 +134,10 @@ async def application_error_handler(request: Request, exc: Exception) -> JSONRes
         "INTERVIEW_NO_ANSWERS": (422, "Answer at least one question before asking for feedback."),
         "MAIL_NOT_CONFIGURED": (503, "This server cannot send email."),
         "RESET_LINK_INVALID": (400, "The reset link was used already or has expired."),
+        "COMPANY_SEARCH_NOT_CONFIGURED": (503, "Company search has no working search key."),
+        "COMPANY_SEARCH_LIMIT": (503, "The search plan has no searches left."),
+        "COMPANY_SEARCH_FAILED": (502, "The web search did not answer."),
+        "COMPANY_GUIDE_NOT_FOUND": (404, "The requested company guide does not exist."),
         "RATE_LIMITED": (429, "Too many attempts. Wait before trying again."),
     }
     status, message = statuses[exc.code]

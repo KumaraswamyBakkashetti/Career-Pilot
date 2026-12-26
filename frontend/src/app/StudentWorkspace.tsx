@@ -145,8 +145,10 @@ function SignedInWorkspace({ onSignOut }: { onSignOut: () => void }) {
   const [practice, setPractice] = useState<{
     skillId: string;
     type: InterviewType;
+    questions: string[];
     number: number;
-  }>({ skillId: "", type: "full", number: 0 });
+  }>({ skillId: "", type: "full", questions: [], number: 0 });
+  const [company, setCompany] = useState("");
   /** What a search asked the gap analysis to show. */
   const [focus, setFocus] = useState<GapFocus>({});
   const [focusNumber, setFocusNumber] = useState(0);
@@ -174,8 +176,14 @@ function SignedInWorkspace({ onSignOut }: { onSignOut: () => void }) {
   const startInterview = (
     skillId = "",
     type: InterviewType = skillId ? "technical" : "full",
+    questions: string[] = [],
   ) => {
-    setPractice(({ number }) => ({ skillId, type, number: number + 1 }));
+    setPractice(({ number }) => ({
+      skillId,
+      type,
+      questions,
+      number: number + 1,
+    }));
     setSinglePractice(false);
     open("interview");
   };
@@ -246,6 +254,8 @@ function SignedInWorkspace({ onSignOut }: { onSignOut: () => void }) {
             roleName={roleName}
             onOpen={go}
             onPractise={startInterview}
+            company={company}
+            onCompany={setCompany}
           />
         </WorkspaceShell>
       </div>
@@ -271,6 +281,7 @@ function SignedInWorkspace({ onSignOut }: { onSignOut: () => void }) {
                 key={practice.number}
                 initialSkill={practice.skillId}
                 initialType={practice.type}
+                initialQuestions={practice.questions}
                 onPractise={startInterview}
                 token={token}
                 displayName={profile.display_name}

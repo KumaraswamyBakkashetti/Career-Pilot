@@ -11,5 +11,12 @@ export type PageProps = {
   coaching: Coaching;
   roleName: string;
   onOpen: (page: Page | "history") => void;
-  onPractise: (skillId?: string, type?: InterviewType) => void;
+  /** The company opened last, so it is still there after an interview. */
+  company: string;
+  onCompany: (name: string) => void;
+  onPractise: (
+    skillId?: string,
+    type?: InterviewType,
+    questions?: string[],
+  ) => void;
 };

@@ -29,9 +29,11 @@ class Probe:
 
 
 @pytest.fixture(autouse=True)
-def no_real_language_model(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A model running on the developer's computer must not make a test pass."""
+def no_real_services(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A model or search key on the developer's computer must not make a test pass."""
     monkeypatch.setenv("CP_INTERVIEW_LLM_URL", "http://127.0.0.1:9")
+    monkeypatch.setenv("CP_TAVILY_URL", "http://127.0.0.1:9")
+    monkeypatch.setenv("CP_TAVILY_API_KEY", "")
 
 
 @pytest.fixture

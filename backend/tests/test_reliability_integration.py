@@ -19,6 +19,7 @@ from pymongo import MongoClient
 from app.core.config import Settings
 from app.core.errors import ApplicationError
 from app.infrastructure.bookmarks import MongoBookmarkRepository
+from app.infrastructure.company import MongoCompanyGuideRepository
 from app.infrastructure.interview import MongoInterviewRepository
 from app.infrastructure.jobs import MongoJobQueue
 from app.infrastructure.migrations import MIGRATIONS, migrate
@@ -146,6 +147,28 @@ async def test_only_scored_interviews_about_a_skill_are_evidence(adapter: MongoD
     assert found[0]["turns"] == [{"skill_id": "skill_sql"}]  # Answers are not loaded.
     assert await repository.delete(owner, "newer")
     assert [item["session_id"] for item in await repository.scored(owner)] == ["older"]
+
+
+async def test_a_company_guide_is_started_once_until_it_fails_or_expires(
+    adapter: MongoDBAdapter,
+) -> None:
+    await migrate(adapter.database())
+    guides = MongoCompanyGuideRepository(adapter)
+
+    def guide(request: str, minutes: int = 60) -> dict[str, Any]:
+        expires = datetime.now(UTC) + timedelta(minutes=minutes)
+        return {"_id": "g", "request_id": request, "status": "queued", "expires_at": expires}
+
+    started = await asyncio.gather(*(guides.start(guide(str(n))) for n in range(5)))
+    assert started.count(True) == 1
+    first = await guides.get("g")
+    assert first is not None
+    await guides.finish("g", "someone else", {"status": "ready"})
+    assert (await guides.get("g") or {})["status"] == "queued"
+    await guides.finish("g", first["request_id"], {"status": "failed"})
+    assert await guides.start(guide("again", minutes=-1))
+    assert await guides.get("g") is None
+    assert await guides.start(guide("fresh"))
 
 
 async def test_bookmarks_are_saved_once_and_kept_per_student(adapter: MongoDBAdapter) -> None:

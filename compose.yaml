@@ -62,6 +62,7 @@ services:
       # Ollama and an OpenAI-compatible speech server run outside this container.
       CP_INTERVIEW_LLM_URL: ${CP_CONTAINER_LLM_URL:-http://host.docker.internal:11434}
       CP_INTERVIEW_SPEECH_URL: ${CP_CONTAINER_SPEECH_URL:-}
+      CP_TAVILY_API_KEY: ${CP_TAVILY_API_KEY:-}
     extra_hosts:
       - "host.docker.internal:host-gateway"
     ports:

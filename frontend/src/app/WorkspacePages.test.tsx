@@ -284,3 +284,129 @@ it("labels the made-up company and practises own questions", async () => {
   press("Practise your own questions");
   expect(await screen.findByRole("radio", { name: /^Custom/ })).toBeChecked();
 });
+
+const reported = (text: string, kind = "dsa") => ({
+  text,
+  kind,
+  url: "https://www.prep.test/northwind",
+  published: "2026-03-01",
+});
+const companyGuide = {
+  guide_id: "0".repeat(32),
+  company: "Northwind",
+  role_name: "Backend Developer",
+  status: "ready",
+  error: null,
+  searched_at: "2026-10-01T09:00:00Z",
+  findings: {
+    rounds: [{ name: "Online test", pages: 2 }],
+    dsa: [{ name: "Arrays", pages: 3 }],
+    ai: [],
+    questions: [
+      ...[1, 2, 3, 4, 5, 6].map((n) => reported(`Given list ${n}, sort it.`)),
+      reported("How would you deal with overfitting?", "ai"),
+    ],
+    sources: [1, 2, 3].map((n) => ({
+      title: `Page ${n}`,
+      url: `https://prep.test/${n}`,
+    })),
+    more: [{ title: "Member site", url: "https://www.glassdoor.com/n" }],
+  },
+};
+const COMPANIES = "/coaching/companies";
+const find = (name: string) => {
+  fireEvent.change(screen.getByLabelText("Company name"), {
+    target: { value: name },
+  });
+  press("Find interview questions");
+};
+
+it("waits for a company search and practises the chosen questions", async () => {
+  const queued = { ...companyGuide, status: "queued", findings: null };
+  replies[`POST ${COMPANIES}`] = [202, queued];
+  replies[`GET ${COMPANIES}/${companyGuide.guide_id}`] = [200, companyGuide];
+  replies["GET /interview/structured/context"] = [
+    200,
+    {
+      role_id: ROLE,
+      role_name: "Backend Developer",
+      resume_id: `resume_${"1".repeat(32)}`,
+      resume_name: "resume.pdf",
+      project_excerpt: "",
+      confirmed_skills: [],
+      role_skills: [],
+    },
+  ];
+  await open("company", "Company prep");
+  find(" Northwind ");
+  expect(
+    await screen.findByText(/Searching the web for Northwind/),
+  ).toBeVisible();
+  expect(
+    await screen.findByRole("heading", { name: "Northwind interviews" }),
+  ).toBeVisible();
+  expect(sent.find(({ route }) => route.startsWith("POST"))?.body).toEqual({
+    company: "Northwind",
+  });
+  expect(screen.getByText(/does not come from Northwind/)).toBeVisible();
+  expect(screen.getByText("3 of 3 pages")).toBeInTheDocument();
+  expect(
+    screen.getByText("The pages mention no AI or ML topics."),
+  ).toBeVisible();
+  expect(screen.getAllByText(/Mar 2026/)).toHaveLength(7);
+  expect(screen.getByRole("link", { name: "Member site" })).toBeVisible();
+
+  const practise = screen.getByRole("button", {
+    name: "Practise chosen questions",
+  });
+  expect(practise).toBeDisabled();
+  for (const n of [1, 2, 3, 4, 5])
+    fireEvent.click(screen.getByLabelText(`Given list ${n}, sort it.`));
+  expect(screen.getByLabelText("Given list 6, sort it.")).toBeDisabled();
+  fireEvent.click(practise);
+  expect(await screen.findByRole("radio", { name: /^Custom/ })).toBeChecked();
+  expect(await screen.findByLabelText(/^Your questions/)).toHaveValue(
+    [1, 2, 3, 4, 5].map((n) => `Given list ${n}, sort it.`).join("\n"),
+  );
+
+  // The company is still there afterwards.
+  replies[`POST ${COMPANIES}`] = [202, companyGuide];
+  press("Close interview studio");
+  expect(
+    await screen.findByRole("heading", { name: "Northwind interviews" }),
+  ).toBeVisible();
+});
+
+it("says when little or nothing was found about a company", async () => {
+  const nothing = { ...companyGuide.findings, sources: [], questions: [] };
+  replies[`POST ${COMPANIES}`] = [
+    202,
+    { ...companyGuide, findings: { ...nothing, rounds: [], more: [] } },
+  ];
+  await open("company", "Company prep");
+  find("Northwind");
+  expect(await screen.findByText(/No public page about/)).toBeVisible();
+  expect(screen.queryByRole("heading", { name: "DSA topics" })).toBeNull();
+});
+
+it("explains why a company search failed", async () => {
+  await open("company", "Company prep");
+  for (const [reply, text] of [
+    [
+      [503, { error: { code: "COMPANY_SEARCH_NOT_CONFIGURED" } }],
+      /not set up on this server/,
+    ],
+    [[429, { error: { code: "RATE_LIMITED" } }], /Try again tomorrow/],
+    [
+      [
+        202,
+        { ...companyGuide, status: "failed", error: "COMPANY_SEARCH_LIMIT" },
+      ],
+      /used all its web searches/,
+    ],
+  ] as [Reply, RegExp][]) {
+    replies[`POST ${COMPANIES}`] = reply;
+    find("Northwind");
+    expect(await screen.findByText(text)).toBeVisible();
+  }
+});

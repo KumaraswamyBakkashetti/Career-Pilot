@@ -86,6 +86,7 @@ Backend settings use **`CP_`** to avoid machine-wide environment collisions. The
 | `CP_INTERVIEW_LLM_URL`, `CP_INTERVIEW_LLM_MODEL` | Ollama address and model |
 | `CP_INTERVIEW_SPEECH_URL`, `CP_INTERVIEW_SPEECH_MODEL`, `CP_INTERVIEW_SPEECH_API_KEY` | OpenAI-compatible speech server; empty uses the local worker |
 | `CP_INTERVIEW_LLM_CONCURRENCY`, `CP_INTERVIEW_SPEECH_CONCURRENCY` | `2` each; extra work queues briefly, then gets `INTERVIEW_BUSY` |
+| `CP_TAVILY_API_KEY` | Key for the company search; empty = the search is off. Only the company and role name are sent |
 | `CP_CONTAINER_LLM_URL`, `CP_CONTAINER_SPEECH_URL` | The same two addresses as seen from the Docker backend |
 | `NEO4J_LOCAL_PASSWORD` | Required Compose development credential |
 | `MONGODB_PORT`, `NEO4J_BOLT_PORT`, `NEO4J_HTTP_PORT` | Optional published development database ports |

@@ -1,12 +1,14 @@
 """A real backend on the isolated test databases, for the browser tests in frontend/e2e.
 
-Only the language model and the speech service are replaced, by frontend/e2e/services.mjs.
+Only the language model, the speech service and the web search are replaced, by
+frontend/e2e/services.mjs.
 """
 
 import asyncio
 from pathlib import Path
 
 import uvicorn
+from pydantic import SecretStr
 from pymongo import MongoClient
 
 from app.main import create_app
@@ -28,6 +30,8 @@ def main() -> None:
             "public_url": "http://127.0.0.1:5189",
             "interview_llm_url": MODELS_URL,
             "interview_speech_url": MODELS_URL,
+            "tavily_url": MODELS_URL,
+            "tavily_api_key": SecretStr("browser-test"),
         }
     )
     with MongoClient[dict[str, object]](settings.mongodb_uri.get_secret_value()) as client:

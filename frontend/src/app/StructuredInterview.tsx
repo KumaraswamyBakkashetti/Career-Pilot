@@ -19,6 +19,7 @@ export function StructuredInterview({
   displayName = "",
   initialSkill,
   initialType,
+  initialQuestions,
   onPractise,
 }: {
   token: string;
@@ -28,6 +29,8 @@ export function StructuredInterview({
   /** The skill to preselect for the technical round. */
   initialSkill?: string;
   initialType?: InterviewType;
+  /** Filled in for a custom interview. */
+  initialQuestions?: string[];
   onPractise?: (skillId: string) => void;
 }) {
   const { setup, live, started, results } = useStructuredInterview(
@@ -35,6 +38,7 @@ export function StructuredInterview({
     displayName,
     initialSkill,
     initialType,
+    initialQuestions,
   );
 
   if (results)

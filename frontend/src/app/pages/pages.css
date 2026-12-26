@@ -642,6 +642,118 @@
 .pg-chart circle {
   fill: var(--cp-mint-400);
 }
+.pg-card h3 {
+  margin: 0 0 6px;
+  font-size: 14px;
+  font-weight: 650;
+}
+.pg-find {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.pg-find label {
+  flex: 1 1 100%;
+  font-size: 14px;
+  font-weight: 600;
+}
+.pg-find input {
+  flex: 1 1 220px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 10px 13px;
+  border: 1px solid var(--cp-border-field);
+  border-radius: var(--cp-radius-sm);
+  background: var(--cp-ink-800);
+  color: var(--cp-text-light);
+  font: 14px var(--cp-font-sans);
+}
+.pg-card > .pg-find + p {
+  margin-top: 12px;
+}
+.pg-counts,
+.pg-links,
+.pg-questions ul {
+  margin: 0;
+  padding: 0;
+  font-size: 14px;
+  list-style: none;
+}
+.pg-counts li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+  border-top: 1px solid var(--cp-border-dark);
+}
+.pg-counts li:first-child {
+  border-top: 0;
+}
+.pg-counts small,
+.pg-links small,
+.pg-questions small {
+  color: var(--cp-text-light-muted);
+  font-size: 12px;
+}
+.pg-counts small {
+  flex: none;
+}
+.pg-links li {
+  padding: 6px 0;
+  overflow-wrap: anywhere;
+}
+.pg-links a,
+.pg-questions a {
+  color: var(--cp-indigo-300);
+  text-underline-offset: 3px;
+}
+.pg-questions {
+  border-top: 1px solid var(--cp-border-dark);
+}
+.pg-questions summary {
+  padding: 13px 0;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.pg-questions li {
+  padding: 0 0 14px;
+}
+.pg-questions label {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.pg-questions input {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin: 0;
+  accent-color: var(--cp-indigo-500);
+}
+.pg-questions small {
+  display: block;
+  padding: 3px 0 0 35px;
+}
+.pg-questions :is(a, input, summary) {
+  scroll-margin-bottom: 80px; /* Keeps the bar below from covering what has focus. */
+}
+.pg-chosen {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+  padding: 14px 0 2px;
+  border-top: 1px solid var(--cp-border-dark);
+  background: var(--cp-ink-850);
+  font-size: 14px;
+}
 @media (max-width: 1000px) {
   .pg-wide,
   .pg-side {

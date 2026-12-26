@@ -22,6 +22,7 @@ from app.core.errors import (
 from app.core.logging import configure_logging
 from app.core.middleware import RequestContextMiddleware, SanitizedErrorsMiddleware
 from app.infrastructure.bookmarks import MongoBookmarkRepository
+from app.infrastructure.company import MongoCompanyGuideRepository
 from app.infrastructure.interview import MongoInterviewRepository
 from app.infrastructure.jobs import MongoJobQueue
 from app.infrastructure.knowledge import Neo4jKnowledgeRepository
@@ -32,6 +33,9 @@ from app.infrastructure.security import MongoSecurityStore
 from app.infrastructure.student import MongoStudentRepository
 from app.modules.coaching.routes import router as coaching_router
 from app.modules.coaching.service import CoachingService
+from app.modules.company.routes import router as company_router
+from app.modules.company.search import WebSearch
+from app.modules.company.service import COMPANY_JOB, CompanyService
 from app.modules.interview.routes import router as interview_router
 from app.modules.interview.runtime import InterviewRuntime
 from app.modules.interview.sessions import FEEDBACK_JOB
@@ -127,6 +131,14 @@ def create_app(
             application.state.coaching = CoachingService(
                 student, interviews, MongoBookmarkRepository(database)
             )
+            search_key = config.tavily_api_key.get_secret_value().strip()
+            companies = CompanyService(
+                student,
+                MongoCompanyGuideRepository(database),
+                queue,
+                WebSearch(config.tavily_url, search_key) if search_key else None,
+            )
+            application.state.companies = companies
             stack.callback(interviews.close)
             uses_database = isinstance(mongo, MongoDBAdapter)
             application.state.health = HealthService(
@@ -178,7 +190,12 @@ def create_app(
                 mail_worker = JobWorker(
                     queue, {RESET_JOB: JobHandler(accounts.send_reset, accounts.reset_failed)}
                 )
-                for active in (worker, mail_worker):
+                company_worker = JobWorker(
+                    queue,
+                    {COMPANY_JOB: JobHandler(companies.run, companies.failed)},
+                    concurrency=2,
+                )
+                for active in (worker, mail_worker, company_worker):
                     active.start()
                     stack.push_async_callback(active.stop)
             # Probe at startup, but preserve liveness even during dependency outages.
@@ -222,4 +239,5 @@ def create_app(
     application.include_router(student_router, prefix=config.api_prefix)
     application.include_router(interview_router, prefix=config.api_prefix)
     application.include_router(coaching_router, prefix=config.api_prefix)
+    application.include_router(company_router, prefix=config.api_prefix)
     return application

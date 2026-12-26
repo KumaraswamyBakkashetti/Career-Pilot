@@ -60,6 +60,7 @@ All routes are under `/api/v1/coaching` and use only the signed-in student's rec
 - `PUT|DELETE /bookmarks/{resource_id}`: saves or removes a bookmark
 - `GET /search?q=`: finds roles and skills by name; `q` is 2 to 80 characters
 - `POST /assistant` with `question`: returns a short `answer` from the configured language model, based on the target role, the practice plan and the learning resources. The conversation is not saved
+- `POST /companies` with `company` (2 to 80 characters): returns 202 and a guide for that company and the student's target role. Poll `GET /companies/{guide_id}` until `status` is `ready` or `failed`. `findings` has `rounds`, `dsa` and `ai` topics with the number of pages that mention them, reported `questions` with their page and date, the `sources` that were read, and `more` pages that are only linked. See [company search](company-search.md)
 
 Uploads use multipart field `file` and return the resume after synchronous processing. An extraction or normalization failure returns a safe error while retaining an explicit retryable record. Private resume responses exclude `student_id` and never expose a storage key or filesystem path.
 

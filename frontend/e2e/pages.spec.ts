@@ -89,6 +89,30 @@ test("workspace pages are accessible", async ({ page }) => {
   }
 });
 
+test("a company search leads to a mock interview", async ({ page }) => {
+  await signedIn(page, { resume: true });
+  await page.goto("/#company");
+  await page.reload();
+  await page.getByLabel("Company name").fill("Northwind");
+  await page.getByRole("button", { name: "Find interview questions" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Northwind interviews" }),
+  ).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText("Hash tables")).toBeVisible();
+  await expect(page.getByText("Overfitting and regularisation")).toBeVisible();
+  await page.getByText(/^AI and machine learning \(/).click();
+  await page.getByText(/^Behavioural \(/).click();
+  await expectAccessible(page, "company guide");
+  const question = "Given an array of integers, find two numbers";
+  await page.getByLabel(question).check();
+  await page.getByLabel("Why do you want to join Northwind?").check();
+  await page.getByRole("button", { name: "Practise chosen questions" }).click();
+  await page.getByLabel(/Type my answers instead/).check();
+  await page.getByLabel(/Use this role and resume/).check();
+  await page.getByRole("button", { name: /Start/ }).click();
+  await expect(page.getByText(question).first()).toBeVisible();
+});
+
 test("interview pages are accessible", async ({ page }) => {
   test.slow();
   await signedIn(page, { resume: true });

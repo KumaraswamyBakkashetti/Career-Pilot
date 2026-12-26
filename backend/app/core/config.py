@@ -64,6 +64,9 @@ class Settings(BaseSettings):
     interview_speech_model: str = Field(default="whisper-1", min_length=1, max_length=200)
     interview_speech_api_key: SecretStr = SecretStr("")
     interview_speech_concurrency: int = Field(default=2, ge=1, le=64)
+    # Company search is off without a key.
+    tavily_api_key: SecretStr = SecretStr("")
+    tavily_url: str = "https://api.tavily.com"
 
     @property
     def interviews_available(self) -> bool:
@@ -71,7 +74,7 @@ class Settings(BaseSettings):
             return self.app_env != "production"
         return self.interview_enabled
 
-    @field_validator("interview_llm_url", "interview_speech_url", "public_url")
+    @field_validator("interview_llm_url", "interview_speech_url", "public_url", "tavily_url")
     @classmethod
     def service_url(cls, value: str) -> str:
         if not value:
