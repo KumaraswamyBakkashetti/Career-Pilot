@@ -1,6 +1,8 @@
+import type { PlannedSkill } from "../api/coaching";
 import type { InterviewContext, InterviewSession } from "../api/interview";
 import { MicrophoneCheck } from "./MicrophoneCheck";
 import { ROUNDS } from "./interviewRounds";
+import { STATE_LABELS } from "./planWording";
 
 export type SpeechState = "checking" | "ready" | "unavailable";
 export type InterviewPreferences = {
@@ -46,6 +48,9 @@ export function InterviewSetup({
   resumable,
   finalRound,
   onFinalRound,
+  skills,
+  skillId,
+  onSkill,
   speechTerms,
   onSpeechTerms,
   confirmed,
@@ -64,6 +69,10 @@ export function InterviewSetup({
   resumable: InterviewSession | null;
   finalRound: "dsa" | "ai";
   onFinalRound: (value: "dsa" | "ai") => void;
+  /** The role's skills, most useful to practise first. */
+  skills: PlannedSkill[];
+  skillId: string;
+  onSkill: (skillId: string) => void;
   speechTerms: string;
   onSpeechTerms: (value: string) => void;
   confirmed: boolean;
@@ -134,6 +143,22 @@ export function InterviewSetup({
                 </li>
               ))}
             </ol>
+            {skills.length > 0 && (
+              <label className="iv-field">
+                Skill for the technical round{" "}
+                <select
+                  value={skillId}
+                  onChange={(event) => onSkill(event.target.value)}
+                >
+                  {skills.map((skill, index) => (
+                    <option key={skill.skill_id} value={skill.skill_id}>
+                      {skill.skill_name} ({STATE_LABELS[skill.state]}
+                      {index === 0 && ", suggested"})
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
             <label className="iv-field">
               Final round{" "}
               <select

@@ -20,7 +20,7 @@ export function InterviewHistory({
 }: {
   token: string;
   onClose: () => void;
-  onPractice: () => void;
+  onPractice: (skillId?: string) => void;
 }) {
   const [sessions, setSessions] = useState<InterviewSession[]>([]);
   const [selected, setSelected] = useState<InterviewSession | null>(null);
@@ -77,6 +77,7 @@ export function InterviewHistory({
           setReloads((value) => value + 1);
         }}
         onClose={onClose}
+        onPractise={onPractice}
         onSave={async (turns) => {
           const updated = await correctInterviewTranscript(
             token,
@@ -122,7 +123,11 @@ export function InterviewHistory({
                 Answer one question in a structured interview and it will be
                 saved here, even if you stop early.
               </p>
-              <button type="button" className="iv-primary" onClick={onPractice}>
+              <button
+                type="button"
+                className="iv-primary"
+                onClick={() => onPractice()}
+              >
                 Start an interview
               </button>
             </div>
@@ -133,7 +138,7 @@ export function InterviewHistory({
                 key={session.session_id}
                 session={session}
                 onOpen={() => setSelected(session)}
-                onContinue={onPractice}
+                onContinue={() => onPractice()}
                 onDelete={() => setToDelete(session)}
               />
             ))}

@@ -37,7 +37,7 @@ async def test_context_is_scoped_to_owner_and_only_uses_confirmed_skills() -> No
             ),
             related=AsyncMock(
                 return_value=SimpleNamespace(
-                    items=[SimpleNamespace(entity=SimpleNamespace(name="SQL"))]
+                    items=[SimpleNamespace(entity=SimpleNamespace(id="skill_sql", name="SQL"))]
                 )
             ),
         ),
@@ -48,8 +48,12 @@ async def test_context_is_scoped_to_owner_and_only_uses_confirmed_skills() -> No
         ),
         evidence=AsyncMock(
             return_value=[
-                SimpleNamespace(verification_status="CONFIRMED", skill_name="Python"),
-                SimpleNamespace(verification_status="REJECTED", skill_name="SQL"),
+                SimpleNamespace(
+                    verification_status="CONFIRMED", skill_id="skill_python", skill_name="Python"
+                ),
+                SimpleNamespace(
+                    verification_status="REJECTED", skill_id="skill_git", skill_name="Git"
+                ),
             ]
         ),
     )
@@ -58,6 +62,10 @@ async def test_context_is_scoped_to_owner_and_only_uses_confirmed_skills() -> No
     student.evidence.assert_awaited_once_with(owner, resume.resume_id)
     assert result["confirmed_skills"] == ["Python"]
     assert result["role_skills"] == ["SQL"]
+    assert result["skills"] == [
+        {"id": "skill_python", "name": "Python"},
+        {"id": "skill_sql", "name": "SQL"},
+    ]
     assert result["project_excerpt"] == "Created automated tests with pytest"
     assert "MysteryTool" not in result["project_excerpt"]
 

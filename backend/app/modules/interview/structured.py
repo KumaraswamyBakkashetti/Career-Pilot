@@ -9,6 +9,7 @@ from starlette.concurrency import run_in_threadpool
 from app.core.errors import ApplicationError
 from app.modules.interview.llm import LanguageModel
 from app.modules.interview.llm_followups import ask_model
+from app.modules.interview.skill_questions import question_for
 from app.modules.knowledge.models import normalize_alias
 from app.modules.student.extraction import HEADINGS, extract_text, validate_document
 from app.modules.student.service import StudentService
@@ -89,6 +90,8 @@ def _round_meta(stage: Stage, focus: str | None = None) -> dict[str, Any]:
 
 
 def _select_technical_skill(ctx: dict[str, Any], history: list[dict[str, str]]) -> str | None:
+    if ctx.get("focus_skill"):
+        return str(ctx["focus_skill"])
     asked_text = " ".join(item.get("question", "") for item in history).casefold()
     role_skills: list[str] = list(ctx.get("role_skills") or [])
     confirmed_skills: list[str] = list(ctx.get("confirmed_skills") or [])
@@ -102,6 +105,19 @@ def _select_technical_skill(ctx: dict[str, Any], history: list[dict[str, str]]) 
         if skill.casefold() not in asked_text:
             return skill
     return prioritized[0] if prioritized else None
+
+
+def _skill_tag(ctx: dict[str, Any], name: str | None) -> dict[str, str]:
+    """Which skill a question tests, so its result can count as evidence for that skill."""
+    for skill in ctx.get("skills") or []:
+        if skill["name"] == name:
+            return {"skill_id": skill["id"], "skill_name": skill["name"]}
+    return {}
+
+
+def _names(skill: str | None, question: str) -> bool:
+    """A generated question only counts for a skill when it clearly is about that skill."""
+    return bool(skill) and str(skill).casefold() in question.casefold()
 
 
 def _is_similar_question(candidate: str, previous: list[str]) -> bool:
@@ -195,7 +211,9 @@ async def context(student: StudentService, owner: str) -> dict[str, Any]:
         )
     )[:20]
     relations = await student.knowledge.related(role.id, "Role", "REQUIRES_SKILL", False, 30, 0)
-    role_skills = [item.entity.name for item in relations.items][:15] if relations else []
+    required = [item.entity for item in relations.items] if relations else []
+    skills = {item.skill_id: item.skill_name for item in evidence if item.skill_name in confirmed}
+    skills.update({item.id: item.name for item in required})
     return {
         "role_id": role.id,
         "role_name": role.name,
@@ -203,7 +221,8 @@ async def context(student: StudentService, owner: str) -> dict[str, Any]:
         "resume_name": active.original_filename,
         "project_excerpt": project_excerpt(text),
         "confirmed_skills": confirmed,
-        "role_skills": role_skills,
+        "role_skills": [item.name for item in required][:15],
+        "skills": [{"id": key, "name": name} for key, name in skills.items() if key],
     }
 
 
@@ -245,12 +264,23 @@ def next_question(
             "question": DSA_PROBLEM,
             **_round_meta(stage, "Two-sum problem"),
         }
-    target_skill = (
-        _select_technical_skill(ctx, history)
-        if stage in {"technical", "technical_followup"}
-        else None
-    )
     latest_turn = history[-1]
+    target_skill = None
+    if stage == "technical":
+        target_skill = _select_technical_skill(ctx, history)
+    elif stage == "technical_followup":  # Stay on the skill that was asked about.
+        target_skill = latest_turn.get("skill_name")
+    tag = _skill_tag(ctx, target_skill)
+    if stage == "technical" and tag:
+        written = question_for(tag["skill_id"], ctx.get("asked_technical") or [])
+        if written:
+            return {
+                "done": False,
+                "stage": stage,
+                "question": written,
+                **_round_meta(stage, target_skill),
+                **tag,
+            }
     latest_answer = " ".join(latest_turn["answer"].split())[:1200]
     answer_words = len(latest_answer.split())
     brief_answer = answer_words < 12
@@ -366,6 +396,7 @@ def next_question(
                 "stage": stage,
                 "question": question,
                 **_round_meta(stage, stage_focus),
+                **(tag if is_followup or _names(target_skill, question) else {}),
             }
         data["retry_instruction"] = (
             "That question repeated or was too close to an earlier question in asked_questions. "
@@ -382,4 +413,6 @@ def next_question(
         "stage": stage,
         "question": prepared,
         **_round_meta(stage, "Prepared question"),
+        # The prepared opening question is general, so it is not evidence about one skill.
+        **(tag if is_followup else {}),
     }

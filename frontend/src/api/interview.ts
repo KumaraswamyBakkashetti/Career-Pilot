@@ -39,6 +39,8 @@ export type StructuredTurn = {
   stage: StructuredStage;
   question: string;
   answer: string;
+  /** Set when the question tested one skill, so its result counts as evidence. */
+  skill_name?: string | null;
 };
 export type StructuredQuestion = {
   stage: StructuredStage;
@@ -118,6 +120,7 @@ export function createInterviewSession(
   token: string,
   context: InterviewContext,
   finalRound: "dsa" | "ai",
+  skillId?: string,
 ): Promise<InterviewSession> {
   return sendSession(
     "POST",
@@ -127,6 +130,7 @@ export function createInterviewSession(
       role_id: context.role_id,
       resume_id: context.resume_id,
       final_round: finalRound,
+      ...(skillId ? { skill_id: skillId } : {}),
     },
     201,
   );

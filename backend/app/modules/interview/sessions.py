@@ -46,16 +46,35 @@ class InterviewSessions:
     async def recent(self, student_id: str) -> list[Record]:
         return await self.repository.recent(student_id)
 
+    async def scored(self, student_id: str) -> list[Record]:
+        return await self.repository.scored(student_id)
+
     async def delete(self, student_id: str, session_id: str) -> None:
         if not await self.repository.delete(student_id, session_id):
             raise ApplicationError("INTERVIEW_SESSION_NOT_FOUND")
 
     async def start(
-        self, student_id: str, role_id: str, resume_id: str, final_round: Literal["dsa", "ai"]
+        self,
+        student_id: str,
+        role_id: str,
+        resume_id: str,
+        final_round: Literal["dsa", "ai"],
+        skill_id: str | None = None,
     ) -> Record:
         context = await structured.context(self.student, student_id)
         if context["role_id"] != role_id or context["resume_id"] != resume_id:
             raise ApplicationError("INTERVIEW_CONTEXT_CHANGED")
+        if skill_id is not None:
+            names = {skill["id"]: skill["name"] for skill in context["skills"]}
+            if skill_id not in names:
+                raise ApplicationError("SKILL_NOT_FOUND")
+            context["focus_skill"] = names[skill_id]
+        context["asked_technical"] = [
+            turn["question"]
+            for session in await self.repository.recent(student_id)
+            for turn in session["turns"]
+            if turn["stage"] == "technical"
+        ]
         now = datetime.now(UTC)
         record: Record = {
             "session_id": "interview_" + uuid4().hex,
@@ -220,4 +239,5 @@ class InterviewSessions:
 
     @staticmethod
     def _turn(current: dict[str, Any], answer: str) -> dict[str, str]:
-        return {"stage": current["stage"], "question": current["question"], "answer": answer}
+        kept = ("stage", "question", "skill_id", "skill_name")
+        return {**{key: current[key] for key in kept if current.get(key)}, "answer": answer}

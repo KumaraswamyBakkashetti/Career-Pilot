@@ -14,15 +14,21 @@ export function StructuredInterview({
   onClose,
   onSinglePractice,
   displayName = "",
+  initialSkill,
+  onPractise,
 }: {
   token: string;
   onClose: () => void;
   onSinglePractice: () => void;
   displayName?: string;
+  /** The skill to preselect for the technical round. */
+  initialSkill?: string;
+  onPractise?: (skillId: string) => void;
 }) {
   const { setup, live, started, results } = useStructuredInterview(
     token,
     displayName,
+    initialSkill,
   );
 
   if (results)
@@ -48,6 +54,7 @@ export function StructuredInterview({
         }))}
         onClose={onClose}
         onBack={results.close}
+        onPractise={onPractise}
       />
     );
   if (started) return <LiveInterview interview={live} onClose={onClose} />;

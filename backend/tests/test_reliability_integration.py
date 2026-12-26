@@ -125,6 +125,28 @@ def test_repeated_wrong_passwords_are_limited() -> None:
         assert int(limited.headers["Retry-After"]) > 0
 
 
+async def test_only_scored_interviews_about_a_skill_are_evidence(adapter: MongoDBAdapter) -> None:
+    repository = MongoInterviewRepository(adapter)
+    owner, now = "student_" + "a" * 32, datetime.now(UTC)
+    tested = [{"stage": "technical", "question": "q", "answer": "a", "skill_id": "skill_sql"}]
+    ready = {"status": "ready", "request_id": "r", "result": {"categories": []}}
+
+    async def save(name: str, days_ago: int, **changes: Any) -> None:
+        record = {"student_id": owner, "session_id": name, "turns": tested, "feedback": ready}
+        await repository.create({**record, "created_at": now - timedelta(days=days_ago), **changes})
+
+    await save("older", 2)
+    await save("newer", 1)
+    await save("waiting", 0, feedback={"status": "queued", "request_id": "r"})
+    await save("general", 0, turns=[{"stage": "technical", "question": "q", "answer": "a"}])
+    await save("someone_else", 0, student_id="student_" + "b" * 32)
+    found = await repository.scored(owner)
+    assert [item["session_id"] for item in found] == ["newer", "older"]
+    assert found[0]["turns"] == [{"skill_id": "skill_sql"}]  # Answers are not loaded.
+    assert await repository.delete(owner, "newer")
+    assert [item["session_id"] for item in await repository.scored(owner)] == ["older"]
+
+
 def test_interview_and_background_feedback_end_to_end(
     monkeypatch: pytest.MonkeyPatch, own_database: Settings
 ) -> None:

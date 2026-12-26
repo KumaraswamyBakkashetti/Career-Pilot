@@ -31,6 +31,7 @@ type Props = {
   onSignOut: () => void;
   onOpenInterview: () => void;
   onOpenInterviewHistory: () => void;
+  practicePlan?: ReactNode;
   children: ReactNode;
 };
 
@@ -49,6 +50,7 @@ export function StudentDashboard({
   onSignOut,
   onOpenInterview,
   onOpenInterviewHistory,
+  practicePlan,
   children,
 }: Props) {
   const [internalView, setInternalView] = useState<DashboardView>("home");
@@ -221,6 +223,7 @@ export function StudentDashboard({
                 interview practice are still available.
               </p>
             )}
+            {practicePlan}
             <div className="dash-section-title">
               <div>
                 <h2>Make your next move.</h2>

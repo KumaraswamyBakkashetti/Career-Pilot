@@ -383,6 +383,12 @@ class StudentService:
         return result
 
     async def analyze(self, student_id: str) -> GapAnalysisRun:
+        run = await self.compare(student_id)
+        await self.repository.save_gap(run)
+        return run
+
+    async def compare(self, student_id: str) -> GapAnalysisRun:
+        """Compare the target role with resume evidence, without saving the result."""
         profile = await self.profile(student_id)
         if profile.target_role_id is None:
             raise ApplicationError("TARGET_ROLE_NOT_FOUND")
@@ -430,7 +436,7 @@ class StudentService:
             )
         if len(versions) != 1:
             raise ApplicationError("KNOWLEDGE_INCONSISTENT")
-        run = GapAnalysisRun(
+        return GapAnalysisRun(
             run_id=private_id("gap"),
             student_id=student_id,
             target_role_id=profile.target_role_id,
@@ -440,8 +446,6 @@ class StudentService:
             created_at=datetime.now(UTC),
             items=items,
         )
-        await self.repository.save_gap(run)
-        return run
 
     async def gap(self, student_id: str, run_id: str) -> GapAnalysisRun:
         value = await self.repository.gap(student_id, run_id)

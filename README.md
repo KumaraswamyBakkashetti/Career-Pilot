@@ -24,7 +24,7 @@ Infrastructure adapters
        +-- Neo4j: canonical career knowledge and role requirements
 ```
 
-Phase 3 retains the Phase 1 platform and Phase 2 graph. It adds short-lived signed JWT identity, Argon2 password hashes, owner-filtered persistence, private resume storage, bounded deterministic extraction, conservative canonical matching, evidence review, and versioned gap snapshots. A local research-preview interview workflow is also available; it does not provide validated proficiency scores. A small local language model writes interview questions and checks answers; no vector store, RAG, or roadmap is implemented.
+Phase 3 retains the Phase 1 platform and Phase 2 graph. It adds short-lived signed JWT identity, Argon2 password hashes, owner-filtered persistence, private resume storage, bounded deterministic extraction, conservative canonical matching, evidence review, and versioned gap snapshots. A local research-preview interview workflow is also available; it does not provide validated proficiency scores. A small local language model writes interview questions and checks answers; interview results reorder a short practice plan by a fixed rule ([ADR-007](docs/architecture/ADR-007-coaching-loop.md)). No vector store or RAG is implemented.
 
 Domain modules will be added when their real use cases arrive; there are no empty placeholder modules. See [architecture](docs/architecture/phase1.md), [ADR-001](docs/architecture/ADR-001-modular-monolith.md), and [API conventions](docs/api-contract.md).
 

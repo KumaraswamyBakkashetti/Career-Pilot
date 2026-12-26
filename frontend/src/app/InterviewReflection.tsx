@@ -7,6 +7,7 @@ import {
   type StructuredFeedback,
   type StructuredStage,
 } from "../api/interview";
+import { PracticePlan } from "./PracticePlan";
 import { ReferenceFeedback } from "./ReferenceFeedback";
 import { ConfirmDialog } from "./ui/ConfirmDialog";
 import { CheckCircleIcon, CloseIcon } from "./ui/Icons";
@@ -112,6 +113,7 @@ export function InterviewReflection({
   savedFeedback = null,
   autoScore = false,
   onSave,
+  onPractise,
   practice,
 }: {
   token: string;
@@ -126,6 +128,8 @@ export function InterviewReflection({
   autoScore?: boolean;
   /** Saves corrected answers. Without it, corrections last only for this session. */
   onSave?: (turns: ReflectionTurn[]) => Promise<void>;
+  /** Shows what this interview changed in the practice plan, and starts the next one. */
+  onPractise?: (skillId: string) => void;
   /** Single-question practice compares the opening answer with a reference instead. */
   practice?: { questionId: string; openingQuestion: string };
 }) {
@@ -334,6 +338,14 @@ export function InterviewReflection({
                 : "This is a practice estimate. A small language model looks for each point in your transcript, and it can be wrong. It is not a hiring decision."}
             </small>
           </section>
+          {scores && onPractise && !busy && !outdated && (
+            <PracticePlan
+              key={scoredWording}
+              token={token}
+              sessionId={sessionId}
+              onPractise={onPractise}
+            />
+          )}
           {turns.length > 0 && (
             <section className="ir-answers" aria-labelledby="answers-title">
               <h2 id="answers-title">Your answers</h2>

@@ -3,6 +3,7 @@ import { ApiError, COOKIE_SESSION, onSessionExpired } from "../api/client";
 import { endSession, getProfile } from "../api/student";
 import { ErrorBoundary } from "./ErrorBoundary";
 import { Onboarding } from "./Onboarding";
+import { PracticePlan } from "./PracticePlan";
 import { ProfilePage } from "./profile/ProfilePage";
 import { SessionExpired } from "./SessionExpired";
 import { sessionHint } from "./sessionHint";
@@ -127,11 +128,14 @@ function SignedInWorkspace({ onSignOut }: { onSignOut: () => void }) {
   const records = useStudentRecords(token);
   const { screen, view, open } = useScreen();
   const [singlePractice, setSinglePractice] = useState(false);
+  // Numbered, so the interview screen always opens fresh.
+  const [practice, setPractice] = useState({ skillId: "", number: 0 });
   const [expired, setExpired] = useState(false);
   const { profile } = records;
   const covered = screen === "interview" || screen === "history";
   const close = () => open(view);
-  const startInterview = () => {
+  const startInterview = (skillId = "") => {
+    setPractice(({ number }) => ({ skillId, number: number + 1 }));
     setSinglePractice(false);
     open("interview");
   };
@@ -188,7 +192,18 @@ function SignedInWorkspace({ onSignOut }: { onSignOut: () => void }) {
           onViewChange={open}
           onSignOut={onSignOut}
           onOpenInterviewHistory={() => open("history")}
-          onOpenInterview={startInterview}
+          onOpenInterview={() => startInterview()}
+          practicePlan={
+            // Left out while an interview is open, so it loads new results afterwards.
+            !covered &&
+            profile.target_role_id && (
+              <PracticePlan
+                key={profile.target_role_id}
+                token={token}
+                onPractise={startInterview}
+              />
+            )
+          }
         >
           <ProfilePage token={token} profile={profile} records={records} />
         </StudentDashboard>
@@ -212,6 +227,9 @@ function SignedInWorkspace({ onSignOut }: { onSignOut: () => void }) {
               <InterviewPractice token={token} onClose={close} />
             ) : (
               <StructuredInterview
+                key={practice.number}
+                initialSkill={practice.skillId}
+                onPractise={startInterview}
                 token={token}
                 displayName={profile.display_name}
                 onClose={close}

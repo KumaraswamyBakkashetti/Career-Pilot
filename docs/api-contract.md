@@ -38,7 +38,7 @@ Application APIs live under `/api/v1`. Infrastructure diagnostics use unversione
 
 The server owns the questions, their order, and when an interview ends. All routes are under `/api/v1/interview`.
 
-- `POST /sessions` with `role_id`, `resume_id`, `final_round`: starts and returns the first question in `current`
+- `POST /sessions` with `role_id`, `resume_id`, `final_round` and an optional `skill_id`: starts and returns the first question in `current`. The technical round tests that skill; an unknown one returns `SKILL_NOT_FOUND`/404
 - `GET /sessions`, `GET /sessions/{id}`, `DELETE /sessions/{id}`
 - `POST /sessions/{id}/answers` with `turn_index` and `answer`: saves the answer, then returns the next question. Repeating the same request is safe, including after a timeout or model failure
 - `POST /sessions/{id}/finish`: ends early, optionally with the answer in progress
@@ -48,6 +48,10 @@ The server owns the questions, their order, and when an interview ends. All rout
 - `GET /speech`: loads the speech model and returns `{"ready": true}`, or 503 when spoken answers cannot be transcribed. With a remote speech server it does not contact that server
 
 A request that no longer matches the session returns `INTERVIEW_STATE_CHANGED`/409.
+
+## Practice plan
+
+`GET /coaching/plan` ranks the target role's skills, most useful to practise first. Each item has its `importance`, `resume_status`, `state`, `priority`, and `observations` (newest first: session, date, checks met, checks missing). The first three also have learning `resources`. `state` is `NOT_TESTED`, `NEEDS_PRACTICE`, `UNSETTLED`, `REFRESH` or `ANSWERED_WELL`; none of them is a proficiency level. Without a target role it returns `TARGET_ROLE_NOT_FOUND`/404. See [ADR-007](architecture/ADR-007-coaching-loop.md).
 
 Uploads use multipart field `file` and return the resume after synchronous processing. An extraction or normalization failure returns a safe error while retaining an explicit retryable record. Private resume responses exclude `student_id` and never expose a storage key or filesystem path.
 

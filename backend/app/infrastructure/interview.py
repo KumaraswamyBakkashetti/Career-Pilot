@@ -7,6 +7,8 @@ from pymongo.errors import PyMongoError
 from app.core.errors import ApplicationError
 from app.infrastructure.mongodb import MongoDBAdapter
 
+MAX_SCORED = 200
+
 
 class MongoInterviewRepository:
     def __init__(self, adapter: MongoDBAdapter) -> None:
@@ -39,6 +41,31 @@ class MongoInterviewRepository:
                 .limit(50)
             )
             return cast(list[dict[str, Any]], await cursor.to_list(length=50))
+        except PyMongoError as exc:
+            raise ApplicationError() from exc
+
+    async def scored(self, student_id: str) -> list[dict[str, Any]]:
+        try:
+            cursor = (
+                self._sessions()
+                .find(
+                    {
+                        "student_id": student_id,
+                        "feedback.status": "ready",
+                        "turns.skill_id": {"$type": "string"},
+                    },
+                    {
+                        "_id": 0,
+                        "session_id": 1,
+                        "created_at": 1,
+                        "turns.skill_id": 1,
+                        "feedback.result.categories": 1,
+                    },
+                )
+                .sort("created_at", DESCENDING)
+                .limit(MAX_SCORED)
+            )
+            return cast(list[dict[str, Any]], await cursor.to_list(length=MAX_SCORED))
         except PyMongoError as exc:
             raise ApplicationError() from exc
 

@@ -29,6 +29,8 @@ from app.infrastructure.neo4j import Neo4jAdapter
 from app.infrastructure.resume_storage import GridFSResumeStorage
 from app.infrastructure.security import MongoSecurityStore
 from app.infrastructure.student import MongoStudentRepository
+from app.modules.coaching.routes import router as coaching_router
+from app.modules.coaching.service import CoachingService
 from app.modules.interview.routes import router as interview_router
 from app.modules.interview.runtime import InterviewRuntime
 from app.modules.interview.sessions import FEEDBACK_JOB
@@ -121,6 +123,7 @@ def create_app(
                 config, student, MongoInterviewRepository(database), queue
             )
             application.state.interviews = interviews
+            application.state.coaching = CoachingService(student, interviews.sessions)
             stack.callback(interviews.close)
             uses_database = isinstance(mongo, MongoDBAdapter)
             application.state.health = HealthService(
@@ -215,4 +218,5 @@ def create_app(
     application.include_router(knowledge_router, prefix=config.api_prefix)
     application.include_router(student_router, prefix=config.api_prefix)
     application.include_router(interview_router, prefix=config.api_prefix)
+    application.include_router(coaching_router, prefix=config.api_prefix)
     return application

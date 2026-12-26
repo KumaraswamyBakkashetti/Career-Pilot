@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { ApiError } from "../api/client";
+import { getPracticePlan, type PlannedSkill } from "../api/coaching";
 import {
   checkInterviewSpeech,
   createInterviewSession,
@@ -29,7 +30,11 @@ type Question = StructuredQuestion & { spoken: string };
 type Draft = { text: string; title: string };
 
 /** One structured interview, from setup to results. The server keeps the saved answers. */
-export function useStructuredInterview(token: string, displayName: string) {
+export function useStructuredInterview(
+  token: string,
+  displayName: string,
+  initialSkill = "",
+) {
   const [context, setContext] = useState<InterviewContext | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -44,6 +49,13 @@ export function useStructuredInterview(token: string, displayName: string) {
   });
   const [speechTerms, setSpeechTerms] = useState("");
   const [finalRound, setFinalRound] = useState<"dsa" | "ai">("dsa");
+  const [skills, setSkills] = useState<PlannedSkill[]>([]);
+  const [chosenSkill, setChosenSkill] = useState(initialSkill);
+  // Without a choice, practise what the plan puts first.
+  const skillId =
+    skills.find((item) => item.skill_id === chosenSkill)?.skill_id ??
+    skills[0]?.skill_id ??
+    "";
   const [roleName, setRoleName] = useState("");
   const [current, setCurrent] = useState<Question | null>(null);
   const [turns, setTurns] = useState<StructuredTurn[]>([]);
@@ -112,6 +124,22 @@ export function useStructuredInterview(token: string, displayName: string) {
       epoch.current += 1;
     };
   }, [token]);
+
+  const settingUp = !started && !reflection;
+  useEffect(() => {
+    if (!settingUp) return;
+    let active = true;
+    // Loaded again after each interview, because its result can change the order.
+    getPracticePlan(token).then(
+      (plan) => {
+        if (active) setSkills(plan.items);
+      },
+      () => {}, // The server chooses a skill when the plan is not available.
+    );
+    return () => {
+      active = false;
+    };
+  }, [token, settingUp]);
 
   function openResults(history: StructuredTurn[], notice = "") {
     setSaveNotice(notice);
@@ -225,7 +253,14 @@ export function useStructuredInterview(token: string, displayName: string) {
 
   function start() {
     if (context && confirmed)
-      void open(() => createInterviewSession(token, context, finalRound));
+      void open(() =>
+        createInterviewSession(
+          token,
+          context,
+          finalRound,
+          skillId || undefined,
+        ),
+      );
   }
 
   function resume(session: InterviewSession) {
@@ -374,6 +409,9 @@ export function useStructuredInterview(token: string, displayName: string) {
       resumable,
       finalRound,
       onFinalRound: setFinalRound,
+      skills,
+      skillId,
+      onSkill: setChosenSkill,
       speechTerms,
       onSpeechTerms: setSpeechTerms,
       confirmed,

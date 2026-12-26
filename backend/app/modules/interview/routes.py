@@ -65,12 +65,15 @@ class StructuredTurn(BaseModel):
     stage: structured.Stage
     question: str = Field(min_length=1, max_length=300)
     answer: str = Field(min_length=1, max_length=4000)
+    skill_name: str | None = None
 
 
 class SessionCreate(BaseModel):
     role_id: str = Field(pattern=r"^role_[a-z0-9_]+$", max_length=120)
     resume_id: str = Field(pattern=r"^resume_[a-f0-9]{32}$")
     final_round: Literal["dsa", "ai"]
+    # The skill the technical round should test. Left out, the server chooses one.
+    skill_id: str | None = Field(default=None, pattern=r"^skill_[a-z0-9_]+$", max_length=120)
 
 
 Answer = Annotated[str, Field(min_length=1, max_length=4000, pattern=r"\S")]
@@ -127,7 +130,9 @@ SessionId = Annotated[str, Path(pattern=r"^interview_[a-f0-9]{32}$")]
 @router.post("/sessions", response_model=SessionView, status_code=201)
 async def create_session(body: SessionCreate, owner: Identity, value: Sessions) -> SessionView:
     return SessionView.model_validate(
-        await value.start(owner.student_id, body.role_id, body.resume_id, body.final_round)
+        await value.start(
+            owner.student_id, body.role_id, body.resume_id, body.final_round, body.skill_id
+        )
     )
 
 

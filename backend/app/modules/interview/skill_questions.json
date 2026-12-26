@@ -1,0 +1,1305 @@
+{
+  "status": "DRAFT: written with AI help, not yet reviewed by a subject expert",
+  "skills": {
+    "skill_python": [
+      {
+        "question": "What is the difference between a list and a generator in Python, and when would you choose each one?",
+        "key_facts": [
+          {
+            "label": "What a list holds",
+            "criterion": "says that a list keeps all its items in memory"
+          },
+          {
+            "label": "What a generator does",
+            "criterion": "says that a generator produces items one at a time, only when they are needed"
+          },
+          {
+            "label": "Limits of a generator",
+            "criterion": "says that a generator can be used only once, or has no length or indexing"
+          },
+          {
+            "label": "When to use each",
+            "criterion": "gives a case for each, such as a generator for large data or a list for repeated access"
+          }
+        ]
+      },
+      {
+        "question": "How does Python handle an exception that is raised inside a function, and where should you catch it?",
+        "key_facts": [
+          {
+            "label": "How it travels",
+            "criterion": "says that an exception moves up through the calling functions until something catches it"
+          },
+          {
+            "label": "If nothing catches it",
+            "criterion": "says that an uncaught exception stops the program or prints a traceback"
+          },
+          {
+            "label": "Where to catch it",
+            "criterion": "says to catch an exception where the program can do something useful about it"
+          },
+          {
+            "label": "Catching too much",
+            "criterion": "says to catch specific exceptions, or that a bare except hides bugs"
+          }
+        ]
+      },
+      {
+        "question": "Why can a mutable default argument cause a bug in Python, and how would you avoid it?",
+        "key_facts": [
+          {
+            "label": "When the default is created",
+            "criterion": "says that the default value is created once, when the function is defined"
+          },
+          {
+            "label": "Shared between calls",
+            "criterion": "says that later calls share the same list or dictionary"
+          },
+          {
+            "label": "Using None",
+            "criterion": "says to use None as the default and create the new value inside the function"
+          },
+          {
+            "label": "An example",
+            "criterion": "gives an example, such as a list that keeps growing between calls"
+          }
+        ]
+      }
+    ],
+    "skill_sql": [
+      {
+        "question": "What is the difference between WHERE and HAVING in SQL, and when do you need each one?",
+        "key_facts": [
+          {
+            "label": "What WHERE filters",
+            "criterion": "says that WHERE filters single rows before grouping"
+          },
+          {
+            "label": "What HAVING filters",
+            "criterion": "says that HAVING filters groups after GROUP BY"
+          },
+          {
+            "label": "Aggregates",
+            "criterion": "says that conditions on COUNT, SUM or another aggregate belong in HAVING"
+          },
+          {
+            "label": "Speed or example",
+            "criterion": "says that filtering early with WHERE is faster, or gives an example query"
+          }
+        ]
+      },
+      {
+        "question": "How would you find duplicate rows in a table with SQL, and what could make that query slow?",
+        "key_facts": [
+          {
+            "label": "Grouping",
+            "criterion": "says to use GROUP BY on the columns that define a duplicate"
+          },
+          {
+            "label": "Counting",
+            "criterion": "says to keep groups with HAVING COUNT greater than one, or uses ROW_NUMBER"
+          },
+          {
+            "label": "Why it is slow",
+            "criterion": "says that the database must scan or sort the whole table"
+          },
+          {
+            "label": "Making it faster or preventing it",
+            "criterion": "suggests an index or a unique constraint on those columns"
+          }
+        ]
+      },
+      {
+        "question": "What does a SQL transaction guarantee, and what does it cost to keep one open for a long time?",
+        "key_facts": [
+          {
+            "label": "All or nothing",
+            "criterion": "says that either all the changes happen or none of them do"
+          },
+          {
+            "label": "Isolation or durability",
+            "criterion": "says that a transaction is isolated from others, or that committed data survives a crash"
+          },
+          {
+            "label": "Locks",
+            "criterion": "says that a long transaction holds locks and makes others wait"
+          },
+          {
+            "label": "Keeping it short",
+            "criterion": "says to keep transactions short, or names another cost such as old row versions or deadlocks"
+          }
+        ]
+      }
+    ],
+    "skill_postgresql": [
+      {
+        "question": "How would you find out why a PostgreSQL query is slow, and what would you look for in its plan?",
+        "key_facts": [
+          {
+            "label": "Reading the plan",
+            "criterion": "names EXPLAIN or EXPLAIN ANALYZE"
+          },
+          {
+            "label": "Scans",
+            "criterion": "says to look for a sequential scan on a large table or a missing index"
+          },
+          {
+            "label": "Estimates",
+            "criterion": "says to compare estimated rows with actual rows, or mentions old statistics"
+          },
+          {
+            "label": "Finding the slow part",
+            "criterion": "says to find the step that takes the most time, or names a tool such as pg_stat_statements"
+          }
+        ]
+      },
+      {
+        "question": "How does PostgreSQL let people read a table while someone else is changing it, and what does that cost?",
+        "key_facts": [
+          {
+            "label": "Row versions",
+            "criterion": "says that PostgreSQL keeps several versions of a row, or names MVCC"
+          },
+          {
+            "label": "Snapshots",
+            "criterion": "says that a reader sees a consistent snapshot of the data"
+          },
+          {
+            "label": "Readers and writers",
+            "criterion": "says that readers do not block writers and writers do not block readers"
+          },
+          {
+            "label": "The cost",
+            "criterion": "says that old row versions take space and must be cleaned up by VACUUM"
+          }
+        ]
+      },
+      {
+        "question": "When would you store data as JSONB in PostgreSQL instead of in normal columns, and what do you give up?",
+        "key_facts": [
+          {
+            "label": "When it fits",
+            "criterion": "says that JSONB suits data whose structure varies or is not known in advance"
+          },
+          {
+            "label": "Lost checks",
+            "criterion": "says that you lose column types, foreign keys or other constraints"
+          },
+          {
+            "label": "Searching it",
+            "criterion": "says that JSONB can be indexed with GIN, or that queries on it are harder or slower"
+          },
+          {
+            "label": "Prefer columns",
+            "criterion": "says that fields used often in filters or joins should be normal columns"
+          }
+        ]
+      }
+    ],
+    "skill_javascript": [
+      {
+        "question": "How does JavaScript run asynchronous code on a single thread, and what can block it?",
+        "key_facts": [
+          {
+            "label": "Event loop",
+            "criterion": "says that an event loop runs waiting callbacks when the current code has finished"
+          },
+          {
+            "label": "Work outside the thread",
+            "criterion": "says that the browser or runtime handles timers or network requests in the background"
+          },
+          {
+            "label": "Promises or await",
+            "criterion": "mentions promises, async and await, or the task queues"
+          },
+          {
+            "label": "What blocks it",
+            "criterion": "says that long synchronous work blocks everything else"
+          }
+        ]
+      },
+      {
+        "question": "What is a closure in JavaScript, and can you give an example where it helps or causes a bug?",
+        "key_facts": [
+          {
+            "label": "What it is",
+            "criterion": "says that a closure is a function that remembers variables from where it was created"
+          },
+          {
+            "label": "After the outer function ends",
+            "criterion": "says that the variables stay available after the outer function has returned"
+          },
+          {
+            "label": "A use",
+            "criterion": "gives a use such as private state, a counter or an event handler"
+          },
+          {
+            "label": "A problem",
+            "criterion": "gives a problem such as var in a loop, a stale value or memory that is not released"
+          }
+        ]
+      },
+      {
+        "question": "What is the difference between == and === in JavaScript, and why does it matter?",
+        "key_facts": [
+          {
+            "label": "Loose equality",
+            "criterion": "says that == converts the types before comparing"
+          },
+          {
+            "label": "Strict equality",
+            "criterion": "says that === compares the type and the value without converting"
+          },
+          {
+            "label": "A surprising result",
+            "criterion": "gives an example such as 0 == '' or '1' == 1 being true"
+          },
+          {
+            "label": "Which to use",
+            "criterion": "says to use === by default because it avoids hidden bugs"
+          }
+        ]
+      }
+    ],
+    "skill_typescript": [
+      {
+        "question": "What problems does TypeScript catch that JavaScript does not, and what can it still miss while the program runs?",
+        "key_facts": [
+          {
+            "label": "Before running",
+            "criterion": "says that TypeScript finds type errors before the program runs"
+          },
+          {
+            "label": "An example",
+            "criterion": "gives an example such as a missing property, a wrong argument or a possible null"
+          },
+          {
+            "label": "Types disappear",
+            "criterion": "says that types are removed and are not checked while the program runs"
+          },
+          {
+            "label": "Outside data",
+            "criterion": "says that data from an API or user can still have the wrong shape and needs checking"
+          }
+        ]
+      },
+      {
+        "question": "What is the difference between any and unknown in TypeScript, and when would you use each one?",
+        "key_facts": [
+          {
+            "label": "What any does",
+            "criterion": "says that any turns off type checking"
+          },
+          {
+            "label": "What unknown does",
+            "criterion": "says that unknown accepts any value but must be checked before use"
+          },
+          {
+            "label": "Narrowing",
+            "criterion": "mentions narrowing the type, such as with typeof or a type guard"
+          },
+          {
+            "label": "When to use each",
+            "criterion": "says to prefer unknown for outside data, or to use any only as a last resort"
+          }
+        ]
+      },
+      {
+        "question": "How would you describe a value in TypeScript that can be either a success or an error, and why that way?",
+        "key_facts": [
+          {
+            "label": "Union type",
+            "criterion": "says to use a union of a success type and an error type"
+          },
+          {
+            "label": "A shared field",
+            "criterion": "says that a common field such as status or ok tells the two apart"
+          },
+          {
+            "label": "The compiler helps",
+            "criterion": "says that checking the field lets the compiler know which fields exist"
+          },
+          {
+            "label": "Why it is better",
+            "criterion": "says that impossible combinations cannot be written, or that every case must be handled"
+          }
+        ]
+      }
+    ],
+    "skill_html": [
+      {
+        "question": "Why does it matter which HTML element you use for a button or a heading, and what goes wrong with a plain div?",
+        "key_facts": [
+          {
+            "label": "Meaning",
+            "criterion": "says that the element tells browsers or assistive technology what the content is"
+          },
+          {
+            "label": "Keyboard",
+            "criterion": "says that a real button works with the keyboard or can receive focus"
+          },
+          {
+            "label": "Screen readers",
+            "criterion": "says that screen readers use headings or roles to describe or navigate the page"
+          },
+          {
+            "label": "The cost of a div",
+            "criterion": "says that a div needs extra code for a role, focus or key handling"
+          }
+        ]
+      },
+      {
+        "question": "How do you connect a label to a form field in HTML, and who benefits from it?",
+        "key_facts": [
+          {
+            "label": "for and id",
+            "criterion": "says that the for attribute of the label matches the id of the field"
+          },
+          {
+            "label": "Wrapping",
+            "criterion": "says that the field can also be placed inside the label"
+          },
+          {
+            "label": "Screen readers",
+            "criterion": "says that a screen reader reads the label when the field is focused"
+          },
+          {
+            "label": "Clicking",
+            "criterion": "says that clicking the label focuses the field or gives a larger target"
+          }
+        ]
+      },
+      {
+        "question": "What does the browser do with a script tag in HTML, and how do async and defer change that?",
+        "key_facts": [
+          {
+            "label": "Default behaviour",
+            "criterion": "says that a normal script stops the page from being parsed until it has run"
+          },
+          {
+            "label": "async",
+            "criterion": "says that async downloads in parallel and runs as soon as it is ready"
+          },
+          {
+            "label": "defer",
+            "criterion": "says that defer runs the script after the page has been parsed"
+          },
+          {
+            "label": "Order",
+            "criterion": "says that defer keeps the script order and async does not"
+          }
+        ]
+      }
+    ],
+    "skill_css": [
+      {
+        "question": "How does the browser decide which CSS rule wins when several match the same element?",
+        "key_facts": [
+          {
+            "label": "Specificity",
+            "criterion": "says that a more specific selector wins"
+          },
+          {
+            "label": "Kinds of selector",
+            "criterion": "says that an id counts more than a class, or a class more than an element"
+          },
+          {
+            "label": "Order",
+            "criterion": "says that the later rule wins when specificity is equal"
+          },
+          {
+            "label": "Important or inline",
+            "criterion": "says that !important, inline styles or layers change the result"
+          }
+        ]
+      },
+      {
+        "question": "When would you use CSS grid instead of flexbox, and what are the limits of each one?",
+        "key_facts": [
+          {
+            "label": "Grid",
+            "criterion": "says that grid handles rows and columns together"
+          },
+          {
+            "label": "Flexbox",
+            "criterion": "says that flexbox arranges items in one direction"
+          },
+          {
+            "label": "When to use each",
+            "criterion": "gives a case for each, such as grid for a page and flexbox for a toolbar"
+          },
+          {
+            "label": "A limit",
+            "criterion": "names a limit, such as flexbox not lining up items across rows"
+          }
+        ]
+      },
+      {
+        "question": "How would you make a page layout work on both phones and wide screens with CSS, and how would you check it?",
+        "key_facts": [
+          {
+            "label": "Media or container queries",
+            "criterion": "mentions media queries or container queries"
+          },
+          {
+            "label": "Flexible sizes",
+            "criterion": "says to use relative sizes such as percentages, fr, rem or max-width"
+          },
+          {
+            "label": "Small screens first",
+            "criterion": "says to start with the small layout, or to stack columns on phones"
+          },
+          {
+            "label": "Checking it",
+            "criterion": "says to test at several widths or on real devices"
+          }
+        ]
+      }
+    ],
+    "skill_git": [
+      {
+        "question": "What is the difference between merge and rebase in Git, and when is rebase a bad idea?",
+        "key_facts": [
+          {
+            "label": "What merge does",
+            "criterion": "says that a merge keeps both histories or creates a merge commit"
+          },
+          {
+            "label": "What rebase does",
+            "criterion": "says that a rebase moves or copies commits on top of another branch"
+          },
+          {
+            "label": "History changes",
+            "criterion": "says that a rebase rewrites history or changes the commit hashes"
+          },
+          {
+            "label": "When to avoid it",
+            "criterion": "says that rebasing commits that other people already have is a bad idea"
+          }
+        ]
+      },
+      {
+        "question": "How would you undo a commit in Git that other people have already pulled, and why that way?",
+        "key_facts": [
+          {
+            "label": "Revert",
+            "criterion": "says to use git revert"
+          },
+          {
+            "label": "A new commit",
+            "criterion": "says that revert adds a new commit that undoes the change"
+          },
+          {
+            "label": "Not rewriting",
+            "criterion": "says that reset or a force push would rewrite shared history"
+          },
+          {
+            "label": "Effect on others",
+            "criterion": "says that others can simply pull, or that rewriting would break their copies"
+          }
+        ]
+      },
+      {
+        "question": "What happens when two Git branches change the same line, and how do you resolve it safely?",
+        "key_facts": [
+          {
+            "label": "Conflict",
+            "criterion": "says that Git reports a conflict because it cannot choose"
+          },
+          {
+            "label": "Markers",
+            "criterion": "says that Git marks both versions in the file"
+          },
+          {
+            "label": "Resolving",
+            "criterion": "says to edit the file to the right result and then add and commit it"
+          },
+          {
+            "label": "Checking",
+            "criterion": "says to run the tests or talk to the other author before finishing"
+          }
+        ]
+      }
+    ],
+    "skill_http": [
+      {
+        "question": "What does it mean for an HTTP method to be idempotent, and why does that matter when a request is retried?",
+        "key_facts": [
+          {
+            "label": "What idempotent means",
+            "criterion": "says that sending the same request several times has the same effect as sending it once"
+          },
+          {
+            "label": "Which methods",
+            "criterion": "names which methods are idempotent, such as GET, PUT or DELETE, or says that POST is not"
+          },
+          {
+            "label": "Why clients retry",
+            "criterion": "says that a client may retry because it cannot know whether the first request worked"
+          },
+          {
+            "label": "Making retries safe",
+            "criterion": "names a way to make a retry safe, such as an idempotency key"
+          }
+        ]
+      },
+      {
+        "question": "How does HTTP caching work, and what can go wrong when a response is cached for too long?",
+        "key_facts": [
+          {
+            "label": "Stored responses",
+            "criterion": "says that a browser or proxy keeps a response and uses it again"
+          },
+          {
+            "label": "Cache headers",
+            "criterion": "names Cache-Control, max-age or Expires"
+          },
+          {
+            "label": "Checking for changes",
+            "criterion": "mentions ETag, Last-Modified or a 304 response"
+          },
+          {
+            "label": "Too long",
+            "criterion": "says that people can see old or private data when it is cached too long"
+          }
+        ]
+      },
+      {
+        "question": "What is the difference between a 401 and a 403 response in HTTP, and when would you return each one?",
+        "key_facts": [
+          {
+            "label": "401",
+            "criterion": "says that 401 means the user is not signed in or the credentials are not valid"
+          },
+          {
+            "label": "403",
+            "criterion": "says that 403 means the user is known but not allowed"
+          },
+          {
+            "label": "Examples",
+            "criterion": "gives an example, such as a missing token for 401 or a normal user on an admin page for 403"
+          },
+          {
+            "label": "What the client does",
+            "criterion": "says that signing in can fix a 401 but not a 403, or that 404 can hide a resource"
+          }
+        ]
+      }
+    ],
+    "skill_rest": [
+      {
+        "question": "How would you design REST API endpoints for creating and listing orders, and which status codes would you return?",
+        "key_facts": [
+          {
+            "label": "Paths and methods",
+            "criterion": "says to use POST for creating and GET for listing on an orders path"
+          },
+          {
+            "label": "Created",
+            "criterion": "says that a successful creation returns 201"
+          },
+          {
+            "label": "Errors",
+            "criterion": "names an error status such as 400, 401, 404 or 422 for bad requests"
+          },
+          {
+            "label": "Lists or retries",
+            "criterion": "mentions paging or filtering the list, or preventing duplicate orders"
+          }
+        ]
+      },
+      {
+        "question": "How would you add paging to a REST API that returns many items, and what are the limits of your approach?",
+        "key_facts": [
+          {
+            "label": "Page size",
+            "criterion": "says to limit how many items one response returns"
+          },
+          {
+            "label": "Offset or cursor",
+            "criterion": "names offset paging or cursor paging"
+          },
+          {
+            "label": "A limit of offset",
+            "criterion": "says that offset gets slow on later pages, or that items can be skipped or repeated"
+          },
+          {
+            "label": "Next page",
+            "criterion": "says that the response tells the client how to get the next page, or that the order must be stable"
+          }
+        ]
+      },
+      {
+        "question": "How would you change a REST API that other teams already use without breaking them?",
+        "key_facts": [
+          {
+            "label": "Adding is safe",
+            "criterion": "says that adding optional fields does not break existing clients"
+          },
+          {
+            "label": "Breaking changes",
+            "criterion": "says that removing or renaming fields breaks clients"
+          },
+          {
+            "label": "Versions",
+            "criterion": "says to publish a new version for breaking changes"
+          },
+          {
+            "label": "Time to move",
+            "criterion": "says to warn clients and keep the old version for some time"
+          }
+        ]
+      }
+    ],
+    "skill_testing": [
+      {
+        "question": "What is the difference between a unit test and an integration test, and what does each one miss?",
+        "key_facts": [
+          {
+            "label": "Unit test",
+            "criterion": "says that a unit test checks a small piece alone"
+          },
+          {
+            "label": "Integration test",
+            "criterion": "says that an integration test checks several parts working together"
+          },
+          {
+            "label": "What unit tests miss",
+            "criterion": "says that unit tests miss problems between parts"
+          },
+          {
+            "label": "What integration tests cost",
+            "criterion": "says that integration tests are slower or make the cause harder to find"
+          }
+        ]
+      },
+      {
+        "question": "When would you replace a real dependency with a fake one in a test, and what is the risk?",
+        "key_facts": [
+          {
+            "label": "When to replace it",
+            "criterion": "says to replace something slow, costly or unreliable, such as a network service"
+          },
+          {
+            "label": "Control",
+            "criterion": "says that a fake lets you create errors or fixed results on demand"
+          },
+          {
+            "label": "The risk",
+            "criterion": "says that the fake can behave differently from the real thing"
+          },
+          {
+            "label": "Reducing the risk",
+            "criterion": "says to also keep some tests with the real dependency"
+          }
+        ]
+      },
+      {
+        "question": "A test sometimes passes and sometimes fails. How would you find the cause in your software tests?",
+        "key_facts": [
+          {
+            "label": "Repeat it",
+            "criterion": "says to run the test many times or reproduce the failure"
+          },
+          {
+            "label": "Timing",
+            "criterion": "names timing, waiting or parallel work as a possible cause"
+          },
+          {
+            "label": "Shared state",
+            "criterion": "names shared data or test order as a possible cause"
+          },
+          {
+            "label": "Fix the cause",
+            "criterion": "says to fix the cause and not only retry or ignore the test"
+          }
+        ]
+      }
+    ],
+    "skill_pytest": [
+      {
+        "question": "What is a pytest fixture, and how do you choose how long it should live?",
+        "key_facts": [
+          {
+            "label": "What it is",
+            "criterion": "says that a fixture prepares something that a test needs"
+          },
+          {
+            "label": "How a test gets it",
+            "criterion": "says that a test asks for a fixture by naming it as an argument"
+          },
+          {
+            "label": "Scope",
+            "criterion": "says that scope decides how long it lives, such as function, module or session"
+          },
+          {
+            "label": "The trade-off",
+            "criterion": "says that a longer scope is faster but tests can affect each other"
+          }
+        ]
+      },
+      {
+        "question": "How would you run one pytest test with many different inputs, and what does that make easier?",
+        "key_facts": [
+          {
+            "label": "parametrize",
+            "criterion": "names pytest.mark.parametrize"
+          },
+          {
+            "label": "Inputs and results",
+            "criterion": "says to list the inputs with their expected results"
+          },
+          {
+            "label": "Separate results",
+            "criterion": "says that each case runs and fails on its own"
+          },
+          {
+            "label": "Less repetition",
+            "criterion": "says that new cases are easy to add or code is not repeated"
+          }
+        ]
+      },
+      {
+        "question": "How would you test with pytest that a function raises the right error, and what mistake should you avoid?",
+        "key_facts": [
+          {
+            "label": "pytest.raises",
+            "criterion": "names pytest.raises"
+          },
+          {
+            "label": "With block",
+            "criterion": "says to put the call inside a with block"
+          },
+          {
+            "label": "Checking the message",
+            "criterion": "says to check the message or details of the error"
+          },
+          {
+            "label": "The mistake",
+            "criterion": "says not to expect a very general exception or put too much code in the block"
+          }
+        ]
+      }
+    ],
+    "skill_test_design": [
+      {
+        "question": "How would you choose test cases for a field that accepts ages from 18 to 65, and why those values?",
+        "key_facts": [
+          {
+            "label": "Boundaries",
+            "criterion": "says to test the edges, such as 17, 18, 65 and 66"
+          },
+          {
+            "label": "Groups",
+            "criterion": "says that values which behave the same need only one test"
+          },
+          {
+            "label": "Bad input",
+            "criterion": "says to test empty, negative or text values"
+          },
+          {
+            "label": "Why",
+            "criterion": "says that mistakes often happen at the edges"
+          }
+        ]
+      },
+      {
+        "question": "How do you decide that you have enough test cases, and why is code coverage not the whole answer?",
+        "key_facts": [
+          {
+            "label": "Requirements",
+            "criterion": "says to cover the requirements or expected behaviour"
+          },
+          {
+            "label": "Risk",
+            "criterion": "says to test more where failure would be worse or more likely"
+          },
+          {
+            "label": "Coverage is not checking",
+            "criterion": "says that coverage shows that code ran, not that the result was checked"
+          },
+          {
+            "label": "Missing cases",
+            "criterion": "says that coverage cannot show missing cases or missing code"
+          }
+        ]
+      },
+      {
+        "question": "How would you design test cases for a login form, including the ones that should fail?",
+        "key_facts": [
+          {
+            "label": "Success",
+            "criterion": "says to test signing in with correct details"
+          },
+          {
+            "label": "Wrong details",
+            "criterion": "says to test a wrong password or an unknown user"
+          },
+          {
+            "label": "Bad input",
+            "criterion": "says to test empty fields or badly formed input"
+          },
+          {
+            "label": "Security",
+            "criterion": "mentions limits on attempts, injection or messages that reveal whether a user exists"
+          }
+        ]
+      }
+    ],
+    "skill_relational_modeling": [
+      {
+        "question": "How would you model students and courses in a relational database when each student takes many courses?",
+        "key_facts": [
+          {
+            "label": "Link table",
+            "criterion": "says to use a third table between students and courses"
+          },
+          {
+            "label": "Keys",
+            "criterion": "says that the link table holds the student and course keys"
+          },
+          {
+            "label": "No duplicates",
+            "criterion": "says that the pair of keys should be unique or the primary key"
+          },
+          {
+            "label": "Extra facts",
+            "criterion": "says that facts such as a grade or date belong in the link table"
+          }
+        ]
+      },
+      {
+        "question": "What problem does normalising relational tables solve, and when would you accept some repeated data?",
+        "key_facts": [
+          {
+            "label": "Repeated data",
+            "criterion": "says that normalising stores each fact once"
+          },
+          {
+            "label": "Update problems",
+            "criterion": "says that repeated data can become inconsistent when it is changed"
+          },
+          {
+            "label": "The cost of joins",
+            "criterion": "says that normalised data needs more joins"
+          },
+          {
+            "label": "When to repeat",
+            "criterion": "says to accept repetition for faster reads or reports"
+          }
+        ]
+      },
+      {
+        "question": "What does a foreign key protect in a relational model, and what does it cost when you write data?",
+        "key_facts": [
+          {
+            "label": "Valid references",
+            "criterion": "says that a foreign key makes sure that the referenced row exists"
+          },
+          {
+            "label": "Deleting",
+            "criterion": "says that it blocks or cascades deletes of a row that is in use"
+          },
+          {
+            "label": "The cost",
+            "criterion": "says that each write needs an extra check"
+          },
+          {
+            "label": "Index or locks",
+            "criterion": "says that the column often needs an index, or that locks can slow writes"
+          }
+        ]
+      }
+    ],
+    "skill_sql_joins": [
+      {
+        "question": "What is the difference between an inner join and a left join in SQL, and when do they give different results?",
+        "key_facts": [
+          {
+            "label": "Inner join",
+            "criterion": "says that an inner join returns only rows that match in both tables"
+          },
+          {
+            "label": "Left join",
+            "criterion": "says that a left join keeps every row of the left table"
+          },
+          {
+            "label": "NULL",
+            "criterion": "says that missing matches appear as NULL"
+          },
+          {
+            "label": "When they differ",
+            "criterion": "says that the results differ when some rows have no match, or gives an example"
+          }
+        ]
+      },
+      {
+        "question": "How can a SQL join return more rows than you expected, and how would you check for that?",
+        "key_facts": [
+          {
+            "label": "Several matches",
+            "criterion": "says that one row can match several rows in the other table"
+          },
+          {
+            "label": "Wrong totals",
+            "criterion": "says that sums or counts become too high"
+          },
+          {
+            "label": "Checking",
+            "criterion": "says to compare row counts or look for repeated keys"
+          },
+          {
+            "label": "Fixing it",
+            "criterion": "says to join on the full key or to group before joining"
+          }
+        ]
+      },
+      {
+        "question": "How would you use a SQL join to find customers who have never placed an order, and what could go wrong?",
+        "key_facts": [
+          {
+            "label": "Left join",
+            "criterion": "says to left join customers to orders"
+          },
+          {
+            "label": "Finding missing ones",
+            "criterion": "says to keep rows where the order key IS NULL"
+          },
+          {
+            "label": "A mistake",
+            "criterion": "says that a filter on orders in WHERE can remove the rows you want"
+          },
+          {
+            "label": "Another way",
+            "criterion": "names NOT EXISTS, or warns about NOT IN with NULL"
+          }
+        ]
+      }
+    ],
+    "skill_data_analysis": [
+      {
+        "question": "A data set has missing values. How do you decide what to do with them, and what is the risk of each choice?",
+        "key_facts": [
+          {
+            "label": "Why it is missing",
+            "criterion": "says to find out why the values are missing"
+          },
+          {
+            "label": "Removing rows",
+            "criterion": "says that removing rows loses data or can bias the result"
+          },
+          {
+            "label": "Filling values",
+            "criterion": "says that filling in a mean or guess can hide variation or distort the result"
+          },
+          {
+            "label": "Being open",
+            "criterion": "says to compare the results or to report what was done"
+          }
+        ]
+      },
+      {
+        "question": "Sales dropped last month. How would you analyse the data to find out why?",
+        "key_facts": [
+          {
+            "label": "Check the data",
+            "criterion": "says to check first that the data is complete and correct"
+          },
+          {
+            "label": "Compare",
+            "criterion": "says to compare with earlier months or the same month last year"
+          },
+          {
+            "label": "Break it down",
+            "criterion": "says to split the sales by product, region, channel or customer"
+          },
+          {
+            "label": "Not proof",
+            "criterion": "says that something happening at the same time is not proof that it is the cause"
+          }
+        ]
+      },
+      {
+        "question": "How do you check that a result from your data analysis is real and not caused by a mistake in the data?",
+        "key_facts": [
+          {
+            "label": "Clean data",
+            "criterion": "says to check for duplicates, missing values or wrong units"
+          },
+          {
+            "label": "Second source",
+            "criterion": "says to compare with another source or calculate it in another way"
+          },
+          {
+            "label": "Small samples",
+            "criterion": "says to check the sample size or whether it could be chance"
+          },
+          {
+            "label": "Repeatable",
+            "criterion": "says to make the steps repeatable or have somebody review them"
+          }
+        ]
+      }
+    ],
+    "skill_statistics": [
+      {
+        "question": "When does the median describe data better than the mean, and what does the median hide?",
+        "key_facts": [
+          {
+            "label": "Extreme values",
+            "criterion": "says that extreme values change the mean much more than the median"
+          },
+          {
+            "label": "What the median is",
+            "criterion": "says that the median is the middle value"
+          },
+          {
+            "label": "An example",
+            "criterion": "gives an example such as incomes or house prices"
+          },
+          {
+            "label": "What it hides",
+            "criterion": "says that the median hides the spread, the extremes or the total"
+          }
+        ]
+      },
+      {
+        "question": "What does the standard deviation tell you about a data set, and when can it mislead you?",
+        "key_facts": [
+          {
+            "label": "Spread",
+            "criterion": "says that it shows how far values are from the mean"
+          },
+          {
+            "label": "Small or large",
+            "criterion": "says that a small value means the data is close together"
+          },
+          {
+            "label": "Extreme values",
+            "criterion": "says that extreme values can make it large"
+          },
+          {
+            "label": "Shape",
+            "criterion": "says that it can mislead when the data is skewed or has several groups"
+          }
+        ]
+      },
+      {
+        "question": "How would you describe a very skewed set of numbers with statistics, and why those measures?",
+        "key_facts": [
+          {
+            "label": "Median",
+            "criterion": "says to use the median"
+          },
+          {
+            "label": "Quartiles",
+            "criterion": "says to use percentiles or the interquartile range"
+          },
+          {
+            "label": "Picture",
+            "criterion": "says to look at a histogram or box plot"
+          },
+          {
+            "label": "Why",
+            "criterion": "says that the mean and standard deviation are pulled by extreme values"
+          }
+        ]
+      }
+    ],
+    "skill_linux": [
+      {
+        "question": "How would you find out which process is using a port on Linux, and what would you do next?",
+        "key_facts": [
+          {
+            "label": "Command",
+            "criterion": "names ss, netstat, lsof or fuser"
+          },
+          {
+            "label": "Process",
+            "criterion": "says to get the process ID or name from the result"
+          },
+          {
+            "label": "Look before stopping",
+            "criterion": "says to find out what the process is before stopping it"
+          },
+          {
+            "label": "Stopping it",
+            "criterion": "says to stop the service or use kill gently before kill -9, or to use another port"
+          }
+        ]
+      },
+      {
+        "question": "How do file permissions work on Linux, and why is chmod 777 a bad fix?",
+        "key_facts": [
+          {
+            "label": "Read, write, execute",
+            "criterion": "says that permissions are read, write and execute"
+          },
+          {
+            "label": "Who",
+            "criterion": "says that they apply to the owner, the group and everybody else"
+          },
+          {
+            "label": "777",
+            "criterion": "says that 777 lets everybody change or run the file"
+          },
+          {
+            "label": "Better fix",
+            "criterion": "says to change the owner or group, or to give only the permission that is needed"
+          }
+        ]
+      },
+      {
+        "question": "How would you search a very large log file from the Linux command line, and why not open it in an editor?",
+        "key_facts": [
+          {
+            "label": "Search command",
+            "criterion": "names grep, awk or a similar command"
+          },
+          {
+            "label": "Narrowing",
+            "criterion": "says to combine commands, filter by time or show nearby lines"
+          },
+          {
+            "label": "Following",
+            "criterion": "names tail, less or zgrep for reading parts of the log"
+          },
+          {
+            "label": "Memory",
+            "criterion": "says that an editor may load the whole file into memory or become slow"
+          }
+        ]
+      }
+    ],
+    "skill_ci": [
+      {
+        "question": "What should a continuous integration pipeline check on every change, and what would you leave out to keep it fast?",
+        "key_facts": [
+          {
+            "label": "Tests",
+            "criterion": "says to run automated tests"
+          },
+          {
+            "label": "Fast checks",
+            "criterion": "says to run linting, type checks or a build"
+          },
+          {
+            "label": "Leaving out slow work",
+            "criterion": "says to move slow tests to a later or nightly run"
+          },
+          {
+            "label": "Speed",
+            "criterion": "says to use caching or parallel jobs, or that slow feedback is ignored"
+          }
+        ]
+      },
+      {
+        "question": "A check passes on your computer but fails in continuous integration. How would you find out why?",
+        "key_facts": [
+          {
+            "label": "Different versions",
+            "criterion": "says to compare versions of tools or dependencies"
+          },
+          {
+            "label": "Different environment",
+            "criterion": "names differences such as the operating system, variables or missing files"
+          },
+          {
+            "label": "Logs",
+            "criterion": "says to read the logs of the failed run"
+          },
+          {
+            "label": "Reproduce it",
+            "criterion": "says to reproduce it in a clean environment or container"
+          }
+        ]
+      },
+      {
+        "question": "How would you handle passwords and keys in a continuous integration pipeline, and what could leak them?",
+        "key_facts": [
+          {
+            "label": "Secret store",
+            "criterion": "says to keep them in the secret store of the pipeline"
+          },
+          {
+            "label": "Not in code",
+            "criterion": "says never to put them in the code or repository"
+          },
+          {
+            "label": "Leaks",
+            "criterion": "says that logs or pull requests from others could reveal them"
+          },
+          {
+            "label": "Limiting damage",
+            "criterion": "says to give limited rights, short lifetimes or to replace them regularly"
+          }
+        ]
+      }
+    ],
+    "skill_indexing": [
+      {
+        "question": "How does a database index speed up a query, and what does it cost when you write data?",
+        "key_facts": [
+          {
+            "label": "Finding rows",
+            "criterion": "says that an index lets the database find rows without reading the whole table"
+          },
+          {
+            "label": "Structure",
+            "criterion": "names the structure of an index, such as a B-tree or a sorted structure"
+          },
+          {
+            "label": "Slower writes",
+            "criterion": "says that inserts or updates become slower because the index must be updated too"
+          },
+          {
+            "label": "Space",
+            "criterion": "says that an index uses extra disk space or memory"
+          }
+        ]
+      },
+      {
+        "question": "Why might a database ignore an index that exists, and how would you find out?",
+        "key_facts": [
+          {
+            "label": "Too many rows",
+            "criterion": "says that scanning is cheaper when many rows match or the table is small"
+          },
+          {
+            "label": "Function or type",
+            "criterion": "says that a function, a type change or a leading wildcard prevents using it"
+          },
+          {
+            "label": "Old statistics",
+            "criterion": "says that old statistics can mislead the database"
+          },
+          {
+            "label": "Looking at the plan",
+            "criterion": "says to read the plan with EXPLAIN"
+          }
+        ]
+      },
+      {
+        "question": "How do you choose the column order in a database index over two columns, and why does it matter?",
+        "key_facts": [
+          {
+            "label": "First column matters",
+            "criterion": "says that the index helps only when the query uses its first column"
+          },
+          {
+            "label": "Equality first",
+            "criterion": "says to put columns compared with equals before range columns"
+          },
+          {
+            "label": "Real queries",
+            "criterion": "says to choose the order from the queries that are really used"
+          },
+          {
+            "label": "Sorting or extra indexes",
+            "criterion": "says that the order also affects sorting, or can make another index unnecessary"
+          }
+        ]
+      }
+    ]
+  }
+}

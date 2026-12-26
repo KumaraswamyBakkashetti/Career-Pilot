@@ -8,6 +8,7 @@ from typing import Any, NamedTuple
 
 from app.core.errors import ApplicationError
 from app.modules.interview.llm import LanguageModel
+from app.modules.interview.skill_questions import key_facts
 
 
 class Check(NamedTuple):
@@ -274,6 +275,18 @@ def _readiness_summary(
     }
 
 
+def _checks_for(category: str, turns: list[dict[str, str]]) -> tuple[Check, ...]:
+    if category == "final":
+        coding = any(DSA_QUESTION in turn["question"] for turn in turns)
+        return CHECKS["coding" if coding else "reasoning"]
+    if category == "technical":
+        # Facts about the question itself separate strong answers from vague ones far better.
+        facts = next((found for turn in turns if (found := key_facts(turn["question"]))), ())
+        if facts:
+            return tuple(Check(*fact, f"Cover this point: {fact.label}.") for fact in facts)
+    return CHECKS[category]
+
+
 def _fingerprint(
     checks: tuple[Check, ...], turns: list[dict[str, str]], model: LanguageModel
 ) -> str:
@@ -298,11 +311,7 @@ def evaluate(
         fingerprint = ""
         advice = "Answer a question in this round to get feedback on it."
         if turns:
-            kind = key
-            if key == "final":
-                coding = any(DSA_QUESTION in turn["question"] for turn in turns)
-                kind = "coding" if coding else "reasoning"
-            checks = CHECKS[kind]
+            checks = _checks_for(key, turns)
             fingerprint = _fingerprint(checks, turns, model)
             if fingerprint in known:
                 items.append(known[fingerprint])

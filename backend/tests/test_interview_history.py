@@ -39,6 +39,10 @@ class MemoryInterviews:
     async def recent(self, student_id: str) -> list[dict[str, Any]]:
         return [deepcopy(r) for r in self.records.values() if r["student_id"] == student_id]
 
+    async def scored(self, student_id: str) -> list[dict[str, Any]]:
+        ready = [r for r in await self.recent(student_id) if (r["feedback"] or {}).get("result")]
+        return sorted(ready, key=lambda record: record["created_at"], reverse=True)
+
     async def replace_if(
         self, record: dict[str, Any], changes: dict[str, Any]
     ) -> dict[str, Any] | None:
@@ -110,9 +114,10 @@ def api(
         "resume_id": RESUME,
         "project_excerpt": "Built a private resume API",
         "confirmed_skills": ["Python"],
-        "role_skills": ["SQL"],
+        "role_skills": ["SQL", "HTTP"],
+        "skills": [{"id": "skill_sql", "name": "SQL"}, {"id": "skill_http", "name": "HTTP"}],
     }
-    monkeypatch.setattr(structured, "context", AsyncMock(return_value=context))
+    monkeypatch.setattr(structured, "context", AsyncMock(side_effect=lambda *_: deepcopy(context)))
     monkeypatch.setattr(
         structured, "ask_model", lambda _system, data, _model: f"Discuss {data['stage']}?"
     )
