@@ -288,6 +288,8 @@ it("labels the made-up company and practises own questions", async () => {
 const reported = (text: string, kind = "dsa", topics = ["Sorting"]) => ({
   text,
   full_text: null as string | null,
+  also: [] as string[],
+  names: null as string | null,
   kind,
   topics,
   url: "https://www.prep.test/northwind",
@@ -318,7 +320,15 @@ const companyGuide = {
       },
       reported("How would you deal with overfitting?", "ai", ["Overfitting"]),
       reported("Tell me about yourself.", "behavioral", ["About you"]),
-      reported("What is a mutex?", "technical", ["Operating systems"]),
+      {
+        ...reported("What is a mutex at Agoda?", "technical", ["Arrays"]),
+        names: "Agoda",
+      },
+      reported("What is a semaphore?", "technical", ["Operating systems"]),
+      {
+        ...reported("What is a mutex?", "technical", ["Operating systems"]),
+        also: ["https://www.second.test/n"],
+      },
     ],
     sources: [1, 2, 3, 4, 5].map((n) => ({
       title: `Page ${n}`,
@@ -415,6 +425,8 @@ it("prepares for one round, one topic or an interview that is soon", async () =>
   expect(screen.getByText(/It has a million numbers/)).toBeInTheDocument();
   expect(screen.getByText("Optional extras")).toBeVisible();
 
+  fireEvent.click(round(/Behavioural and HR/));
+  fireEvent.click(round(/Online test/));
   fireEvent.click(round(/^Arrays/));
   expect(screen.getByText("Mentioned on 3 of 5 pages.")).toBeVisible();
   expect(list()).toHaveLength(1);
@@ -515,7 +527,14 @@ it("says when little or nothing was found about a company", async () => {
   ];
   find("Northwind");
   expect(await screen.findByText(/Very little is written/)).toBeVisible();
-  expect(screen.getByLabelText("Choose: What is a mutex?")).toBeVisible();
+  const boxes = screen.getAllByRole("checkbox");
+  expect(boxes[0]).toHaveAccessibleName("Choose: What is a mutex?");
+  expect(screen.getByRole("link", { name: "second.test", hidden: true }));
+  press("Show all 12 questions");
+  expect(screen.getAllByRole("checkbox").at(-1)).toHaveAccessibleName(
+    "Choose: What is a mutex at Agoda?",
+  );
+  expect(screen.getByText(/^Names Agoda/)).toBeVisible();
   expect(screen.queryByRole("button", { name: /Online test/ })).toBeNull();
   press("Practise for Backend Developer");
   expect(await screen.findByRole("radio", { name: /^Full/ })).toBeChecked();

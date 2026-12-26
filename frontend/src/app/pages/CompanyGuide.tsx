@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import {
   getAnswer,
   type CompanyGuide as Guide,
@@ -8,6 +8,7 @@ import {
 } from "../../api/company";
 import {
   howOften,
+  inOrder,
   littleFound,
   pickQuestions,
   properName,
@@ -163,7 +164,7 @@ function StudyFirst({
 }
 
 function Question({
-  question: { text, full_text, kind, topics, url, published },
+  question: { text, full_text, kind, topics, url, published, also, names },
   help,
   practised,
   chosen,
@@ -195,7 +196,14 @@ function Question({
       />
       <details>
         <summary>
-          <span>{text}</span>
+          <span>
+            {text}
+            {names && (
+              <small className="cg-names">
+                Names {names}, so it may come from another company's interview
+              </small>
+            )}
+          </span>
           {practised && (
             <span className="cg-done">
               <CheckCircleIcon size={14} /> Practised
@@ -225,6 +233,15 @@ function Question({
               {siteOf(url)}
             </a>
             {published && `, ${monthOf(published)}`}
+            {also.length > 0 && " · Also on "}
+            {also.map((link, index) => (
+              <Fragment key={link}>
+                {index > 0 && ", "}
+                <a href={link} target="_blank" rel="noreferrer">
+                  {siteOf(link)}
+                </a>
+              </Fragment>
+            ))}
           </small>
         </div>
       </details>
@@ -267,7 +284,7 @@ export function CompanyGuide({
     ? stage.topics.find(({ name }) => name === topic)?.pages
     : null;
   const listed = little
-    ? questions
+    ? inOrder(findings)
     : soon
       ? soonQuestions(stages)
       : (stage?.questions ?? []).filter(

@@ -277,6 +277,21 @@ def test_a_guide_is_searched_once_and_shared(searching: Harness) -> None:
     assert searching.queue.jobs == {} and len(web.queries) == 4
 
 
+def test_saved_questions_are_tidied_without_a_new_search(searching: Harness) -> None:
+    service = searching.app.state.companies
+    guide = ask(searching)
+    work(searching)
+    saved = service.repository.records[guide["guide_id"]]["findings"]["questions"]
+    url = "https://other.example/northwind"
+    for text in ("Explain deadlocks.", "How does this change at scale?", "Why join Agoda?"):
+        saved.append({"text": text, "kind": "technical", "url": url, "published": None})
+    shown = ask(searching)["findings"]["questions"]
+    deadlock = next(item for item in shown if item["text"] == "What is a deadlock?")
+    assert deadlock["also"] == [url] and deadlock["names"] is None
+    assert [item["names"] for item in shown if item["names"]] == ["Agoda"]
+    assert len(shown) == 7 and len(service.web.queries) == 4
+
+
 def test_practised_questions_are_marked_for_their_own_student(searching: Harness) -> None:
     guide = ask(searching)
     work(searching)

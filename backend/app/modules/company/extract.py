@@ -274,6 +274,7 @@ class FoundQuestion:
     kind: Kind
     url: str
     full_text: str | None = None  # Set when a long question was cut.
+    also: tuple[str, ...] = ()  # Other pages that report the same question.
 
 
 @dataclass(frozen=True)
@@ -299,6 +300,9 @@ TOPICS_OF_KIND: dict[Kind, Terms] = {
     "other": TECHNICAL_TOPICS,
 }
 KINDS: tuple[tuple[Kind, re.Pattern[str]], ...] = (
+    ("ai", _whole(r"propensity model")),
+    ("behavioral", re.compile(r"\band why [A-Z]\w+ rather than\b")),
+    ("technical", _whole(r"html and css")),
     ("behavioral", _whole(BEHAVIORAL)),
     ("ai", _whole("|".join((MODELS, *(pattern for _, pattern in AI))))),
     ("dsa", re.compile(CODING, re.I)),
@@ -330,6 +334,7 @@ def _clean(line: str) -> str:
     if found := FIRST_LINK.match(line):
         line = found[1]  # What follows a linked question is a date or a count.
     line = LINK.sub(r"\1", line).replace("**", "").replace("`", "").replace("\\_", "_")
+    line = re.sub(r"\$(\w+)\$", r"\1", line)  # "$k$ steps"
     line = LABELS.sub("", NOTE.sub("", " ".join(line.split())))
     line = line.strip(" \"“”'‘’*_|")
     return re.sub(r"^please (\w)", lambda found: found[1].upper(), line, flags=re.I)
@@ -416,19 +421,3 @@ def topics(terms: Terms, pages: Iterable[WebPage]) -> list[Count]:
 def rounds(pages: Iterable[WebPage]) -> list[Count]:
     """In the order they usually happen."""
     return _counts(ROUNDS, [page.text for page in pages])
-
-
-def merge(groups: Iterable[list[FoundQuestion]]) -> list[FoundQuestion]:
-    """Take one from each page in turn, so one long page cannot fill the list."""
-    queues = [list(group) for group in groups]
-    result: list[FoundQuestion] = []
-    seen: set[str] = set()
-    while any(queues) and len(result) < MAX_QUESTIONS:
-        for queue in queues:
-            if queue:
-                item = queue.pop(0)
-                key = re.sub(r"\W+", " ", item.text.lower()).strip()
-                if key not in seen:
-                    seen.add(key)
-                    result.append(item)
-    return result[:MAX_QUESTIONS]

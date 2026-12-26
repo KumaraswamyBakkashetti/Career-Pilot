@@ -128,24 +128,32 @@ function topicsOf(
   return [...counted, ...others];
 }
 
-export function stagesOf(findings: CompanyFindings, role: string): Stage[] {
+/** The most useful questions first. */
+export function inOrder(findings: CompanyFindings): ReportedQuestion[] {
   const pages = new Map(
     [...findings.dsa, ...findings.ai].map((item) => [item.name, item.pages]),
   );
-  // Questions about widely mentioned topics first.
   const weight = ({ topics }: ReportedQuestion) =>
     Math.max(0, ...topics.map((name) => pages.get(name) ?? 1));
+  // Another company's questions last; then what most pages report; then the widest topics.
+  const order = (a: ReportedQuestion, b: ReportedQuestion) =>
+    Number(Boolean(a.names)) - Number(Boolean(b.names)) ||
+    b.also.length - a.also.length ||
+    weight(b) - weight(a);
+  return [...findings.questions].sort(order);
+}
+
+export function stagesOf(findings: CompanyFindings, role: string): Stage[] {
+  const ordered = inOrder(findings);
   return STAGES.map(({ key, name, about, rounds, kinds, only }) => {
     const mentioned = findings.rounds.filter((item) =>
       rounds.includes(item.name),
     );
-    const questions = findings.questions
-      .filter(
-        ({ kind, topics }) =>
-          kinds.includes(kind) &&
-          (!only || topics.some((topic) => only.includes(topic))),
-      )
-      .sort((a, b) => weight(b) - weight(a));
+    const questions = ordered.filter(
+      ({ kind, topics }) =>
+        kinds.includes(kind) &&
+        (!only || topics.some((topic) => only.includes(topic))),
+    );
     return {
       key,
       name,

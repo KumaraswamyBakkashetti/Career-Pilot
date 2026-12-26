@@ -17,10 +17,11 @@ from app.core.metrics import metrics
 from app.modules.company.extract import (
     AI,
     DSA,
+    FoundQuestion,
     Kind,
     WebPage,
+    kind_of,
     mentions,
-    merge,
     questions_in,
     rounds,
     topics,
@@ -28,6 +29,7 @@ from app.modules.company.extract import (
 )
 from app.modules.company.repository import CompanyGuideRepository
 from app.modules.company.search import FINAL, WebSearch
+from app.modules.company.tidy import merge, other_company
 from app.modules.interview.sessions import InterviewSessions
 from app.modules.student.security import AttemptLimiter
 from app.modules.student.service import StudentService
@@ -74,6 +76,8 @@ class ReportedQuestion(BaseModel):
     published: str | None
     topics: list[str] = []
     full_text: str | None = None
+    also: list[str] = []  # Other pages that report the same question.
+    names: str | None = None  # Another company in the question, so it was probably asked there.
 
 
 class Source(BaseModel):
@@ -144,6 +148,7 @@ def findings(company: str, results: list[WebPage]) -> Findings:
                 url=item.url,
                 published=dates[item.url],
                 full_text=item.full_text,
+                also=list(item.also),
             )
             for item in merge(questions_in(page, company) for page in read)
         ],
@@ -152,6 +157,26 @@ def findings(company: str, results: list[WebPage]) -> Findings:
             :MAX_LINKS
         ],
     )
+
+
+def _tidied(company: str, saved: list[ReportedQuestion]) -> list[ReportedQuestion]:
+    dates = {question.url: question.published for question in saved}
+    found = [
+        FoundQuestion(q.text, kind_of(q.text), q.url, q.full_text, tuple(q.also)) for q in saved
+    ]
+    return [
+        ReportedQuestion(
+            text=item.text,
+            kind=item.kind,
+            url=item.url,
+            published=dates[item.url],
+            topics=topics_of(item.text, item.kind),
+            full_text=item.full_text,
+            also=list(item.also),
+            names=other_company(item.text, company),
+        )
+        for item in merge([found])
+    ]
 
 
 class CompanyService:
@@ -232,15 +257,14 @@ class CompanyService:
         record = await self.repository.get(guide_id)
         for question in ((record or {}).get("findings") or {}).get("questions", []):
             if question["text"] == text:
-                return ReportedQuestion(**question)
+                return ReportedQuestion(**{**question, "kind": kind_of(text)})
         raise ApplicationError("COMPANY_GUIDE_NOT_FOUND")
 
     async def _public(self, student_id: str, record: dict[str, Any]) -> CompanyGuide:
         guide = CompanyGuide(guide_id=record["_id"], **record)
         if guide.findings:
             # Worked out here and not saved, so better rules need no new search.
-            for question in guide.findings.questions:
-                question.topics = topics_of(question.text, question.kind)
+            guide.findings.questions = _tidied(guide.company, guide.findings.questions)
             sessions = await self.sessions.recent(student_id)
             answered = {turn["question"] for session in sessions for turn in session["turns"]}
             guide.practised = [q.text for q in guide.findings.questions if q.text in answered]

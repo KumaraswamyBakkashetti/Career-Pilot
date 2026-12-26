@@ -372,6 +372,11 @@
 .cg-questions details[open] summary > svg {
   transform: rotate(180deg);
 }
+.cg .cg-names {
+  display: block;
+  margin-top: 3px;
+  color: var(--cp-amber-400);
+}
 .cg-done {
   display: inline-flex;
   flex: none;

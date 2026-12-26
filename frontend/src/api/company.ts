@@ -10,6 +10,10 @@ export type ReportedQuestion = {
   full_text: string | null;
   kind: QuestionKind;
   topics: string[];
+  /** Other pages that report the same question. */
+  also: string[];
+  /** Another company in the question, so it was probably asked there. */
+  names: string | null;
   url: string;
   /** The day the page was published, when it says so. */
   published: string | null;

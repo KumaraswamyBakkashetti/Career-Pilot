@@ -18,11 +18,17 @@ New searches stop after 950 in a calendar month (UTC), so the free plan is not e
 5. A result is stored for a year. When a new search is not possible, for example because the credits are used up, the old result is shown with its date.
 6. The text of the pages is kept for 90 days in `company_searches` and is never shown. Two of the four searches do not name the role, so other roles reuse them.
 
-After changing the rules, increase `RULES_VERSION` in `service.py`. Results are then made again from the saved page text, without new searches while that text is kept.
+Each time a result is shown, `tidy.py` cleans its questions, so better rules there also work for saved results and cost no credits:
+
+- The same question in other words is shown once, in its first wording, with links to every page that reports it. The words must match closely, because one more word can make another problem ("reverse a doubly linked list"). Some repeats therefore remain.
+- Questions that need the text before them, advice to the reader and text that was cut off are left out.
+- A question that names another well-known company is moved to the end and labelled. The list of names is fixed, so small companies are missed.
+
+After changing `extract.py`, increase `RULES_VERSION` in `service.py`. Results are then made again from the saved page text, without new searches while that text is kept.
 
 ## The page
 
-`frontend/src/app/companyPlan.ts` turns the result into steps with fixed rules: interview rounds in their usual order, the topics to study for each, and its questions. Questions about widely mentioned topics come first. "Often" means at least 40% of the pages mention it, and "sometimes" at least 20%. With fewer than five pages or ten questions, only the questions are shown, with a warning.
+`frontend/src/app/companyPlan.ts` turns the result into steps with fixed rules: interview rounds in their usual order, the topics to study for each, and its questions. Questions reported by several pages come first, then those about widely mentioned topics. "Often" means at least 40% of the pages mention it, and "sometimes" at least 20%. With fewer than five pages or ten questions, only the questions are shown, with a warning.
 
 A question is marked as practised when the student answered it, word for word, in one of their last 50 interviews.
 
