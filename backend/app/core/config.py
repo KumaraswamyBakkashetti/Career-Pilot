@@ -69,6 +69,10 @@ class Settings(BaseSettings):
     tavily_url: str = "https://api.tavily.com"
     # New searches stop here, below the 1,000 of the free plan.
     company_searches_per_month: int = Field(default=950, ge=0)
+    # Hints and answers for reported questions are off without a key.
+    groq_api_key: SecretStr = SecretStr("")
+    groq_url: str = "https://api.groq.com/openai"
+    groq_model: str = "openai/gpt-oss-120b"
 
     @property
     def interviews_available(self) -> bool:
@@ -76,7 +80,9 @@ class Settings(BaseSettings):
             return self.app_env != "production"
         return self.interview_enabled
 
-    @field_validator("interview_llm_url", "interview_speech_url", "public_url", "tavily_url")
+    @field_validator(
+        "interview_llm_url", "interview_speech_url", "public_url", "tavily_url", "groq_url"
+    )
     @classmethod
     def service_url(cls, value: str) -> str:
         if not value:

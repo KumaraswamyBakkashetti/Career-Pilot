@@ -26,6 +26,16 @@ After changing the rules, increase `RULES_VERSION` in `service.py`. Results are 
 
 A question is marked as practised when the student answered it, word for word, in one of their last 50 interviews.
 
+## Hints and answers
+
+Create a free key at <https://console.groq.com/keys> and set `CP_GROQ_API_KEY` in `.env`. Without it the buttons are hidden.
+
+- A hint and an answer are written together the first time any student asks, by `openai/gpt-oss-120b` at Groq. They are saved in `question_answers` and shared by all students and companies.
+- The free plan allowed 100 requests a day and 10 a minute in December 2026. One student can open 40 new answers a day. Saved answers do not count.
+- Questions about the student's own life get steps for building an answer, and never a sample answer. In a test with 20 real questions, the model invented a story for all four such questions when it had room to answer. An answer that still reads like a personal story is thrown away.
+- In that test the other 16 answers had no mistakes that we found, and the four programs passed checks with random data. That is a small test: answers can be wrong, and the page says so.
+- Increase `ANSWER_VERSION` in `answers.py` after changing the instructions.
+
 ## Limits
 
 - "Reported" means that a website says so. It is not confirmed by the company, and pages can be old. Many of the pages are written by interview preparation sites, some of them probably with AI, and not by candidates.
@@ -36,4 +46,4 @@ A question is marked as practised when the student answered it, word for word, i
 
 ## Privacy
 
-Only the company and the name of the target role are sent to Tavily. Resumes, answers, names and emails are not. Saved guides are shared between students and do not record who asked.
+Only the company and the name of the target role are sent to Tavily. Resumes, answers, names and emails are not. Only the text of a reported question is sent to Groq, and the server refuses text that is not in a saved guide. Saved guides are shared between students and do not record who asked.

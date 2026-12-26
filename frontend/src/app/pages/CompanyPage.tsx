@@ -102,6 +102,7 @@ export function CompanyPage({
       {guide && (
         <CompanyGuide
           key={guide.guide_id}
+          token={token}
           guide={guide}
           onAgain={
             searching ? undefined : () => void search(guide.company, true)

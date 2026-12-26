@@ -32,6 +32,8 @@ def main() -> None:
             "interview_speech_url": MODELS_URL,
             "tavily_url": MODELS_URL,
             "tavily_api_key": SecretStr("browser-test"),
+            "groq_url": MODELS_URL,
+            "groq_api_key": SecretStr("browser-test"),
         }
     )
     with MongoClient[dict[str, object]](settings.mongodb_uri.get_secret_value()) as client:

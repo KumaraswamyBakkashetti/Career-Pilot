@@ -106,6 +106,8 @@ test("a company search leads to a mock interview", async ({ page }) => {
   await page.getByRole("button", { name: /Behavioural and HR/ }).click();
   await page.getByText("Why do you want to join Northwind?").click();
   await page.getByLabel("Choose: Why do you want to join Northwind?").check();
+  await page.getByRole("button", { name: "Show how to answer" }).click();
+  await expect(page.getByText("Build your own answer")).toBeVisible();
   await expectAccessible(page, "company guide");
   await page.getByRole("button", { name: "My interview is soon" }).click();
   await expectAccessible(page, "company guide, little time");
@@ -114,6 +116,12 @@ test("a company search leads to a mock interview", async ({ page }) => {
   await page.getByRole("button", { name: /^Hash tables/ }).click();
   const question = "Given an array of integers, find two numbers";
   await page.getByRole("button", { name: /^Arrays/ }).click();
+  await page.locator("summary", { hasText: question }).click();
+  await page.getByRole("button", { name: "Show a hint" }).click();
+  await expect(page.getByText("Written hint")).toBeVisible();
+  await page.getByRole("button", { name: "Show answer" }).click();
+  await expect(page.getByText("Written code")).toBeVisible();
+  await expectAccessible(page, "company guide, answer");
   await page.getByLabel(question).check();
   await page.getByRole("button", { name: "Practise chosen questions" }).click();
   await page.getByLabel(/Type my answers instead/).check();

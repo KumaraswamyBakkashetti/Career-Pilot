@@ -57,7 +57,17 @@ createServer(async (request, response) => {
     send({ message: { content: JSON.stringify(reply(format)) } });
   } else if (request.url === "/v1/audio/transcriptions")
     send({ text: TRANSCRIPT });
-  else if (request.url === "/search")
+  else if (request.url === "/v1/chat/completions") {
+    const { response_format } = JSON.parse(Buffer.concat(chunks).toString());
+    const { properties } = response_format.json_schema.schema;
+    const written = Object.fromEntries(
+      Object.entries(properties).map(([key, { type }]) => [
+        key,
+        type === "array" ? ["First step", "Second step"] : `Written ${key}`,
+      ]),
+    );
+    send({ choices: [{ message: { content: JSON.stringify(written) } }] });
+  } else if (request.url === "/search")
     send({
       results: [
         ...[1, 2, 3, 4, 5].map((n) =>

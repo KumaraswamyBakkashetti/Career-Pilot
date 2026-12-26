@@ -34,6 +34,8 @@ def no_real_services(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("CP_INTERVIEW_LLM_URL", "http://127.0.0.1:9")
     monkeypatch.setenv("CP_TAVILY_URL", "http://127.0.0.1:9")
     monkeypatch.setenv("CP_TAVILY_API_KEY", "")
+    monkeypatch.setenv("CP_GROQ_URL", "http://127.0.0.1:9")
+    monkeypatch.setenv("CP_GROQ_API_KEY", "")
 
 
 @pytest.fixture

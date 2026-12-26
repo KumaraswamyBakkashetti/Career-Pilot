@@ -73,6 +73,9 @@ ErrorCode = Literal[
     "COMPANY_SEARCH_LIMIT",
     "COMPANY_SEARCH_FAILED",
     "COMPANY_GUIDE_NOT_FOUND",
+    "ANSWERS_NOT_CONFIGURED",
+    "ANSWERS_LIMIT",
+    "ANSWERS_FAILED",
 ]
 
 
@@ -138,6 +141,9 @@ async def application_error_handler(request: Request, exc: Exception) -> JSONRes
         "COMPANY_SEARCH_LIMIT": (503, "The search plan has no searches left."),
         "COMPANY_SEARCH_FAILED": (502, "The web search did not answer."),
         "COMPANY_GUIDE_NOT_FOUND": (404, "The requested company guide does not exist."),
+        "ANSWERS_NOT_CONFIGURED": (503, "Answers have no working key."),
+        "ANSWERS_LIMIT": (503, "No new answers can be written today."),
+        "ANSWERS_FAILED": (502, "The answer could not be written."),
         "RATE_LIMITED": (429, "Too many attempts. Wait before trying again."),
     }
     status, message = statuses[exc.code]

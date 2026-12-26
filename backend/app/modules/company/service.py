@@ -99,6 +99,7 @@ class CompanyGuide(BaseModel):
     searched_at: datetime | None = None
     findings: Findings | None = None
     practised: list[str] = []  # Questions this student answered in an interview.
+    answers: bool = False  # Hints and answers can be asked for.
 
 
 def short_name(company: str) -> str:
@@ -226,6 +227,13 @@ class CompanyService:
         if record is None:
             raise ApplicationError("COMPANY_GUIDE_NOT_FOUND")
         return await self._public(student_id, record)
+
+    async def question(self, guide_id: str, text: str) -> ReportedQuestion:
+        record = await self.repository.get(guide_id)
+        for question in ((record or {}).get("findings") or {}).get("questions", []):
+            if question["text"] == text:
+                return ReportedQuestion(**question)
+        raise ApplicationError("COMPANY_GUIDE_NOT_FOUND")
 
     async def _public(self, student_id: str, record: dict[str, Any]) -> CompanyGuide:
         guide = CompanyGuide(guide_id=record["_id"], **record)

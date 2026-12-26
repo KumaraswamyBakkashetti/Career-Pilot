@@ -22,7 +22,7 @@ from app.core.errors import (
 from app.core.logging import configure_logging
 from app.core.middleware import RequestContextMiddleware, SanitizedErrorsMiddleware
 from app.infrastructure.bookmarks import MongoBookmarkRepository
-from app.infrastructure.company import MongoCompanyGuideRepository
+from app.infrastructure.company import MongoAnswerRepository, MongoCompanyGuideRepository
 from app.infrastructure.interview import MongoInterviewRepository
 from app.infrastructure.jobs import MongoJobQueue
 from app.infrastructure.knowledge import Neo4jKnowledgeRepository
@@ -33,6 +33,7 @@ from app.infrastructure.security import MongoSecurityStore
 from app.infrastructure.student import MongoStudentRepository
 from app.modules.coaching.routes import router as coaching_router
 from app.modules.coaching.service import CoachingService
+from app.modules.company.answers import AnswerService, AnswerWriter
 from app.modules.company.routes import router as company_router
 from app.modules.company.search import WebSearch
 from app.modules.company.service import COMPANY_JOB, CompanyService
@@ -141,6 +142,14 @@ def create_app(
                 config.company_searches_per_month,
             )
             application.state.companies = companies
+            answers_key = config.groq_api_key.get_secret_value().strip()
+            application.state.answers = AnswerService(
+                companies,
+                MongoAnswerRepository(database),
+                AnswerWriter(config.groq_url, answers_key, config.groq_model)
+                if answers_key
+                else None,
+            )
             stack.callback(interviews.close)
             uses_database = isinstance(mongo, MongoDBAdapter)
             application.state.health = HealthService(

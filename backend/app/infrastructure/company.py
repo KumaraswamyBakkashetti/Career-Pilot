@@ -79,3 +79,27 @@ class MongoCompanyGuideRepository:
             return int(value["used"])
         except PyMongoError as exc:
             raise ApplicationError() from exc
+
+
+class MongoAnswerRepository:
+    """Answers to public questions, shared by all students."""
+
+    def __init__(self, adapter: MongoDBAdapter) -> None:
+        self.adapter = adapter
+
+    async def get(self, answer_id: str) -> dict[str, Any] | None:
+        try:
+            value: dict[str, Any] | None = await self.adapter.database().question_answers.find_one(
+                {"_id": answer_id}
+            )
+            return value
+        except PyMongoError as exc:
+            raise ApplicationError() from exc
+
+    async def save(self, record: dict[str, Any]) -> None:
+        try:
+            await self.adapter.database().question_answers.replace_one(
+                {"_id": record["_id"]}, record, upsert=True
+            )
+        except PyMongoError as exc:
+            raise ApplicationError() from exc

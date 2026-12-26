@@ -396,6 +396,56 @@
   line-height: 1.6;
   overflow-wrap: anywhere;
 }
+.cg-actions {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.cg-help {
+  display: grid;
+  flex: 1 1 100%;
+  gap: 12px;
+  min-width: 0;
+  font-size: 15px;
+  line-height: 1.6;
+}
+.cg-help:empty {
+  display: none;
+}
+.cg-hint,
+.cg-answer {
+  padding: 14px 16px;
+  border-left: 3px solid var(--stage);
+  border-radius: var(--cp-radius-sm);
+  background: var(--cp-ink-900);
+  overflow-wrap: anywhere;
+}
+.cg-answer {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.cg .cg-answer h3 {
+  margin: 0;
+  color: var(--stage);
+  font-size: 14px;
+}
+.cg .cg-answer ol {
+  display: grid;
+  gap: 6px;
+  padding-left: 22px;
+  list-style: decimal;
+}
+.cg-answer pre {
+  margin: 0;
+  padding: 14px;
+  border-radius: var(--cp-radius-sm);
+  background: var(--cp-ink-950);
+  font-size: 13px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+}
 .cg-tags {
   display: flex;
   flex: 1 1 100%;

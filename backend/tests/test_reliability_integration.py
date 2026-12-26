@@ -19,7 +19,7 @@ from pymongo import MongoClient
 from app.core.config import Settings
 from app.core.errors import ApplicationError
 from app.infrastructure.bookmarks import MongoBookmarkRepository
-from app.infrastructure.company import MongoCompanyGuideRepository
+from app.infrastructure.company import MongoAnswerRepository, MongoCompanyGuideRepository
 from app.infrastructure.interview import MongoInterviewRepository
 from app.infrastructure.jobs import MongoJobQueue
 from app.infrastructure.migrations import MIGRATIONS, migrate
@@ -181,6 +181,11 @@ async def test_a_company_guide_is_started_once_until_it_fails_or_expires(
     assert await guides.pages("s", now + timedelta(1)) is None
     used = await asyncio.gather(*(guides.spend("2026-12") for _ in range(5)))
     assert sorted(used) == [1, 2, 3, 4, 5]
+
+    answers = MongoAnswerRepository(adapter)
+    assert await answers.get("a") is None
+    await answers.save({"_id": "a", "hint": "h"})
+    assert await answers.get("a") == {"_id": "a", "hint": "h"}
 
 
 async def test_bookmarks_are_saved_once_and_kept_per_student(adapter: MongoDBAdapter) -> None:

@@ -87,6 +87,7 @@ Backend settings use **`CP_`** to avoid machine-wide environment collisions. The
 | `CP_INTERVIEW_SPEECH_URL`, `CP_INTERVIEW_SPEECH_MODEL`, `CP_INTERVIEW_SPEECH_API_KEY` | OpenAI-compatible speech server; empty uses the local worker |
 | `CP_INTERVIEW_LLM_CONCURRENCY`, `CP_INTERVIEW_SPEECH_CONCURRENCY` | `2` each; extra work queues briefly, then gets `INTERVIEW_BUSY` |
 | `CP_TAVILY_API_KEY` | Key for the company search; empty = the search is off. Only the company and role name are sent |
+| `CP_GROQ_API_KEY` | Key for hints and answers to reported questions; empty = they are off. Only the question is sent |
 | `CP_COMPANY_SEARCHES_PER_MONTH` | New web searches stop here each month (default `950`, below Tavily's free 1,000) |
 | `CP_CONTAINER_LLM_URL`, `CP_CONTAINER_SPEECH_URL` | The same two addresses as seen from the Docker backend |
 | `NEO4J_LOCAL_PASSWORD` | Required Compose development credential |

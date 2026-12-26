@@ -63,6 +63,7 @@ services:
       CP_INTERVIEW_LLM_URL: ${CP_CONTAINER_LLM_URL:-http://host.docker.internal:11434}
       CP_INTERVIEW_SPEECH_URL: ${CP_CONTAINER_SPEECH_URL:-}
       CP_TAVILY_API_KEY: ${CP_TAVILY_API_KEY:-}
+      CP_GROQ_API_KEY: ${CP_GROQ_API_KEY:-}
       CP_COMPANY_SEARCHES_PER_MONTH: ${CP_COMPANY_SEARCHES_PER_MONTH:-950}
     extra_hosts:
       - "host.docker.internal:host-gateway"

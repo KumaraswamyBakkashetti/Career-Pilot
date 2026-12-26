@@ -327,6 +327,7 @@ const companyGuide = {
     more: [{ title: "Member site", url: "https://www.glassdoor.com/n" }],
   },
   practised: ["Given list 1, sort it."],
+  answers: true,
 };
 const COMPANIES = "/coaching/companies";
 const find = (name: string) => {
@@ -429,6 +430,54 @@ it("prepares for one round, one topic or an interview that is soon", async () =>
   expect(list()).not.toContain("Choose: How would you deal with overfitting?");
   press("Practise 5 for me");
   expect(await screen.findByRole("radio", { name: /^Custom/ })).toBeChecked();
+});
+
+it("shows a hint and an answer only when asked", async () => {
+  replies[`POST ${COMPANIES}`] = [202, companyGuide];
+  await open("company", "Company prep");
+  find("Northwind");
+  await screen.findByRole("heading", { name: "Northwind interviews" });
+  const answers = `POST ${COMPANIES}/${companyGuide.guide_id}/answers`;
+  const first = () =>
+    within(
+      screen
+        .getAllByRole("listitem")
+        .find((item) =>
+          item.textContent?.startsWith("Given an array, find a pair."),
+        )!,
+    );
+  const click = (name: string) =>
+    fireEvent.click(first().getByRole("button", { name, hidden: true }));
+  replies[answers] = [503, { error: { code: "ANSWERS_LIMIT" } }];
+  click("Show a hint");
+  expect(await screen.findByText(/for today are used up/)).toBeInTheDocument();
+  replies[answers] = [
+    200,
+    {
+      personal: false,
+      hint: "Remember what you saw.",
+      answer: "Keep the numbers in a set.",
+      points: ["Loop once"],
+      code: "def pair(): ...",
+      complexity: "O(n)",
+      avoid: "",
+      follow_up: "And without extra memory?",
+      model: "openai/gpt-oss-120b",
+    },
+  ];
+  click("Show a hint");
+  expect(await screen.findByText(/Remember what you saw/)).toBeInTheDocument();
+  expect(screen.queryByText("Keep the numbers in a set.")).toBeNull();
+  click("Show answer");
+  expect(screen.getByText("Keep the numbers in a set.")).toBeInTheDocument();
+  expect(screen.getByText("def pair(): ...")).toBeInTheDocument();
+  expect(
+    screen.getByText(/Written by AI \(gpt-oss-120b\)/),
+  ).toBeInTheDocument();
+  expect(sent.filter(({ route }) => route === answers)).toHaveLength(2);
+  expect(sent.at(-1)?.body).toEqual({
+    question: "Given an array, find a pair.",
+  });
 });
 
 it("searches an old company again and says when that is not possible", async () => {

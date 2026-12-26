@@ -36,6 +36,20 @@ export type CompanyGuide = {
   findings: CompanyFindings | null;
   /** Texts of the questions this student has answered in an interview. */
   practised: string[];
+  /** Hints and answers can be asked for. */
+  answers: boolean;
+};
+export type Answer = {
+  /** About the student's own life: there are steps, and never an answer. */
+  personal: boolean;
+  hint: string;
+  answer: string;
+  points: string[];
+  code: string;
+  complexity: string;
+  avoid: string;
+  follow_up: string;
+  model: string;
 };
 
 const PATH = "/api/v1/coaching/companies";
@@ -64,4 +78,23 @@ export async function getCompanyGuide(
 ): Promise<CompanyGuide> {
   return (await apiClient.send("GET", `${PATH}/${guideId}`, undefined, token))
     .body as CompanyGuide;
+}
+
+/** Written by a model the first time anyone asks, then saved. */
+export async function getAnswer(
+  token: string,
+  guideId: string,
+  question: string,
+): Promise<Answer> {
+  return (
+    await apiClient.send(
+      "POST",
+      `${PATH}/${guideId}/answers`,
+      JSON.stringify({ question }),
+      token,
+      undefined,
+      [200],
+      "application/json",
+    )
+  ).body as Answer;
 }

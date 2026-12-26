@@ -1,8 +1,10 @@
 import { useState } from "react";
-import type {
-  CompanyGuide as Guide,
-  ReportedQuestion,
-  Source,
+import {
+  getAnswer,
+  type CompanyGuide as Guide,
+  type Answer,
+  type ReportedQuestion,
+  type Source,
 } from "../../api/company";
 import {
   howOften,
@@ -19,6 +21,7 @@ import { Button } from "../ui/Button";
 import { CheckCircleIcon, ChevronDownIcon } from "../ui/Icons";
 import type { PageProps } from "./PageProps";
 import { Card } from "./parts";
+import { QuestionHelp } from "./QuestionHelp";
 import "./company.css";
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
@@ -160,7 +163,8 @@ function StudyFirst({
 }
 
 function Question({
-  question: { text, full_text, topics, url, published },
+  question: { text, full_text, kind, topics, url, published },
+  help,
   practised,
   chosen,
   full,
@@ -168,12 +172,18 @@ function Question({
   onPractise,
 }: {
   question: ReportedQuestion;
+  help?: () => Promise<Answer>;
   practised: boolean;
   chosen: boolean;
   full: boolean;
   onChoose: () => void;
   onPractise: () => void;
 }) {
+  const practise = (
+    <Button variant="secondary" onClick={onPractise}>
+      Practise it
+    </Button>
+  );
   return (
     <li className={chosen ? "chosen" : ""}>
       <input
@@ -202,9 +212,13 @@ function Question({
               ))}
             </ul>
           )}
-          <Button variant="secondary" onClick={onPractise}>
-            Practise it
-          </Button>
+          {help ? (
+            <QuestionHelp personal={kind === "behavioral"} load={help}>
+              {practise}
+            </QuestionHelp>
+          ) : (
+            practise
+          )}
           <small>
             Reported on{" "}
             <a href={url} target="_blank" rel="noreferrer">
@@ -219,10 +233,12 @@ function Question({
 }
 
 export function CompanyGuide({
+  token,
   guide,
   onAgain,
   onPractise,
 }: {
+  token: string;
   guide: Guide;
   /** Missing while a search is running. */
   onAgain?: () => void;
@@ -430,6 +446,12 @@ export function CompanyGuide({
                       <Question
                         key={question.text}
                         question={question}
+                        help={
+                          guide.answers
+                            ? () =>
+                                getAnswer(token, guide.guide_id, question.text)
+                            : undefined
+                        }
                         practised={practised.includes(question.text)}
                         chosen={chosen.includes(question.text)}
                         full={chosen.length >= MAX_CUSTOM_QUESTIONS}
