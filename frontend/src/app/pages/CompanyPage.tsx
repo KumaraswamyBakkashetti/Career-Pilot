@@ -58,11 +58,13 @@ export function CompanyPage({
       <Card title="Prepare for any company">
         {profile.target_role_id ? (
           <>
-            <p>
-              This searches public web pages for interview rounds, DSA topics,
-              AI topics and reported questions. Only the company and your target
-              role are sent to the search service.
-            </p>
+            {!guide && (
+              <p>
+                This searches public web pages for interview rounds, DSA topics,
+                AI topics and reported questions. Only the company and your
+                target role are sent to the search service.
+              </p>
+            )}
             <form className="pg-find" onSubmit={submit}>
               <label htmlFor="company-name">Company name</label>
               <input
@@ -96,61 +98,65 @@ export function CompanyPage({
             {error}
           </p>
         )}
-        <p className="pg-note">
-          Do you have questions from a job advert or a friend?
-        </p>
-        <Button variant="secondary" onClick={() => onPractise("", "custom")}>
-          Practise your own questions
-        </Button>
       </Card>
       {guide && (
         <CompanyGuide
           key={guide.guide_id}
           guide={guide}
+          onAgain={
+            searching ? undefined : () => void search(guide.company, true)
+          }
           onPractise={onPractise}
         />
       )}
+      <Card title="Your own questions">
+        <p>Do you have questions from a job advert or a friend?</p>
+        <Button variant="secondary" onClick={() => onPractise("", "custom")}>
+          Practise your own questions
+        </Button>
+      </Card>
       {failed && (
         <p className="pg-alert" role="alert">
           Company information could not be loaded.
         </p>
       )}
       {!companies && !failed && <p role="status">Loading companies…</p>}
-      {companies?.map(({ role, company, skills }) => (
-        <Card key={role.id} title={company.name}>
-          {company.synthetic && (
-            <p className="pg-alert">
-              This company is made up, to show how checked skills for one
-              company will look. Use the search above for real companies.
-            </p>
-          )}
-          <p>{role.name}</p>
-          <ul className="pg-rows">
-            {skills.map(({ entity, evidence }) => {
-              const skill = planned.get(entity.id);
-              return (
-                <li key={entity.id}>
-                  <div>
-                    <strong>{entity.name}</strong>{" "}
-                    <span className="pg-tag">
-                      {statusLabel(evidence.assertion.importance)}
-                    </span>{" "}
-                    {skill && <SkillState skill={skill} />}
-                  </div>
-                  {skill && (
-                    <Button
-                      variant="secondary"
-                      onClick={() => onPractise(entity.id)}
-                    >
-                      Practise {entity.name}
-                    </Button>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        </Card>
-      ))}
+      {!guide &&
+        companies?.map(({ role, company, skills }) => (
+          <Card key={role.id} title={company.name}>
+            {company.synthetic && (
+              <p className="pg-alert">
+                This company is made up, to show how checked skills for one
+                company will look. Use the search above for real companies.
+              </p>
+            )}
+            <p>{role.name}</p>
+            <ul className="pg-rows">
+              {skills.map(({ entity, evidence }) => {
+                const skill = planned.get(entity.id);
+                return (
+                  <li key={entity.id}>
+                    <div>
+                      <strong>{entity.name}</strong>{" "}
+                      <span className="pg-tag">
+                        {statusLabel(evidence.assertion.importance)}
+                      </span>{" "}
+                      {skill && <SkillState skill={skill} />}
+                    </div>
+                    {skill && (
+                      <Button
+                        variant="secondary"
+                        onClick={() => onPractise(entity.id)}
+                      >
+                        Practise {entity.name}
+                      </Button>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </Card>
+        ))}
     </>
   );
 }

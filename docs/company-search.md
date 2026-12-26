@@ -4,7 +4,9 @@ A student enters a company and sees what public web pages report about its inter
 
 ## Setup
 
-Create a key at <https://app.tavily.com> and set `CP_TAVILY_API_KEY` in `.env`, then restart the backend. A new company costs four Tavily credits. Tavily's free plan had 1,000 credits a month in December 2026, which is about 250 new companies.
+Create a key at <https://app.tavily.com> and set `CP_TAVILY_API_KEY` in `.env`, then restart the backend. A new company costs four Tavily credits, and the same company for a second role costs two. Tavily's free plan had 1,000 credits a month in December 2026, which is about 250 new companies.
+
+New searches stop after 950 in a calendar month (UTC), so the free plan is not exceeded. Change this with `CP_COMPANY_SEARCHES_PER_MONTH`. The `company_search_usage` collection has the number used each month.
 
 ## How it works
 
@@ -12,9 +14,17 @@ Create a key at <https://app.tavily.com> and set `CP_TAVILY_API_KEY` in `.env`, 
 2. It keeps pages that name the company in the title or address, or at least three times in the text.
 3. Fixed rules pick out questions and count topics (`backend/app/modules/company/extract.py`). No language model is involved, so every question is a sentence from the linked page. At most 15 questions are taken from one page.
    Job adverts are left out.
-4. The result is saved for 30 days, or one day when some of the searches failed.
+4. The result is used for 90 days, or one day when some of the searches failed. After a week a student can ask for a new search.
+5. A result is stored for a year. When a new search is not possible, for example because the credits are used up, the old result is shown with its date.
+6. The text of the pages is kept for 90 days in `company_searches` and is never shown. Two of the four searches do not name the role, so other roles reuse them.
 
-After changing the rules, increase `RULES_VERSION` in `service.py`, so that saved results are searched again.
+After changing the rules, increase `RULES_VERSION` in `service.py`. Results are then made again from the saved page text, without new searches while that text is kept.
+
+## The page
+
+`frontend/src/app/companyPlan.ts` turns the result into steps with fixed rules: interview rounds in their usual order, the topics to study for each, and its questions. Questions about widely mentioned topics come first. "Often" means at least 40% of the pages mention it, and "sometimes" at least 20%. With fewer than five pages or ten questions, only the questions are shown, with a warning.
+
+A question is marked as practised when the student answered it, word for word, in one of their last 50 interviews.
 
 ## Limits
 

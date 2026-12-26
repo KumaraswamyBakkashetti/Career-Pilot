@@ -3,6 +3,7 @@
 import asyncio
 import hashlib
 import re
+from dataclasses import asdict
 from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
 from urllib.parse import urlsplit
@@ -12,6 +13,7 @@ from pydantic import BaseModel
 
 from app.application.jobs import JobQueue
 from app.core.errors import ApplicationError
+from app.core.metrics import metrics
 from app.modules.company.extract import (
     AI,
     DSA,
@@ -22,9 +24,11 @@ from app.modules.company.extract import (
     questions_in,
     rounds,
     topics,
+    topics_of,
 )
 from app.modules.company.repository import CompanyGuideRepository
 from app.modules.company.search import FINAL, WebSearch
+from app.modules.interview.sessions import InterviewSessions
 from app.modules.student.security import AttemptLimiter
 from app.modules.student.service import StudentService
 
@@ -32,8 +36,10 @@ COMPANY_JOB = "company_guide"
 NEW_SEARCHES_PER_DAY = 10
 # Increase it when the rules in extract.py improve, so saved guides are not used any more.
 RULES_VERSION = 3
-KEPT = timedelta(days=30)
-KEPT_INCOMPLETE = timedelta(days=1)  # Some of the searches failed.
+FRESH = timedelta(days=90)
+FRESH_INCOMPLETE = timedelta(days=1)  # Some of the searches failed.
+STORED = timedelta(days=365)  # An old guide is still shown when a new search is not possible.
+AGAIN_AFTER = timedelta(days=7)
 QUEUED_FOR = timedelta(hours=1)
 MIN_MENTIONS = 3
 MAX_LINKS = 8
@@ -66,6 +72,8 @@ class ReportedQuestion(BaseModel):
     kind: Kind
     url: str
     published: str | None
+    topics: list[str] = []
+    full_text: str | None = None
 
 
 class Source(BaseModel):
@@ -90,6 +98,7 @@ class CompanyGuide(BaseModel):
     error: str | None = None
     searched_at: datetime | None = None
     findings: Findings | None = None
+    practised: list[str] = []  # Questions this student answered in an interview.
 
 
 def short_name(company: str) -> str:
@@ -129,7 +138,11 @@ def findings(company: str, results: list[WebPage]) -> Findings:
         ai=[Mentioned(name=item.name, pages=item.pages) for item in topics(AI, read)],
         questions=[
             ReportedQuestion(
-                text=item.text, kind=item.kind, url=item.url, published=dates[item.url]
+                text=item.text,
+                kind=item.kind,
+                url=item.url,
+                published=dates[item.url],
+                full_text=item.full_text,
             )
             for item in merge(questions_in(page, company) for page in read)
         ],
@@ -147,14 +160,26 @@ class CompanyService:
         repository: CompanyGuideRepository,
         queue: JobQueue,
         web: WebSearch | None,
+        sessions: InterviewSessions,
+        searches_per_month: int,
     ) -> None:
         self.student = student
         self.repository = repository
         self.queue = queue
         self.web = web
+        self.sessions = sessions
+        self.searches_per_month = searches_per_month
         self.limiter = AttemptLimiter(student.auth.store, window_minutes=24 * 60)
 
-    async def request(self, student_id: str, company: str) -> CompanyGuide:
+    @staticmethod
+    def _replaceable(record: dict[str, Any], again: bool) -> bool:
+        if record["status"] != "ready":
+            return bool(record["status"] == "failed")
+        now = datetime.now(UTC)
+        fresh_until: datetime = record.get("fresh_until") or record["expires_at"]
+        return fresh_until <= now or (again and record["searched_at"] <= now - AGAIN_AFTER)
+
+    async def request(self, student_id: str, company: str, again: bool = False) -> CompanyGuide:
         profile = await self.student.profile(student_id)
         role = await self.student.knowledge.entity(profile.target_role_id or "", "Role")
         if role is None:
@@ -164,19 +189,29 @@ class CompanyService:
             f"{RULES_VERSION}:{role.id}:{name.casefold()}".encode()
         ).hexdigest()[:32]
         record = await self.repository.get(guide_id)
-        if record is None or record["status"] == "failed":
-            if self.web is None:
-                raise ApplicationError("COMPANY_SEARCH_NOT_CONFIGURED")
-            await self.limiter.check("company_search", student_id, NEW_SEARCHES_PER_DAY)
+        if record is None or self._replaceable(record, again):
+            old = record if record and record.get("findings") else None
+            try:
+                if self.web is None:
+                    raise ApplicationError("COMPANY_SEARCH_NOT_CONFIGURED")
+                await self.limiter.check("company_search", student_id, NEW_SEARCHES_PER_DAY)
+            except ApplicationError:
+                if old is None or again:
+                    raise
+                return await self._public(student_id, old)
+            now = datetime.now(UTC)
             started: dict[str, Any] = {
                 "_id": guide_id,
                 "request_id": uuid4().hex,
                 "company": name,
                 "role_name": role.name,
                 "status": "queued",
-                "expires_at": datetime.now(UTC) + QUEUED_FOR,
+                "expires_at": now + QUEUED_FOR,
+                "pages_since": now if again else now - FRESH,
             }
-            if await self.repository.start(started):
+            if old:
+                started |= {"findings": old["findings"], "searched_at": old["searched_at"]}
+            if await self.repository.start(started, old["request_id"] if old else None):
                 record = started
             else:
                 record = await self.repository.get(guide_id) or started
@@ -184,17 +219,45 @@ class CompanyService:
             # Safe to repeat, and repairs a guide whose job could not be queued before.
             payload = {"guide_id": guide_id, "request_id": record["request_id"]}
             await self.queue.enqueue(COMPANY_JOB, record["request_id"], payload)
-        return self._public(record)
+        return await self._public(student_id, record)
 
-    async def get(self, guide_id: str) -> CompanyGuide:
+    async def get(self, student_id: str, guide_id: str) -> CompanyGuide:
         record = await self.repository.get(guide_id)
         if record is None:
             raise ApplicationError("COMPANY_GUIDE_NOT_FOUND")
-        return self._public(record)
+        return await self._public(student_id, record)
 
-    @staticmethod
-    def _public(record: dict[str, Any]) -> CompanyGuide:
-        return CompanyGuide(guide_id=record["_id"], **record)
+    async def _public(self, student_id: str, record: dict[str, Any]) -> CompanyGuide:
+        guide = CompanyGuide(guide_id=record["_id"], **record)
+        if guide.findings:
+            # Worked out here and not saved, so better rules need no new search.
+            for question in guide.findings.questions:
+                question.topics = topics_of(question.text, question.kind)
+            sessions = await self.sessions.recent(student_id)
+            answered = {turn["question"] for session in sessions for turn in session["turns"]}
+            guide.practised = [q.text for q in guide.findings.questions if q.text in answered]
+        return guide
+
+    async def _search(self, web: WebSearch, query: str, since: datetime) -> list[WebPage]:
+        """The same words are searched once, whichever role or student needs them."""
+        search_id = hashlib.sha256(query.casefold().encode()).hexdigest()
+        saved = await self.repository.pages(search_id, since)
+        if saved is not None:
+            return [WebPage(**page) for page in saved]
+        now = datetime.now(UTC)
+        if await self.repository.spend(f"{now:%Y-%m}") > self.searches_per_month:
+            raise ApplicationError("COMPANY_SEARCH_LIMIT")
+        metrics.count("careerpilot_company_searches_total")
+        found = await asyncio.to_thread(web.search, query)
+        await self.repository.save_pages(
+            {
+                "_id": search_id,
+                "searched_at": now,
+                "expires_at": now + FRESH,
+                "pages": [asdict(page) for page in found],
+            }
+        )
+        return found
 
     async def run(self, payload: dict[str, Any]) -> None:
         record = await self.repository.get(payload["guide_id"])
@@ -210,7 +273,7 @@ class CompanyService:
         company = record["company"]
         answers = await asyncio.gather(
             *(
-                asyncio.to_thread(self.web.search, query)
+                self._search(self.web, query, record["pages_since"])
                 for query in queries(company, record["role_name"])
             ),
             return_exceptions=True,
@@ -227,13 +290,22 @@ class CompanyService:
         now = datetime.now(UTC)
         changes = {
             "status": "ready",
+            "error": None,
             "searched_at": now,
-            "expires_at": now + (KEPT_INCOMPLETE if problems else KEPT),
+            "fresh_until": now + (FRESH_INCOMPLETE if problems else FRESH),
+            "expires_at": now + STORED,
             "findings": found.model_dump(),
         }
         await self.repository.finish(record["_id"], record["request_id"], changes)
 
     async def failed(self, payload: dict[str, Any], error: str) -> None:
-        await self.repository.finish(
-            payload["guide_id"], payload["request_id"], {"status": "failed", "error": error}
-        )
+        changes: dict[str, Any] = {"status": "failed", "error": error}
+        record = await self.repository.get(payload["guide_id"])
+        if record and record.get("findings"):  # The older results are still worth showing.
+            now = datetime.now(UTC)
+            changes |= {
+                "status": "ready",
+                "fresh_until": now + FRESH_INCOMPLETE,
+                "expires_at": now + STORED,
+            }
+        await self.repository.finish(payload["guide_id"], payload["request_id"], changes)

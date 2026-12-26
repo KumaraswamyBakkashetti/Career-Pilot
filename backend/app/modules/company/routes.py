@@ -24,15 +24,16 @@ class CompanyRequest(BaseModel):
             strip_whitespace=True, min_length=2, max_length=80, pattern=r"^\w[\w .,&'’+()/!-]*$"
         ),
     ]
+    again: bool = False  # Look for newer pages, although the saved guide is still used.
 
 
 @router.post("", response_model=CompanyGuide, status_code=202)
 async def request_guide(body: CompanyRequest, owner: Identity, value: Companies) -> CompanyGuide:
-    return await value.request(owner.student_id, body.company)
+    return await value.request(owner.student_id, body.company, body.again)
 
 
 @router.get("/{guide_id}", response_model=CompanyGuide)
 async def guide(
-    guide_id: Annotated[str, Path(pattern=r"^[0-9a-f]{32}$")], _owner: Identity, value: Companies
+    guide_id: Annotated[str, Path(pattern=r"^[0-9a-f]{32}$")], owner: Identity, value: Companies
 ) -> CompanyGuide:
-    return await value.get(guide_id)
+    return await value.get(owner.student_id, guide_id)

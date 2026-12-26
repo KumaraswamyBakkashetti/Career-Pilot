@@ -24,7 +24,7 @@ Infrastructure adapters
        +-- Neo4j: canonical career knowledge and role requirements
 ```
 
-Phase 3 retains the Phase 1 platform and Phase 2 graph. It adds short-lived signed JWT identity, Argon2 password hashes, owner-filtered persistence, private resume storage, bounded deterministic extraction, conservative canonical matching, evidence review, and versioned gap snapshots. A local research-preview interview workflow is also available; it does not provide validated proficiency scores. A small local language model writes interview questions and checks answers; interview results reorder a short practice plan by a fixed rule ([ADR-007](docs/architecture/ADR-007-coaching-loop.md)). The workspace also has gap analysis, a roadmap, company preparation, a learning library, analytics and a career assistant that uses the same local model. The only company data is a synthetic demo. No vector store or RAG is implemented.
+Phase 3 retains the Phase 1 platform and Phase 2 graph. It adds short-lived signed JWT identity, Argon2 password hashes, owner-filtered persistence, private resume storage, bounded deterministic extraction, conservative canonical matching, evidence review, and versioned gap snapshots. A local research-preview interview workflow is also available; it does not provide validated proficiency scores. A small local language model writes interview questions and checks answers; interview results reorder a short practice plan by a fixed rule ([ADR-007](docs/architecture/ADR-007-coaching-loop.md)). The workspace also has gap analysis, a roadmap, company preparation, a learning library, analytics and a career assistant that uses the same local model. The only checked company data is a synthetic demo; company search shows what public web pages report. No vector store or RAG is implemented.
 
 Domain modules will be added when their real use cases arrive; there are no empty placeholder modules. See [architecture](docs/architecture/phase1.md), [ADR-001](docs/architecture/ADR-001-modular-monolith.md), and [API conventions](docs/api-contract.md).
 
@@ -87,6 +87,7 @@ Backend settings use **`CP_`** to avoid machine-wide environment collisions. The
 | `CP_INTERVIEW_SPEECH_URL`, `CP_INTERVIEW_SPEECH_MODEL`, `CP_INTERVIEW_SPEECH_API_KEY` | OpenAI-compatible speech server; empty uses the local worker |
 | `CP_INTERVIEW_LLM_CONCURRENCY`, `CP_INTERVIEW_SPEECH_CONCURRENCY` | `2` each; extra work queues briefly, then gets `INTERVIEW_BUSY` |
 | `CP_TAVILY_API_KEY` | Key for the company search; empty = the search is off. Only the company and role name are sent |
+| `CP_COMPANY_SEARCHES_PER_MONTH` | New web searches stop here each month (default `950`, below Tavily's free 1,000) |
 | `CP_CONTAINER_LLM_URL`, `CP_CONTAINER_SPEECH_URL` | The same two addresses as seen from the Docker backend |
 | `NEO4J_LOCAL_PASSWORD` | Required Compose development credential |
 | `MONGODB_PORT`, `NEO4J_BOLT_PORT`, `NEO4J_HTTP_PORT` | Optional published development database ports |

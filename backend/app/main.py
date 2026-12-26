@@ -137,6 +137,8 @@ def create_app(
                 MongoCompanyGuideRepository(database),
                 queue,
                 WebSearch(config.tavily_url, search_key) if search_key else None,
+                interviews.sessions,
+                config.company_searches_per_month,
             )
             application.state.companies = companies
             stack.callback(interviews.close)

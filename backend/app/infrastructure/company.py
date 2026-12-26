@@ -1,6 +1,7 @@
 from datetime import UTC, datetime
 from typing import Any
 
+from pymongo import ReturnDocument
 from pymongo.errors import DuplicateKeyError, PyMongoError
 
 from app.core.errors import ApplicationError
@@ -25,8 +26,13 @@ class MongoCompanyGuideRepository:
         except PyMongoError as exc:
             raise ApplicationError() from exc
 
-    async def start(self, record: dict[str, Any]) -> bool:
-        replaceable = [{"status": "failed"}, {"expires_at": {"$lte": datetime.now(UTC)}}]
+    async def start(self, record: dict[str, Any], replaces: str | None = None) -> bool:
+        replaceable: list[dict[str, Any]] = [
+            {"status": "failed"},
+            {"expires_at": {"$lte": datetime.now(UTC)}},
+        ]
+        if replaces:
+            replaceable.append({"status": "ready", "request_id": replaces})
         try:
             await self._guides().replace_one(
                 {"_id": record["_id"], "$or": replaceable}, record, upsert=True
@@ -42,5 +48,34 @@ class MongoCompanyGuideRepository:
             await self._guides().update_one(
                 {"_id": guide_id, "request_id": request_id}, {"$set": changes}
             )
+        except PyMongoError as exc:
+            raise ApplicationError() from exc
+
+    async def pages(self, search_id: str, since: datetime) -> list[dict[str, Any]] | None:
+        try:
+            value = await self.adapter.database().company_searches.find_one(
+                {"_id": search_id, "searched_at": {"$gte": since}}
+            )
+            return value["pages"] if value else None
+        except PyMongoError as exc:
+            raise ApplicationError() from exc
+
+    async def save_pages(self, record: dict[str, Any]) -> None:
+        try:
+            await self.adapter.database().company_searches.replace_one(
+                {"_id": record["_id"]}, record, upsert=True
+            )
+        except PyMongoError as exc:
+            raise ApplicationError() from exc
+
+    async def spend(self, month: str) -> int:
+        try:
+            value = await self.adapter.database().company_search_usage.find_one_and_update(
+                {"_id": month},
+                {"$inc": {"used": 1}},
+                upsert=True,
+                return_document=ReturnDocument.AFTER,
+            )
+            return int(value["used"])
         except PyMongoError as exc:
             raise ApplicationError() from exc

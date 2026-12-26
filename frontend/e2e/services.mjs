@@ -15,7 +15,15 @@ Northwind has an online test, a technical interview and an HR round.
 ## 1. Given an array of integers, find two numbers that add up to a target.
 Use a hash table.
 ## 2. How would you deal with overfitting?
-## 3. Why do you want to join Northwind?`;
+## 3. Why do you want to join Northwind?
+## 4. Given a sorted array, write a function to find one number.
+## 5. What is the difference between a stack and a queue?
+## 6. What is a deadlock?
+## 7. What is the difference between SQL and NoSQL databases?
+## 8. Tell me about a time you made a mistake.
+## 9. Tell me about yourself.
+## 10. Design a URL shortener system.
+## 11. How do you detect a cycle in a linked list?`;
 const webPage = (url) => ({
   title: "Northwind interview questions",
   url,
@@ -52,7 +60,9 @@ createServer(async (request, response) => {
   else if (request.url === "/search")
     send({
       results: [
-        webPage("https://prep.example/northwind"),
+        ...[1, 2, 3, 4, 5].map((n) =>
+          webPage(`https://prep.example/northwind-${n}`),
+        ),
         webPage("https://www.glassdoor.com/northwind"),
       ],
     });

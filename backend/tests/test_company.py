@@ -4,6 +4,7 @@ import asyncio
 import json
 from collections.abc import Iterator
 from copy import deepcopy
+from datetime import UTC, datetime, timedelta
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from threading import Thread
 from types import SimpleNamespace
@@ -17,7 +18,7 @@ from app.modules.company.extract import WebPage, kind_of, questions_in
 from app.modules.company.search import WebSearch
 from app.modules.company.service import NEW_SEARCHES_PER_DAY, findings, short_name
 from app.modules.student.security import AttemptLimiter, MemorySecurityStore
-from tests.test_interview_history import OTHER, Harness, api  # noqa: F401
+from tests.test_interview_history import BASE, OTHER, START, Harness, api  # noqa: F401
 
 PATH = "/api/v1/coaching/companies"
 PAGE = """# Northwind interview questions
@@ -94,6 +95,9 @@ def test_a_long_problem_is_never_cut_in_the_middle() -> None:
     text = "- Given a list, return its sum. " + "It has many numbers " * 20
     (question,) = questions_in(page(text=text), "Northwind")
     assert question.text == "Given a list, return its sum."
+    assert question.full_text and question.full_text.endswith("many numbers")
+    (short,) = questions_in(page(text="- What is a mutex? It is a lock."), "Northwind")
+    assert (short.text, short.full_text) == ("What is a mutex?", None)
 
 
 def test_pages_about_other_companies_and_member_sites_are_not_read() -> None:
@@ -187,12 +191,15 @@ def test_search_problems_have_a_clear_code(web: WebSearch, status: int, code: st
 class MemoryGuides:
     def __init__(self) -> None:
         self.records: dict[str, dict[str, Any]] = {}
+        self.searches: dict[str, dict[str, Any]] = {}
+        self.used = 0
 
     async def get(self, guide_id: str) -> dict[str, Any] | None:
         return deepcopy(self.records.get(guide_id))
 
-    async def start(self, record: dict[str, Any]) -> bool:
-        if self.records.get(record["_id"], {"status": "failed"})["status"] != "failed":
+    async def start(self, record: dict[str, Any], replaces: str | None = None) -> bool:
+        saved = self.records.get(record["_id"])
+        if saved and saved["status"] != "failed" and saved["request_id"] != replaces:
             return False
         self.records[record["_id"]] = deepcopy(record)
         return True
@@ -200,6 +207,17 @@ class MemoryGuides:
     async def finish(self, guide_id: str, request_id: str, changes: dict[str, Any]) -> None:
         if self.records[guide_id]["request_id"] == request_id:
             self.records[guide_id].update(deepcopy(changes))
+
+    async def pages(self, search_id: str, since: datetime) -> list[dict[str, Any]] | None:
+        saved = self.searches.get(search_id)
+        return saved["pages"] if saved and saved["searched_at"] >= since else None
+
+    async def save_pages(self, record: dict[str, Any]) -> None:
+        self.searches[record["_id"]] = deepcopy(record)
+
+    async def spend(self, month: str) -> int:
+        self.used += 1
+        return self.used
 
 
 class FakeWeb:
@@ -252,10 +270,25 @@ def test_a_guide_is_searched_once_and_shared(searching: Harness) -> None:
 
     ready = searching.client.get(f"{PATH}/{first['guide_id']}").json()
     assert ready["status"] == "ready" and len(ready["findings"]["questions"]) == 6
-    assert "request_id" not in ready
+    assert "request_id" not in ready and ready["practised"] == []
+    assert ready["findings"]["questions"][0]["topics"] == ["Arrays"]
     searching.act_as(OTHER)
     assert ask(searching, " NORTHWIND  Ltd ") == ready
     assert searching.queue.jobs == {} and len(web.queries) == 4
+
+
+def test_practised_questions_are_marked_for_their_own_student(searching: Harness) -> None:
+    guide = ask(searching)
+    work(searching)
+    question = "What is a deadlock?"
+    body = {**START, "interview_type": "custom", "custom_questions": [question]}
+    session = searching.client.post(BASE, json=body).json()
+    path = f"{PATH}/{guide['guide_id']}"
+    assert searching.client.get(path).json()["practised"] == []
+    searching.answer(f"{BASE}/{session['session_id']}", 0)
+    assert searching.client.get(path).json()["practised"] == [question]
+    searching.act_as(OTHER)
+    assert searching.client.get(path).json()["practised"] == []
 
 
 def test_some_failed_searches_still_give_a_guide_for_a_short_time(searching: Harness) -> None:
@@ -265,7 +298,72 @@ def test_some_failed_searches_still_give_a_guide_for_a_short_time(searching: Har
     work(searching)
     record = service.repository.records[guide["guide_id"]]
     assert record["status"] == "ready"
-    assert (record["expires_at"] - record["searched_at"]).days == 1
+    assert (record["fresh_until"] - record["searched_at"]).days == 1
+
+    # The next day only the searches that failed are repeated.
+    record["fresh_until"] = datetime.now(UTC)
+    ask(searching)
+    work(searching)
+    assert len(service.web.queries) == 7
+    record = service.repository.records[guide["guide_id"]]
+    assert (record["fresh_until"] - record["searched_at"]).days == 90
+
+
+def test_a_second_role_repeats_only_the_searches_that_name_the_role(searching: Harness) -> None:
+    service = searching.app.state.companies
+    ask(searching)
+    work(searching)
+    role = SimpleNamespace(id="role_data", name="Data Engineer")
+    service.student.knowledge.entity = AsyncMock(return_value=role)
+    ask(searching)
+    work(searching)
+    assert len(service.web.queries) == 6 and service.repository.used == 6
+    assert all("Data Engineer" in query for query in service.web.queries[4:])
+
+
+def age(harness: Harness, guide: dict[str, Any], days: int) -> None:
+    repository = harness.app.state.companies.repository
+    record = repository.records[guide["guide_id"]]
+    for item in (record, *repository.searches.values()):
+        item["searched_at"] -= timedelta(days=days)
+    record["fresh_until"] -= timedelta(days=days)
+
+
+def test_a_guide_can_be_searched_again_after_a_week(searching: Harness) -> None:
+    web = searching.app.state.companies.web
+    again = {"company": "Northwind", "again": True}
+    guide = ask(searching)
+    work(searching)
+    assert searching.client.post(PATH, json=again).json()["status"] == "ready"
+    age(searching, guide, 8)
+    assert ask(searching)["status"] == "ready"
+    assert searching.client.post(PATH, json=again).json()["status"] == "queued"
+    work(searching)
+    assert ask(searching)["status"] == "ready" and len(web.queries) == 8
+
+
+def test_old_results_are_shown_when_the_monthly_searches_are_used_up(searching: Harness) -> None:
+    service = searching.app.state.companies
+    service.searches_per_month = 4
+    guide = ask(searching)
+    work(searching)
+    age(searching, guide, 100)
+    assert ask(searching)["status"] == "queued"
+    work(searching)
+    shown = ask(searching)
+    assert (shown["status"], shown["error"]) == ("ready", "COMPANY_SEARCH_LIMIT")
+    assert shown["findings"]["questions"] and len(service.web.queries) == 4
+    assert searching.queue.jobs == {}
+
+    ask(searching, "Contoso")
+    work(searching)
+    refused = ask(searching, "Contoso")
+    assert refused["status"] == "queued" and len(service.web.queries) == 4
+
+    # Without a key, or after a student's daily searches, old results open too.
+    service.web = None
+    service.repository.records[guide["guide_id"]]["fresh_until"] = datetime.now(UTC)
+    assert ask(searching)["status"] == "ready"
 
 
 def test_a_used_up_plan_is_reported_at_once_and_an_outage_is_retried(searching: Harness) -> None:

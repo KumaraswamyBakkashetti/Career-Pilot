@@ -85,6 +85,10 @@ async def _company_guides(database: Any) -> None:
     await database.company_guides.create_index("expires_at", expireAfterSeconds=0)
 
 
+async def _company_searches(database: Any) -> None:
+    await database.company_searches.create_index("expires_at", expireAfterSeconds=0)
+
+
 MIGRATIONS: tuple[tuple[str, Callable[[Any], Awaitable[None]]], ...] = (
     ("001_core_indexes", _core_indexes),
     ("002_release_deleted_resume_hashes", _release_deleted_resume_hashes),
@@ -92,6 +96,7 @@ MIGRATIONS: tuple[tuple[str, Callable[[Any], Awaitable[None]]], ...] = (
     ("004_password_resets", _password_resets),
     ("005_bookmarks", _bookmarks),
     ("006_company_guides", _company_guides),
+    ("007_company_searches", _company_searches),
 )
 
 

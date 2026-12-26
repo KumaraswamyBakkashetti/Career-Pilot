@@ -285,9 +285,11 @@ it("labels the made-up company and practises own questions", async () => {
   expect(await screen.findByRole("radio", { name: /^Custom/ })).toBeChecked();
 });
 
-const reported = (text: string, kind = "dsa") => ({
+const reported = (text: string, kind = "dsa", topics = ["Sorting"]) => ({
   text,
+  full_text: null as string | null,
   kind,
+  topics,
   url: "https://www.prep.test/northwind",
   published: "2026-03-01",
 });
@@ -297,21 +299,34 @@ const companyGuide = {
   role_name: "Backend Developer",
   status: "ready",
   error: null,
-  searched_at: "2026-10-01T09:00:00Z",
+  searched_at: "2026-10-01T09:00:00Z", // Weeks ago, so it can be searched again.
   findings: {
-    rounds: [{ name: "Online test", pages: 2 }],
-    dsa: [{ name: "Arrays", pages: 3 }],
-    ai: [],
+    rounds: [
+      { name: "Online test", pages: 2 },
+      { name: "HR round", pages: 1 },
+    ],
+    dsa: [
+      { name: "Arrays", pages: 3 },
+      { name: "Sorting", pages: 1 },
+    ],
+    ai: [{ name: "Overfitting", pages: 1 }],
     questions: [
       ...[1, 2, 3, 4, 5, 6].map((n) => reported(`Given list ${n}, sort it.`)),
-      reported("How would you deal with overfitting?", "ai"),
+      {
+        ...reported("Given an array, find a pair.", "dsa", ["Arrays"]),
+        full_text: "Given an array, find a pair. It has a million numbers.",
+      },
+      reported("How would you deal with overfitting?", "ai", ["Overfitting"]),
+      reported("Tell me about yourself.", "behavioral", ["About you"]),
+      reported("What is a mutex?", "technical", ["Operating systems"]),
     ],
-    sources: [1, 2, 3].map((n) => ({
+    sources: [1, 2, 3, 4, 5].map((n) => ({
       title: `Page ${n}`,
       url: `https://prep.test/${n}`,
     })),
     more: [{ title: "Member site", url: "https://www.glassdoor.com/n" }],
   },
+  practised: ["Given list 1, sort it."],
 };
 const COMPANIES = "/coaching/companies";
 const find = (name: string) => {
@@ -349,21 +364,18 @@ it("waits for a company search and practises the chosen questions", async () => 
     company: "Northwind",
   });
   expect(screen.getByText(/Nothing here comes from Northwind/)).toBeVisible();
-  expect(screen.getByText("3 of 3 pages")).toBeInTheDocument();
-  expect(
-    screen.getByText("The pages mention no AI or ML topics."),
-  ).toBeVisible();
-  expect(screen.getAllByText(/Mar 2026/)).toHaveLength(7);
+  expect(screen.queryByRole("link", { name: "Member site" })).toBeNull();
+  press("See sources");
   expect(screen.getByRole("link", { name: "Member site" })).toBeVisible();
 
-  const practise = screen.getByRole("button", {
-    name: "Practise chosen questions",
-  });
-  expect(practise).toBeDisabled();
+  const practise = "Practise chosen questions";
+  expect(screen.queryByRole("button", { name: practise })).toBeNull();
   for (const n of [1, 2, 3, 4, 5])
-    fireEvent.click(screen.getByLabelText(`Given list ${n}, sort it.`));
-  expect(screen.getByLabelText("Given list 6, sort it.")).toBeDisabled();
-  fireEvent.click(practise);
+    fireEvent.click(screen.getByLabelText(`Choose: Given list ${n}, sort it.`));
+  expect(
+    screen.getByLabelText("Choose: Given list 6, sort it."),
+  ).toBeDisabled();
+  press(practise);
   expect(await screen.findByRole("radio", { name: /^Custom/ })).toBeChecked();
   expect(await screen.findByLabelText(/^Your questions/)).toHaveValue(
     [1, 2, 3, 4, 5].map((n) => `Given list ${n}, sort it.`).join("\n"),
@@ -377,6 +389,62 @@ it("waits for a company search and practises the chosen questions", async () => 
   ).toBeVisible();
 });
 
+it("prepares for one round, one topic or an interview that is soon", async () => {
+  replies[`POST ${COMPANIES}`] = [
+    202,
+    { ...companyGuide, company: "northwind" },
+  ];
+  await open("company", "Company prep");
+  find("northwind");
+  await screen.findByRole("heading", { name: "Northwind interviews" });
+  const round = (name: RegExp) => screen.getByRole("button", { name });
+  const list = () =>
+    screen
+      .getAllByRole("checkbox")
+      .map((box) => box.getAttribute("aria-label"));
+
+  // Widely mentioned topics come first, and the AI round is optional here.
+  expect(round(/Online test/)).toHaveAttribute("aria-pressed", "true");
+  expect(round(/Online test/)).toHaveTextContent(
+    "Often mentioned · 7 questions",
+  );
+  expect(list()[0]).toBe("Choose: Given an array, find a pair.");
+  expect(screen.getByText("1 of 7 questions practised")).toBeVisible();
+  expect(screen.getByText("Practised")).toBeVisible();
+  expect(screen.getByText(/It has a million numbers/)).toBeInTheDocument();
+  expect(screen.getByText("Optional extras")).toBeVisible();
+
+  fireEvent.click(round(/^Arrays/));
+  expect(screen.getByText("Mentioned on 3 of 5 pages.")).toBeVisible();
+  expect(list()).toHaveLength(1);
+  fireEvent.click(round(/Behavioural and HR/));
+  expect(list()).toEqual(["Choose: Tell me about yourself."]);
+
+  press("My interview is soon");
+  expect(screen.queryByText("Study first")).toBeNull();
+  expect(list().slice(0, 2)).toEqual([
+    "Choose: Given an array, find a pair.",
+    "Choose: Tell me about yourself.",
+  ]);
+  expect(list()).not.toContain("Choose: How would you deal with overfitting?");
+  press("Practise 5 for me");
+  expect(await screen.findByRole("radio", { name: /^Custom/ })).toBeChecked();
+});
+
+it("searches an old company again and says when that is not possible", async () => {
+  replies[`POST ${COMPANIES}`] = [202, companyGuide];
+  await open("company", "Company prep");
+  find("Northwind");
+  await screen.findByRole("heading", { name: "Northwind interviews" });
+  replies[`POST ${COMPANIES}`] = [
+    202,
+    { ...companyGuide, error: "COMPANY_SEARCH_LIMIT" },
+  ];
+  press("Search again");
+  expect(await screen.findByText(/results from Oct 2026/)).toBeVisible();
+  expect(sent.at(-1)?.body).toEqual({ company: "Northwind", again: true });
+});
+
 it("says when little or nothing was found about a company", async () => {
   const nothing = { ...companyGuide.findings, sources: [], questions: [] };
   replies[`POST ${COMPANIES}`] = [
@@ -386,7 +454,22 @@ it("says when little or nothing was found about a company", async () => {
   await open("company", "Company prep");
   find("Northwind");
   expect(await screen.findByText(/No public page about/)).toBeVisible();
-  expect(screen.queryByRole("heading", { name: "DSA topics" })).toBeNull();
+  expect(screen.queryByText("Study first")).toBeNull();
+
+  replies[`POST ${COMPANIES}`] = [
+    202,
+    {
+      ...companyGuide,
+      guide_id: "1".repeat(32),
+      findings: { ...companyGuide.findings, sources: nothing.more },
+    },
+  ];
+  find("Northwind");
+  expect(await screen.findByText(/Very little is written/)).toBeVisible();
+  expect(screen.getByLabelText("Choose: What is a mutex?")).toBeVisible();
+  expect(screen.queryByRole("button", { name: /Online test/ })).toBeNull();
+  press("Practise for Backend Developer");
+  expect(await screen.findByRole("radio", { name: /^Full/ })).toBeChecked();
 });
 
 it("explains why a company search failed", async () => {

@@ -98,19 +98,42 @@ test("a company search leads to a mock interview", async ({ page }) => {
   await expect(
     page.getByRole("heading", { name: "Northwind interviews" }),
   ).toBeVisible({ timeout: 20_000 });
-  await expect(page.getByText("Hash tables")).toBeVisible();
-  await expect(page.getByText("Overfitting and regularisation")).toBeVisible();
-  await page.getByText(/^AI and machine learning \(/).click();
-  await page.getByText(/^Behavioural \(/).click();
+  await page.getByRole("button", { name: "See sources" }).click();
+  await page.getByRole("button", { name: /^AI and machine learning/ }).click();
+  await expect(
+    page.getByText("How would you deal with overfitting?"),
+  ).toBeVisible();
+  await page.getByRole("button", { name: /Behavioural and HR/ }).click();
+  await page.getByText("Why do you want to join Northwind?").click();
+  await page.getByLabel("Choose: Why do you want to join Northwind?").check();
   await expectAccessible(page, "company guide");
+  await page.getByRole("button", { name: "My interview is soon" }).click();
+  await expectAccessible(page, "company guide, little time");
+  await page.getByRole("button", { name: "Show the full plan" }).click();
+  await page.getByRole("button", { name: /Coding and technical/ }).click();
+  await page.getByRole("button", { name: /^Hash tables/ }).click();
   const question = "Given an array of integers, find two numbers";
+  await page.getByRole("button", { name: /^Arrays/ }).click();
   await page.getByLabel(question).check();
-  await page.getByLabel("Why do you want to join Northwind?").check();
   await page.getByRole("button", { name: "Practise chosen questions" }).click();
   await page.getByLabel(/Type my answers instead/).check();
   await page.getByLabel(/Use this role and resume/).check();
   await page.getByRole("button", { name: /Start/ }).click();
-  await expect(page.getByText(question).first()).toBeVisible();
+  await expect(
+    page.getByText("Why do you want to join Northwind?").first(),
+  ).toBeVisible();
+  await page.getByLabel("Type your answer").fill("I like its products.");
+  await page.getByRole("button", { name: "Send answer" }).click();
+  await expect(
+    page.getByText(question).filter({ visible: true }).first(),
+  ).toBeVisible();
+
+  await page.goto("/#company");
+  await page.reload();
+  await page.getByLabel("Company name").fill("Northwind");
+  await page.getByRole("button", { name: "Find interview questions" }).click();
+  await page.getByRole("button", { name: /Behavioural and HR/ }).click();
+  await expect(page.getByText("Practised", { exact: true })).toHaveCount(1);
 });
 
 test("interview pages are accessible", async ({ page }) => {

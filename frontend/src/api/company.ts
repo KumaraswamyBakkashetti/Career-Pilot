@@ -6,7 +6,10 @@ export type QuestionKind =
 export type Mentioned = { name: string; pages: number };
 export type ReportedQuestion = {
   text: string;
+  /** Everything the page says, when `text` is a shorter version. */
+  full_text: string | null;
   kind: QuestionKind;
+  topics: string[];
   url: string;
   /** The day the page was published, when it says so. */
   published: string | null;
@@ -27,9 +30,12 @@ export type CompanyGuide = {
   company: string;
   role_name: string;
   status: "queued" | "ready" | "failed";
+  /** On a ready guide: why it could not be searched again, so it is an older one. */
   error: string | null;
   searched_at: string | null;
   findings: CompanyFindings | null;
+  /** Texts of the questions this student has answered in an interview. */
+  practised: string[];
 };
 
 const PATH = "/api/v1/coaching/companies";
@@ -38,11 +44,12 @@ const PATH = "/api/v1/coaching/companies";
 export async function requestCompanyGuide(
   token: string,
   company: string,
+  again = false,
 ): Promise<CompanyGuide> {
   const { body } = await apiClient.send(
     "POST",
     PATH,
-    JSON.stringify({ company }),
+    JSON.stringify(again ? { company, again } : { company }),
     token,
     undefined,
     [202],

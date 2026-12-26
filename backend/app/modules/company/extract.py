@@ -140,6 +140,49 @@ BEHAVIORAL = (
     r"|(?:difficult|angry|unhappy) customers?|you(?:['’]ve| have) (?:solved|built)|^why \w+\?$"
     r"|favou?rite|(?:team|personal) challenge|skill gap|(?:handle|deal with) (?:projects?|pressure)"
 )
+TECHNICAL_TOPICS: Terms = (
+    (
+        "Databases and SQL",
+        r"sql|databases?|dbms|acid|normali[sz]ation|index(?:es|ing)?|joins?|quer\w+",
+    ),
+    (
+        "Object-oriented programming",
+        r"oops?|object-oriented|inheritance|polymorphism|encapsulation",
+    ),
+    (
+        "Operating systems",
+        r"process(?:es)?|threads?|deadlocks?|memory|semaphores?|mutex|scheduling",
+    ),
+    (
+        "Networks and the web",
+        r"tcp|udp|https?|dns|network\w*|rest(?:ful)?|apis?|browsers?|oauth\w*",
+    ),
+    ("Languages and frameworks", r"java|python|c\+\+|javascript|react|node|spring|html|css|dom"),
+    (
+        "Tools and delivery",
+        r"docker|kubernetes|git|linux|aws|cloud|continuous integration|testing|agile",
+    ),
+)
+DESIGN_TOPICS: Terms = (
+    ("Scaling and caching", r"scal\w+|cach\w+|load balanc\w+|sharding|rate limiter|cap theorem"),
+    ("Services and APIs", r"micro-?services?|apis?|webhooks?|notifications?|message queues?"),
+    ("Data pipelines", r"pipelines?|etl|warehouse|stream\w*|data ?lake|reporting"),
+    (
+        "Designing a product",
+        r"(?:design|build) an? .*(?:system|service|shortener|platform|feature)",
+    ),
+)
+PEOPLE_TOPICS: Terms = (
+    ("About you", r"about yourself|strengths?|weakness\w*|hobbies|motivates|career|goals?"),
+    ("Why this company", r"why (?:do you want|should we|this|our|\w+\?)|expectations|values"),
+    ("Teamwork and conflict", r"conflicts?|disagree\w*|teams?|colleagues?|difficult customers?"),
+    (
+        "Challenges and mistakes",
+        r"mistakes?|fail\w*|challeng\w+|difficult|pressure|problem|decisions?",
+    ),
+    ("Leadership", r"leadership|led|lead|mentor\w*|prioriti[sz]ed?"),
+    ("Your projects", r"projects?|built|proud"),
+)
 ROUNDS: Terms = (
     (
         "Online test",
@@ -230,6 +273,7 @@ class FoundQuestion:
     text: str
     kind: Kind
     url: str
+    full_text: str | None = None  # Set when a long question was cut.
 
 
 @dataclass(frozen=True)
@@ -243,7 +287,16 @@ def _whole(pattern: str) -> re.Pattern[str]:
 
 
 COMPILED = {
-    terms: tuple((name, _whole(pattern)) for name, pattern in terms) for terms in (DSA, AI, ROUNDS)
+    terms: tuple((name, _whole(pattern)) for name, pattern in terms)
+    for terms in (DSA, AI, TECHNICAL_TOPICS, DESIGN_TOPICS, PEOPLE_TOPICS, ROUNDS)
+}
+TOPICS_OF_KIND: dict[Kind, Terms] = {
+    "dsa": DSA,
+    "ai": AI,
+    "system_design": DESIGN_TOPICS,
+    "behavioral": PEOPLE_TOPICS,
+    "technical": TECHNICAL_TOPICS,
+    "other": TECHNICAL_TOPICS,
 }
 KINDS: tuple[tuple[Kind, re.Pattern[str]], ...] = (
     ("behavioral", _whole(BEHAVIORAL)),
@@ -258,6 +311,10 @@ KINDS: tuple[tuple[Kind, re.Pattern[str]], ...] = (
 
 def kind_of(question: str) -> Kind:
     return next((kind for kind, pattern in KINDS if pattern.search(question)), "other")
+
+
+def topics_of(question: str, kind: Kind) -> list[str]:
+    return [name for name, pattern in COMPILED[TOPICS_OF_KIND[kind]] if pattern.search(question)]
 
 
 def mentions(company: str, text: str) -> int:
@@ -322,7 +379,8 @@ def questions_in(page: WebPage, company: str) -> list[FoundQuestion]:
             answering = False
         elif answering and not numbered:
             continue  # The lines under a question are its answer.
-        text = _shorten(_clean(line))
+        whole = _clean(line)
+        text = _shorten(whole)
         if not _is_question(text, listed, company):
             continue
         kind = kind_of(text)
@@ -334,7 +392,9 @@ def questions_in(page: WebPage, company: str) -> list[FoundQuestion]:
         if key in seen:
             continue
         seen.add(key)
-        found.append(FoundQuestion(text, kind, page.url))
+        # A short line that was cut had an answer or a remark behind the question.
+        cut = len(whole) > MAX_QUESTION and not text.endswith("?")
+        found.append(FoundQuestion(text, kind, page.url, whole if cut else None))
     return found[:MAX_PER_PAGE]
 
 

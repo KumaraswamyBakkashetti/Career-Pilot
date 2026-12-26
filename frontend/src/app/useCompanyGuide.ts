@@ -39,14 +39,14 @@ export function useCompanyGuide(
   }, []);
 
   const search = useCallback(
-    async (name: string) => {
+    async (name: string, again = false) => {
       const mine = ++latest.current;
       const current = () => latest.current === mine;
       setSearching(name);
       setError("");
-      setGuide(null);
+      if (!again) setGuide(null);
       try {
-        let found = await requestCompanyGuide(token, name);
+        let found = await requestCompanyGuide(token, name, again);
         while (found.status === "queued") {
           await new Promise((resolve) => setTimeout(resolve, POLL_MS));
           if (!current()) return;

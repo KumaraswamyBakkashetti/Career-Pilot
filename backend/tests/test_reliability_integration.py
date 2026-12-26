@@ -169,6 +169,18 @@ async def test_a_company_guide_is_started_once_until_it_fails_or_expires(
     assert await guides.start(guide("again", minutes=-1))
     assert await guides.get("g") is None
     assert await guides.start(guide("fresh"))
+    await guides.finish("g", "fresh", {"status": "ready"})
+    assert not await guides.start(guide("late"), "someone else")
+    assert await guides.start(guide("newer"), "fresh")
+
+    now = datetime.now(UTC)
+    saved = {"_id": "s", "searched_at": now, "expires_at": now + timedelta(1), "pages": []}
+    assert await guides.pages("s", now - timedelta(1)) is None
+    await guides.save_pages(saved)
+    assert await guides.pages("s", now - timedelta(1)) == []
+    assert await guides.pages("s", now + timedelta(1)) is None
+    used = await asyncio.gather(*(guides.spend("2026-12") for _ in range(5)))
+    assert sorted(used) == [1, 2, 3, 4, 5]
 
 
 async def test_bookmarks_are_saved_once_and_kept_per_student(adapter: MongoDBAdapter) -> None:

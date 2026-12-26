@@ -67,6 +67,8 @@ class Settings(BaseSettings):
     # Company search is off without a key.
     tavily_api_key: SecretStr = SecretStr("")
     tavily_url: str = "https://api.tavily.com"
+    # New searches stop here, below the 1,000 of the free plan.
+    company_searches_per_month: int = Field(default=950, ge=0)
 
     @property
     def interviews_available(self) -> bool:
