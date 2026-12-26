@@ -85,7 +85,9 @@ def test_a_custom_interview_asks_exactly_the_given_questions(
 
 def test_written_questions_change_from_one_interview_to_the_next(
     api: Harness,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    monkeypatch.setattr(feedback, "run_checks", lambda checks, *_: [True] * len(checks))
     first = run(api, interview_type="behavioral")["turns"][0]["question"]
     second = run(api, interview_type="behavioral")["turns"][0]["question"]
     assert first != second and {first, second} <= set(structured.WRITTEN["teamwork"])

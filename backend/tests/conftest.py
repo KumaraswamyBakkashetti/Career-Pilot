@@ -28,6 +28,12 @@ class Probe:
         self.closed += 1
 
 
+@pytest.fixture(autouse=True)
+def no_real_language_model(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A model running on the developer's computer must not make a test pass."""
+    monkeypatch.setenv("CP_INTERVIEW_LLM_URL", "http://127.0.0.1:9")
+
+
 @pytest.fixture
 def settings() -> Settings:
     return Settings(_env_file=None, app_env="test", dependency_timeout_seconds=0.1)
