@@ -1,5 +1,6 @@
 """Structured interview planning: rounds, context and question generation."""
 
+from collections.abc import Sequence
 from dataclasses import replace
 from difflib import SequenceMatcher
 from typing import Any, Literal
@@ -9,7 +10,7 @@ from starlette.concurrency import run_in_threadpool
 from app.core.errors import ApplicationError
 from app.modules.interview.llm import LanguageModel
 from app.modules.interview.llm_followups import ask_model
-from app.modules.interview.skill_questions import question_for
+from app.modules.interview.skill_questions import least_recent, question_for
 from app.modules.knowledge.models import normalize_alias
 from app.modules.student.extraction import HEADINGS, extract_text, validate_document
 from app.modules.student.service import StudentService
@@ -23,7 +24,25 @@ Stage = Literal[
     "technical_followup",
     "final",
     "final_followup",
+    "teamwork",
+    "teamwork_followup",
+    "challenge",
+    "challenge_followup",
+    "leadership",
+    "leadership_followup",
+    "motivation",
+    "motivation_followup",
+    "strengths",
+    "strengths_followup",
+    "goals",
+    "goals_followup",
+    "custom_1",
+    "custom_2",
+    "custom_3",
+    "custom_4",
+    "custom_5",
 ]
+InterviewType = Literal["full", "technical", "behavioral", "hr", "custom"]
 STAGES: tuple[Stage, ...] = (
     "introduction",
     "introduction_followup",
@@ -35,19 +54,81 @@ STAGES: tuple[Stage, ...] = (
     "final_followup",
 )
 
-MAX_TURNS = 12
-TOTAL_ROUNDS = 4
-
-ROUND_INFO: dict[Stage, tuple[int, str]] = {
-    "introduction": (1, "Introduction"),
-    "introduction_followup": (1, "Introduction"),
-    "project": (2, "Projects"),
-    "project_followup": (2, "Projects"),
-    "technical": (3, "Role-specific technical"),
-    "technical_followup": (3, "Role-specific technical"),
-    "final": (4, "Final round"),
-    "final_followup": (4, "Final round"),
+OUTLINES: dict[InterviewType, tuple[Stage, ...]] = {
+    "full": STAGES,
+    "technical": STAGES[4:],
+    "behavioral": (
+        "teamwork",
+        "teamwork_followup",
+        "challenge",
+        "challenge_followup",
+        "leadership",
+        "leadership_followup",
+    ),
+    "hr": (
+        "motivation",
+        "motivation_followup",
+        "strengths",
+        "strengths_followup",
+        "goals",
+        "goals_followup",
+    ),
+    "custom": ("custom_1", "custom_2", "custom_3", "custom_4", "custom_5"),
 }
+MAX_TURNS = 12
+MAX_CUSTOM = len(OUTLINES["custom"])
+
+ROUND_TITLES = {
+    "introduction": "Introduction",
+    "project": "Projects",
+    "technical": "Role-specific technical",
+    "final": "Final round",
+    "teamwork": "Teamwork",
+    "challenge": "Challenges",
+    "leadership": "Leadership",
+    "motivation": "Motivation",
+    "strengths": "Strengths",
+    "goals": "Career goals",
+    **{f"custom_{number}": f"Your question {number}" for number in range(1, MAX_CUSTOM + 1)},
+}
+
+# Drafts for the team to review. A student gets one they have not had yet.
+WRITTEN: dict[Stage, tuple[str, ...]] = {
+    "teamwork": (
+        "Tell me about a time you worked in a team and someone disagreed with you. What happened?",
+        "Tell me about a time you helped a teammate who was stuck. What did you do?",
+        "Describe a group project where the work was not shared fairly. How did you handle it?",
+    ),
+    "challenge": (
+        "Tell me about a time something you built or planned went wrong. What did you do?",
+        "Describe a deadline you were at risk of missing. How did you deal with it?",
+        "Tell me about a time you had to learn something difficult quickly. How did you do it?",
+    ),
+    "leadership": (
+        "Tell me about a time you took the lead without being asked to. What was the result?",
+        "Describe a decision you made for a group that some disliked. How did you explain it?",
+        "Tell me about a time you persuaded others to change how they worked. How did you do it?",
+    ),
+    "motivation": (
+        "Why do you want to do this kind of work, and what have you done so far that shows it?",
+        "What kind of problems do you enjoy working on most, and why?",
+        "What would make you choose one job offer over another?",
+    ),
+    "strengths": (
+        "What are you good at, and when did that help other people?",
+        "What is one thing you are working on improving, and how are you doing it?",
+        "What would someone who has worked with you say about you, and why?",
+    ),
+    "goals": (
+        "Where would you like to be in three years, and what are you doing now to get there?",
+        "What do you want to learn in your next job, and why does it matter to you?",
+        "How do you decide what to learn next?",
+    ),
+}
+PEOPLE_FOLLOWUPS = (
+    "What did you personally do, and what happened because of it?",
+    "What would you do differently next time, and why?",
+)
 
 DSA_PROBLEM = (
     "Given a list of integers and a target, how would you find two numbers "
@@ -76,15 +157,27 @@ PREPARED: dict[Stage, tuple[str, ...]] = {
         "Which edge cases could break your approach, and how would you handle them?",
         "How would your approach change if the input became a thousand times larger?",
     ),
+    **{stage: PEOPLE_FOLLOWUPS for stage in (*OUTLINES["behavioral"][1::2], *OUTLINES["hr"][1::2])},
 }
 
 
-def _round_meta(stage: Stage, focus: str | None = None) -> dict[str, Any]:
-    round_index, round_title = ROUND_INFO[stage]
+def outline(kind: InterviewType, questions: int = MAX_CUSTOM) -> tuple[Stage, ...]:
+    return OUTLINES[kind][:questions] if kind == "custom" else OUTLINES[kind]
+
+
+def rounds(stages: Sequence[Stage]) -> tuple[str, ...]:
+    """The main question of each round, without its follow-ups."""
+    return tuple(stage for stage in stages if not stage.endswith("_followup"))
+
+
+def _round_meta(
+    stage: Stage, focus: str | None = None, stages: Sequence[Stage] = STAGES
+) -> dict[str, Any]:
+    names, name = rounds(stages), stage.removesuffix("_followup")
     return {
-        "round_index": round_index,
-        "total_rounds": TOTAL_ROUNDS,
-        "round_title": round_title,
+        "round_index": names.index(name) + 1,
+        "total_rounds": len(names),
+        "round_title": ROUND_TITLES[name],
         "focus": focus,
     }
 
@@ -137,25 +230,20 @@ def _is_similar_question(candidate: str, previous: list[str]) -> bool:
     return False
 
 
-def next_stage(history: list[dict[str, str]]) -> Stage | None:
+def next_stage(history: list[dict[str, str]], stages: Sequence[Stage] = STAGES) -> Stage | None:
     """Follow the interview outline, allowing a brief clarification per topic."""
     if not history:
-        return "introduction"
+        return stages[0]
     if len(history) >= MAX_TURNS:
         return None
     last = history[-1]
     stage = last["stage"]
-    if stage in {
-        "introduction_followup",
-        "project_followup",
-        "technical_followup",
-        "final_followup",
-    }:
+    index = [str(item) for item in stages].index(stage)
+    if stage.endswith("_followup"):
         repeated = len(history) > 1 and history[-2]["stage"] == stage
         if not repeated and len(last["answer"].split()) < 8:
-            return STAGES[STAGES.index(stage)]  # one extra clarification
-    index = STAGES.index(stage)  # validated by the request model
-    return STAGES[index + 1] if index + 1 < len(STAGES) else None
+            return stages[index]  # one extra clarification
+    return stages[index + 1] if index + 1 < len(stages) else None
 
 
 def project_excerpt(text: str) -> str:
@@ -229,18 +317,34 @@ async def context(student: StudentService, owner: str) -> dict[str, Any]:
 def next_question(
     ctx: dict[str, Any], history: list[dict[str, str]], final_round: str, model: LanguageModel
 ) -> dict[str, Any]:
-    stage = next_stage(history)
+    questions: list[str] = ctx.get("custom_questions") or []
+    stages = outline(ctx.get("interview_type", "full"), len(questions))
+    stage = next_stage(history, stages)
     if stage is None:
         return {
             "done": True,
             "stage": None,
             "question": None,
             "round_index": None,
-            "total_rounds": TOTAL_ROUNDS,
+            "total_rounds": len(rounds(stages)),
             "round_title": None,
             "focus": None,
         }
-    if not history:
+    if stage.startswith("custom_"):
+        return {
+            "done": False,
+            "stage": stage,
+            "question": questions[stages.index(stage)],
+            **_round_meta(stage, "Your own question", stages),
+        }
+    if stage in WRITTEN:
+        return {
+            "done": False,
+            "stage": stage,
+            "question": least_recent(WRITTEN[stage], ctx.get("asked_before") or []),
+            **_round_meta(stage, None, stages),
+        }
+    if stage == "introduction":
         return {
             "done": False,
             "stage": stage,
@@ -262,9 +366,9 @@ def next_question(
             "done": False,
             "stage": stage,
             "question": DSA_PROBLEM,
-            **_round_meta(stage, "Two-sum problem"),
+            **_round_meta(stage, "Two-sum problem", stages),
         }
-    latest_turn = history[-1]
+    latest_turn = history[-1] if history else {"question": "", "answer": ""}
     target_skill = None
     if stage == "technical":
         target_skill = _select_technical_skill(ctx, history)
@@ -272,13 +376,13 @@ def next_question(
         target_skill = latest_turn.get("skill_name")
     tag = _skill_tag(ctx, target_skill)
     if stage == "technical" and tag:
-        written = question_for(tag["skill_id"], ctx.get("asked_technical") or [])
+        written = question_for(tag["skill_id"], ctx.get("asked_before") or [])
         if written:
             return {
                 "done": False,
                 "stage": stage,
                 "question": written,
-                **_round_meta(stage, target_skill),
+                **_round_meta(stage, target_skill, stages),
                 **tag,
             }
     latest_answer = " ".join(latest_turn["answer"].split())[:1200]
@@ -293,6 +397,8 @@ def next_question(
         stage_focus = "Project architecture & ownership"
     elif stage in {"final", "final_followup"}:
         stage_focus = "DSA complexity & edge cases" if final_round == "dsa" else "AI & ML reasoning"
+    elif stage.removesuffix("_followup") in WRITTEN:
+        stage_focus = None
 
     followup_hint = (
         "latest_answer is brief. Ask the candidate to clarify or give one concrete example "
@@ -341,6 +447,11 @@ def next_question(
             f"{followup_hint} Probe evaluation metrics, failure modes, or data assumptions."
         ),
     }
+    goal = goals.get(
+        stage,
+        f"Directly address the experience in latest_answer. {followup_hint} Probe what they "
+        "personally did, what came of it, or what they learned. Do not ask a technical question.",
+    )
     system = (
         "You are a warm, professional interviewer conducting a structured voice interview. "
         "Ask exactly one concise, specific question matching the current stage and goal. "
@@ -362,8 +473,8 @@ def next_question(
     asked_questions = [item["question"] for item in history]
     data: dict[str, Any] = {
         "stage": stage,
-        "round": f"{ROUND_INFO[stage][0]} of {TOTAL_ROUNDS} ({ROUND_INFO[stage][1]})",
-        "goal": goals[stage],
+        "round": ROUND_TITLES[stage.removesuffix("_followup")],
+        "goal": goal,
         "role": ctx["role_name"],
         "target_skill_focus": target_skill,
         "role_skills": ctx["role_skills"],
@@ -395,7 +506,7 @@ def next_question(
                 "done": False,
                 "stage": stage,
                 "question": question,
-                **_round_meta(stage, stage_focus),
+                **_round_meta(stage, stage_focus, stages),
                 **(tag if is_followup or _names(target_skill, question) else {}),
             }
         data["retry_instruction"] = (
@@ -412,7 +523,7 @@ def next_question(
         "done": False,
         "stage": stage,
         "question": prepared,
-        **_round_meta(stage, "Prepared question"),
+        **_round_meta(stage, "Prepared question", stages),
         # The prepared opening question is general, so it is not evidence about one skill.
         **(tag if is_followup else {}),
     }

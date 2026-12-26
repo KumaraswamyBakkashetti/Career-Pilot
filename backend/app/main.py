@@ -21,6 +21,7 @@ from app.core.errors import (
 )
 from app.core.logging import configure_logging
 from app.core.middleware import RequestContextMiddleware, SanitizedErrorsMiddleware
+from app.infrastructure.bookmarks import MongoBookmarkRepository
 from app.infrastructure.interview import MongoInterviewRepository
 from app.infrastructure.jobs import MongoJobQueue
 from app.infrastructure.knowledge import Neo4jKnowledgeRepository
@@ -123,7 +124,9 @@ def create_app(
                 config, student, MongoInterviewRepository(database), queue
             )
             application.state.interviews = interviews
-            application.state.coaching = CoachingService(student, interviews.sessions)
+            application.state.coaching = CoachingService(
+                student, interviews, MongoBookmarkRepository(database)
+            )
             stack.callback(interviews.close)
             uses_database = isinstance(mongo, MongoDBAdapter)
             application.state.health = HealthService(

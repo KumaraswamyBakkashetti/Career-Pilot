@@ -5,6 +5,8 @@ export type Entity = {
   kind: string;
   name: string;
   description: string;
+  /** Made up for demonstration, so it must be labelled wherever it is shown. */
+  synthetic?: true;
 };
 export type Citation = {
   citation: { evidence: string; locator: string };
@@ -28,18 +30,11 @@ export type RelationsPage = {
 
 function record(value: unknown): Record<string, unknown> {
   if (typeof value !== "object" || value === null || Array.isArray(value))
-    throw new ApiError(
-      "INVALID_RESPONSE",
-      "The knowledge response is invalid.",
-    );
+    throw invalid();
   return value as Record<string, unknown>;
 }
 function text(value: unknown): string {
-  if (typeof value !== "string")
-    throw new ApiError(
-      "INVALID_RESPONSE",
-      "The knowledge response is invalid.",
-    );
+  if (typeof value !== "string") throw invalid();
   return value;
 }
 function entity(value: unknown): Entity {
@@ -49,6 +44,7 @@ function entity(value: unknown): Entity {
     kind: text(item.kind),
     name: text(item.name),
     description: text(item.description),
+    ...(item.synthetic === true && { synthetic: true as const }),
   };
 }
 function citation(value: unknown): Citation {
@@ -68,85 +64,49 @@ function citation(value: unknown): Citation {
   };
 }
 
-export async function getRoles(
-  signal?: AbortSignal,
-  client: ApiClient = apiClient,
-): Promise<EntityPage> {
+const invalid = () =>
+  new ApiError("INVALID_RESPONSE", "The knowledge response is invalid.");
+
+async function page(
+  path: string,
+  signal: AbortSignal | undefined,
+  client: ApiClient,
+) {
   const body = record(
-    (await client.get("/api/v1/knowledge/roles", signal)).body,
+    (await client.get(`/api/v1/knowledge/${path}`, signal)).body,
   );
+  const { items, limit, offset } = body;
   if (
-    !Array.isArray(body.items) ||
-    typeof body.limit !== "number" ||
-    typeof body.offset !== "number"
+    !Array.isArray(items) ||
+    typeof limit !== "number" ||
+    typeof offset !== "number"
   )
-    throw new ApiError(
-      "INVALID_RESPONSE",
-      "The knowledge response is invalid.",
-    );
-  return {
-    items: body.items.map(entity),
-    limit: body.limit,
-    offset: body.offset,
-  };
+    throw invalid();
+  return { body, items: items as unknown[], limit, offset };
 }
 
-export async function getSkills(
-  signal?: AbortSignal,
-  client: ApiClient = apiClient,
+async function entities(
+  path: string,
+  signal: AbortSignal | undefined,
+  client: ApiClient,
 ): Promise<EntityPage> {
-  const body = record(
-    (await client.get("/api/v1/knowledge/skills?limit=100", signal)).body,
-  );
-  if (
-    !Array.isArray(body.items) ||
-    typeof body.limit !== "number" ||
-    typeof body.offset !== "number"
-  )
-    throw new ApiError(
-      "INVALID_RESPONSE",
-      "The knowledge response is invalid.",
-    );
-  return {
-    items: body.items.map(entity),
-    limit: body.limit,
-    offset: body.offset,
-  };
+  const { items, limit, offset } = await page(path, signal, client);
+  return { items: items.map(entity), limit, offset };
 }
 
-export async function getRoleSkills(
-  roleId: string,
-  signal?: AbortSignal,
-  client: ApiClient = apiClient,
+async function skillsOf(
+  path: string,
+  signal: AbortSignal | undefined,
+  client: ApiClient,
 ): Promise<RelationsPage> {
-  const body = record(
-    (
-      await client.get(
-        `/api/v1/knowledge/roles/${encodeURIComponent(roleId)}/skills`,
-        signal,
-      )
-    ).body,
-  );
-  if (
-    !Array.isArray(body.items) ||
-    typeof body.limit !== "number" ||
-    typeof body.offset !== "number"
-  )
-    throw new ApiError(
-      "INVALID_RESPONSE",
-      "The knowledge response is invalid.",
-    );
+  const { body, items, limit, offset } = await page(path, signal, client);
   return {
     entity: entity(body.entity),
-    items: body.items.map((value) => {
+    items: items.map((value) => {
       const item = record(value);
       const evidence = record(item.evidence);
       const assertion = record(evidence.assertion);
-      if (!Array.isArray(evidence.provenance))
-        throw new ApiError(
-          "INVALID_RESPONSE",
-          "The knowledge response is invalid.",
-        );
+      if (!Array.isArray(evidence.provenance)) throw invalid();
       return {
         entity: entity(item.entity),
         evidence: {
@@ -159,7 +119,46 @@ export async function getRoleSkills(
         },
       };
     }),
-    limit: body.limit,
-    offset: body.offset,
+    limit,
+    offset,
+  };
+}
+
+export const getRoles = (signal?: AbortSignal, client = apiClient) =>
+  entities("roles", signal, client);
+
+export const getSkills = (signal?: AbortSignal, client = apiClient) =>
+  entities("skills?limit=100", signal, client);
+
+export const getRoleSkills = (
+  roleId: string,
+  signal?: AbortSignal,
+  client = apiClient,
+) => skillsOf(`roles/${encodeURIComponent(roleId)}/skills`, signal, client);
+
+export const getCompanyRoles = (signal?: AbortSignal, client = apiClient) =>
+  entities("company-roles", signal, client);
+
+export type CompanyRole = {
+  role: Entity;
+  company: Entity;
+  skills: SkillRelation[];
+};
+
+export async function getCompanyRole(
+  id: string,
+  signal?: AbortSignal,
+  client = apiClient,
+): Promise<CompanyRole> {
+  const path = `company-roles/${encodeURIComponent(id)}`;
+  const [context, skills] = await Promise.all([
+    client.get(`/api/v1/knowledge/${path}/context`, signal),
+    skillsOf(`${path}/skills`, signal, client),
+  ]);
+  const company = record(record(context.body).company);
+  return {
+    role: skills.entity,
+    company: entity(company.entity),
+    skills: skills.items,
   };
 }

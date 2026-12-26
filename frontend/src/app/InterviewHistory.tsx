@@ -6,7 +6,7 @@ import {
   type InterviewSession,
 } from "../api/interview";
 import { InterviewReflection } from "./InterviewReflection";
-import { STAGE_LABELS } from "./interviewRounds";
+import { INTERVIEW_TYPES, STAGE_LABELS } from "./interviewRounds";
 import { StudioHeader } from "./studio/StudioHeader";
 import { ConfirmDialog } from "./ui/ConfirmDialog";
 import { TrashIcon } from "./ui/Icons";
@@ -205,7 +205,9 @@ function HistoryItem({
       </p>
       <div className="ih-about">
         <h2>{session.role_name}</h2>
-        <p>{when}</p>
+        <p>
+          {INTERVIEW_TYPES[session.interview_type ?? "full"].title} · {when}
+        </p>
         <p>
           <span className={`ih-status ih-${session.status}`}>
             {STATUS[session.status]}

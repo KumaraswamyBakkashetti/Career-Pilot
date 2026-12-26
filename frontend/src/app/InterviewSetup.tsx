@@ -1,7 +1,16 @@
 import type { PlannedSkill } from "../api/coaching";
-import type { InterviewContext, InterviewSession } from "../api/interview";
+import type {
+  InterviewContext,
+  InterviewSession,
+  InterviewType,
+} from "../api/interview";
 import { MicrophoneCheck } from "./MicrophoneCheck";
-import { ROUNDS } from "./interviewRounds";
+import {
+  INTERVIEW_TYPES,
+  MAX_CUSTOM_QUESTIONS,
+  TYPE_KEYS,
+} from "./interviewRounds";
+import { questionLines } from "./interviewWording";
 import { STATE_LABELS } from "./planWording";
 
 export type SpeechState = "checking" | "ready" | "unavailable";
@@ -51,6 +60,10 @@ export function InterviewSetup({
   skills,
   skillId,
   onSkill,
+  type,
+  onType,
+  ownQuestions,
+  onOwnQuestions,
   speechTerms,
   onSpeechTerms,
   confirmed,
@@ -73,6 +86,11 @@ export function InterviewSetup({
   skills: PlannedSkill[];
   skillId: string;
   onSkill: (skillId: string) => void;
+  type: InterviewType;
+  onType: (type: InterviewType) => void;
+  /** One question per line. */
+  ownQuestions: string;
+  onOwnQuestions: (value: string) => void;
   speechTerms: string;
   onSpeechTerms: (value: string) => void;
   confirmed: boolean;
@@ -84,15 +102,17 @@ export function InterviewSetup({
   onSinglePractice: () => void;
 }) {
   const typing = preferences.typing || speech === "unavailable";
+  const { intro, rounds } = INTERVIEW_TYPES[type];
+  const custom = type === "custom";
+  const hasRound = (key: string) => rounds.some((round) => round.key === key);
+  const written = questionLines(ownQuestions).length;
   return (
     <div className="iv-setup">
       <div className="iv-setup-intro">
         <h2 id="structured-title">
           Your interview<span>.</span>
         </h2>
-        <p>
-          Four rounds and about eight questions, based on your role and resume.
-        </p>
+        <p>{intro}</p>
       </div>
       {resumable && (
         <section className="iv-resume" aria-label="Unfinished interview">
@@ -116,6 +136,23 @@ export function InterviewSetup({
       {loading && (
         <p role="status">Loading your selected role and active resume…</p>
       )}
+      <fieldset className="iv-types">
+        <legend>Interview type</legend>
+        {TYPE_KEYS.map((key) => (
+          <label key={key}>
+            <input
+              type="radio"
+              name="interview-type"
+              checked={type === key}
+              onChange={() => onType(key)}
+            />
+            <span>
+              <strong>{INTERVIEW_TYPES[key].title}</strong>
+              <small>{INTERVIEW_TYPES[key].detail}</small>
+            </span>
+          </label>
+        ))}
+      </fieldset>
       {context && (
         <div className="iv-setup-grid">
           <div className="iv-card">
@@ -129,21 +166,41 @@ export function InterviewSetup({
                 <dd>{context.resume_name}</dd>
               </div>
             </dl>
-            <ol className="iv-outline" aria-label="Interview structure">
-              {ROUNDS.map((round) => (
-                <li key={round.key}>
-                  <strong>{round.title}</strong>
-                  <small>
-                    {round.key === "final"
-                      ? finalRound === "dsa"
-                        ? "Two-sum problem & complexity"
-                        : "AI & ML reasoning"
-                      : round.detail}
-                  </small>
-                </li>
-              ))}
-            </ol>
-            {skills.length > 0 && (
+            {custom ? (
+              <div className="iv-field iv-own">
+                <label htmlFor="own-questions">
+                  Your questions, one per line
+                </label>
+                <textarea
+                  id="own-questions"
+                  rows={6}
+                  maxLength={1400}
+                  value={ownQuestions}
+                  onChange={(event) => onOwnQuestions(event.target.value)}
+                  placeholder="e.g. Why do you want to work here?"
+                />
+                <small role="status">
+                  {written} of {MAX_CUSTOM_QUESTIONS} questions. Longer lists
+                  are cut to the first {MAX_CUSTOM_QUESTIONS}.
+                </small>
+              </div>
+            ) : (
+              <ol className="iv-outline" aria-label="Interview structure">
+                {rounds.map((round) => (
+                  <li key={round.key}>
+                    <strong>{round.title}</strong>
+                    <small>
+                      {round.key === "final"
+                        ? finalRound === "dsa"
+                          ? "Two-sum problem & complexity"
+                          : "AI & ML reasoning"
+                        : round.detail}
+                    </small>
+                  </li>
+                ))}
+              </ol>
+            )}
+            {hasRound("technical") && skills.length > 0 && (
               <label className="iv-field">
                 Skill for the technical round{" "}
                 <select
@@ -159,18 +216,20 @@ export function InterviewSetup({
                 </select>
               </label>
             )}
-            <label className="iv-field">
-              Final round{" "}
-              <select
-                value={finalRound}
-                onChange={(event) =>
-                  onFinalRound(event.target.value as "dsa" | "ai")
-                }
-              >
-                <option value="dsa">Data structures and algorithms</option>
-                <option value="ai">AI and machine learning</option>
-              </select>
-            </label>
+            {hasRound("final") && (
+              <label className="iv-field">
+                Final round{" "}
+                <select
+                  value={finalRound}
+                  onChange={(event) =>
+                    onFinalRound(event.target.value as "dsa" | "ai")
+                  }
+                >
+                  <option value="dsa">Data structures and algorithms</option>
+                  <option value="ai">AI and machine learning</option>
+                </select>
+              </label>
+            )}
             <div className="iv-field">
               <label htmlFor="speech-terms">
                 Names and terms for transcription (optional)
@@ -290,7 +349,7 @@ export function InterviewSetup({
             <button
               type="button"
               className="iv-primary"
-              disabled={!confirmed || busy}
+              disabled={!confirmed || busy || (custom && !written)}
               onClick={onStart}
             >
               Start structured interview →

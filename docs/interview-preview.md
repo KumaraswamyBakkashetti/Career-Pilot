@@ -2,9 +2,19 @@
 
 ## Structured interview
 
-In **My profile**, select a target role and upload and process a PDF or DOCX resume. Confirm any detected skills you want the interviewer to use. From the dashboard, choose **Start a mock interview**. The setup shows the active resume, selected role, and the project text extracted from an explicitly labeled projects section. Review this context, choose the skill for the technical round, select a DSA or AI final round, and confirm its use. If no projects section is found, the interviewer asks you to describe a project instead.
+In **My profile**, select a target role and upload and process a PDF or DOCX resume. Confirm any detected skills you want the interviewer to use. From the dashboard, choose **Start a mock interview**, or pick a type on the **Mock interviews** page. The setup shows the active resume, selected role, and the project text extracted from an explicitly labeled projects section. Review this context, choose the skill for the technical round, select a DSA or AI final round, and confirm its use. If no projects section is found, the interviewer asks you to describe a project instead.
 
-The voice session follows an internal outline: introduction, projects, role-specific technical questions, and a DSA or AI question. Each topic has a follow-up, and a very brief follow-up answer gets at most one extra clarification. The session has a maximum of 12 turns. The local language model generates follow-ups and most questions using the role, confirmed skills, project excerpt, and conversation history. It is instructed to refer to the latest answer and avoid repetition, but relevance and factual accuracy are not guaranteed. The DSA round uses a prepared two-sum problem; the candidate explains their solution aloud, and the app does not execute code. Resume projects are treated as unverified. Project extraction depends on recognized headings and can miss content; inspect the context before starting.
+| Type | Rounds | Scored |
+| --- | --- | --- |
+| Full | Introduction, projects, technical, DSA or AI | Yes |
+| Technical | Technical, DSA or AI | Yes |
+| Behavioral | Teamwork, challenges, leadership | Yes |
+| HR | Motivation, strengths, career goals | No, tips only |
+| Custom | One to five questions you write, asked as written | No, tips only |
+
+HR and custom answers are not scored because, in our trials, the local model passed vague answers about as often as strong ones. Practising one skill from the plan opens the technical type.
+
+The full interview follows an internal outline: introduction, projects, role-specific technical questions, and a DSA or AI question. Each topic has a follow-up, and a very brief follow-up answer gets at most one extra clarification. The session has a maximum of 12 turns. The local language model generates follow-ups and most questions using the role, confirmed skills, project excerpt, and conversation history. It is instructed to refer to the latest answer and avoid repetition, but relevance and factual accuracy are not guaranteed. The DSA round uses a prepared two-sum problem; the candidate explains their solution aloud, and the app does not execute code. Resume projects are treated as unverified. Project extraction depends on recognized headings and can miss content; inspect the context before starting.
 
 The setup screen loads the speech model, lets you test the microphone, and offers four choices: read questions aloud, finish an answer after a pause, check each answer before the next question, or type answers. If speech recognition is unavailable, the interview uses typed answers.
 
@@ -22,7 +32,7 @@ This replaced a single request for a score from 1 to 10, which gave vague and in
 
 ### What to practise next
 
-The dashboard and the results page list three skills to practise, with a reason and, where the knowledge graph has one, a learning link. **Practise** opens the interview setup with that skill selected. A scored technical round updates the list; correcting or deleting the interview updates it too. See [ADR-007](architecture/ADR-007-coaching-loop.md) for the rule, the scoring check and the limits.
+The dashboard and the results page show the first skills to practise, with a reason and, where the knowledge graph has one, a learning link. The **Roadmap** page has the whole list. **Practise** opens the interview setup with that skill selected. A scored technical round updates the list; correcting or deleting the interview updates it too. See [ADR-007](architecture/ADR-007-coaching-loop.md) for the rule, the scoring check and the limits.
 
 ## Single-question practice
 

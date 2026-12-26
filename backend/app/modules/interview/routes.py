@@ -1,8 +1,8 @@
 from datetime import datetime
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any, Literal, Self
 
 from fastapi import APIRouter, Depends, File, Form, Header, Path, Request, UploadFile
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 from starlette.concurrency import run_in_threadpool
 
 from app.core.errors import ApplicationError
@@ -68,12 +68,25 @@ class StructuredTurn(BaseModel):
     skill_name: str | None = None
 
 
+CustomQuestion = Annotated[str, Field(min_length=5, max_length=270, pattern=r"\S")]
+
+
 class SessionCreate(BaseModel):
     role_id: str = Field(pattern=r"^role_[a-z0-9_]+$", max_length=120)
     resume_id: str = Field(pattern=r"^resume_[a-f0-9]{32}$")
     final_round: Literal["dsa", "ai"]
     # The skill the technical round should test. Left out, the server chooses one.
     skill_id: str | None = Field(default=None, pattern=r"^skill_[a-z0-9_]+$", max_length=120)
+    interview_type: structured.InterviewType = "full"
+    custom_questions: list[CustomQuestion] = Field(
+        default_factory=list, max_length=structured.MAX_CUSTOM
+    )
+
+    @model_validator(mode="after")
+    def questions_match_type(self) -> Self:
+        if (self.interview_type == "custom") != bool(self.custom_questions):
+            raise ValueError("Only a custom interview has custom questions, and it needs one")
+        return self
 
 
 Answer = Annotated[str, Field(min_length=1, max_length=4000, pattern=r"\S")]
@@ -116,6 +129,7 @@ class FeedbackView(BaseModel):
 class SessionView(BaseModel):
     session_id: str
     role_name: str
+    interview_type: structured.InterviewType = "full"
     status: Literal["in_progress", "completed", "ended_early"]
     turns: list[StructuredTurn]
     current: QuestionView | None = None
@@ -131,7 +145,13 @@ SessionId = Annotated[str, Path(pattern=r"^interview_[a-f0-9]{32}$")]
 async def create_session(body: SessionCreate, owner: Identity, value: Sessions) -> SessionView:
     return SessionView.model_validate(
         await value.start(
-            owner.student_id, body.role_id, body.resume_id, body.final_round, body.skill_id
+            owner.student_id,
+            body.role_id,
+            body.resume_id,
+            body.final_round,
+            body.skill_id,
+            body.interview_type,
+            body.custom_questions,
         )
     )
 

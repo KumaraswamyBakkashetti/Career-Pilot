@@ -50,7 +50,7 @@ test("a typed interview runs to scored results and stays in history", async ({
 test("an interview result changes what to practise next", async ({ page }) => {
   await signedIn(page, { resume: true });
   await page.goto("/");
-  const plan = page.getByRole("region", { name: "What to practise next" });
+  const plan = page.getByRole("region", { name: "Priority learning path" });
   await expect(plan.getByText("Not tested yet").first()).toBeVisible();
   await plan.getByRole("button", { name: "Practise HTTP" }).click();
 
@@ -60,19 +60,15 @@ test("an interview result changes what to practise next", async ({ page }) => {
   await page.getByLabel(/Type my answers instead/).check();
   await page.getByLabel(/Use this role and resume/).check();
   await page.getByRole("button", { name: /Start structured/ }).click();
-  const answer = page.getByLabel("Type your answer");
-  for (let turn = 1; turn <= 5; turn++) {
-    await expect(
-      page.getByText(`Question ${turn}`, { exact: true }),
-    ).toBeVisible();
-    if (turn === 5)
-      await expect(
-        page.getByRole("heading", { name: /HTTP method to be idempotent/ }),
-      ).toBeVisible();
-    await answer.fill(`Answer ${turn}: I built this in Python and tested it.`);
-    await page.getByRole("button", { name: "Send answer" }).click();
-  }
-  await expect(page.getByText("Question 6", { exact: true })).toBeVisible();
+  // Practising one skill starts with that skill, not with an introduction.
+  await expect(
+    page.getByRole("heading", { name: /HTTP method to be idempotent/ }),
+  ).toBeVisible();
+  await page
+    .getByLabel("Type your answer")
+    .fill("I built this in Python and tested it.");
+  await page.getByRole("button", { name: "Send answer" }).click();
+  await expect(page.getByText("Question 2", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "End interview" }).click();
   await page.getByRole("button", { name: "End and view results" }).click();
   await expect(page.getByText(/tested HTTP: 3 of 4 checks/)).toBeVisible({
@@ -100,4 +96,36 @@ test("a spoken answer is heard, finished by a pause and written down", async ({
   });
   // On a phone the conversation is further down the page, but it is there.
   await expect(page.locator(".iv-said")).toContainText("order service");
+});
+
+test("own questions are asked as written and get tips instead of a score", async ({
+  page,
+}) => {
+  await signedIn(page, { resume: true });
+  await page.goto("/#interviews");
+  await page.getByRole("button", { name: /^Custom interview/ }).click();
+  await page.getByLabel(/Type my answers instead/).check();
+  await page.getByLabel(/Use this role and resume/).check();
+  const start = page.getByRole("button", { name: /Start structured/ });
+  await expect(start).toBeDisabled();
+  await page
+    .getByLabel("Your questions, one per line")
+    .fill("Why our company?\nWhen can you start?");
+  await expectAccessible(page, "custom interview setup");
+  await start.click();
+  for (const question of ["Why our company?", "When can you start?"]) {
+    await expect(
+      page.getByRole("heading", { name: new RegExp(question.slice(0, -1)) }),
+    ).toBeVisible();
+    await page.getByLabel("Type your answer").fill("Because of the work.");
+    await page.getByRole("button", { name: "Send answer" }).click();
+  }
+  await expect(page.getByLabel("No overall score")).toBeVisible({
+    timeout: 30_000,
+  });
+  await expect(page.getByText("Check yourself:").first()).toBeVisible();
+  await expect(page.getByRole("button", { name: "Score again" })).toHaveCount(
+    0,
+  );
+  await expectAccessible(page, "results without a score");
 });

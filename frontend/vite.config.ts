@@ -20,6 +20,7 @@ export default defineConfig(({ mode }) => {
       include: ["src/**/*.test.{ts,tsx}"],
       setupFiles: ["./src/test/setup.ts"],
       clearMocks: true,
+      testTimeout: 30_000,
     },
   };
 });

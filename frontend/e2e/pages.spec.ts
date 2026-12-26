@@ -28,13 +28,19 @@ test("sign-in and setup pages are accessible", async ({ page }) => {
 test("workspace pages are accessible", async ({ page }) => {
   await signedIn(page, { resume: true });
   await page.goto("/");
-  await expect(page.getByText("Confirmed items")).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Practise HTTP" }),
+  ).toBeVisible();
+  await expect(page.getByText(/^Resume added/)).toBeVisible();
   await expectAccessible(page, "dashboard");
+  await page.getByRole("searchbox", { name: /Search pages/ }).fill("sql");
+  await expect(page.getByText(/^\d+ results$/)).toBeVisible();
+  await expectAccessible(page, "search");
 
-  await page.goto("/#profile");
+  await page.goto("/#resume");
   await page.reload();
   await expect(page.getByText("resume.pdf")).toBeVisible();
-  await expectAccessible(page, "profile, resume");
+  await expectAccessible(page, "resume");
   await page.getByRole("button", { name: /^Delete resume.pdf/ }).click();
   await expectAccessible(page, "delete dialog");
   await page.getByRole("button", { name: "Cancel" }).click();
@@ -47,20 +53,39 @@ test("workspace pages are accessible", async ({ page }) => {
   await page.getByLabel(/Which skill is/).selectOption({ label: "Python" });
   await confirm.click();
   await expect(page.getByText("Confirmed (1)")).toBeVisible();
-  await expectAccessible(page, "profile, skills");
-  await page.getByRole("tab", { name: "Role fit" }).click();
-  await page.getByRole("button", { name: "Compare with my skills" }).click();
-  await expect(page.getByText(/\d Supported/)).toBeVisible();
-  await expectAccessible(page, "profile, role fit");
-  await page.getByRole("tab", { name: "Account" }).click();
-  await expectAccessible(page, "profile, account");
+  await expectAccessible(page, "resume, skills");
 
-  await page.goto("/#knowledge");
+  await page.goto("/#gap");
   await page.reload();
+  await expect(page.getByRole("img", { name: /^Confirmed: 1,/ })).toBeVisible();
+  await expectAccessible(page, "gap analysis");
+  await page.getByRole("tab", { name: "Explore roles" }).click();
+  await expect(page.getByLabel("Role profile")).toBeVisible();
+  await expectAccessible(page, "gap analysis, roles");
+
+  await page.goto("/#learning");
+  await page.reload();
+  await page.getByRole("button", { name: /^Save: PostgreSQL/ }).click();
+  await page.getByRole("button", { name: "Saved", exact: true }).click();
   await expect(
-    page.getByRole("heading", { name: "Career knowledge", level: 1 }),
+    page.getByRole("button", { name: /^Saved: PostgreSQL/ }),
   ).toBeVisible();
-  await expectAccessible(page, "career knowledge");
+  await expectAccessible(page, "learning hub");
+
+  for (const [hash, text] of [
+    ["profile", "Choose a target role"],
+    ["roadmap", "Start with these."],
+    ["interviews", "You have not practised an interview yet."],
+    ["company", "This company is made up"],
+    ["analytics", "Your first scored interview"],
+    ["settings", "Change your password"],
+    ["help", "Where do my scores come from?"],
+  ] as const) {
+    await page.goto(`/#${hash}`);
+    await page.reload();
+    await expect(page.getByText(text).first()).toBeVisible();
+    await expectAccessible(page, hash);
+  }
 });
 
 test("interview pages are accessible", async ({ page }) => {

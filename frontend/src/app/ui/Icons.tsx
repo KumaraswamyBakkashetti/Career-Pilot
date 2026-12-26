@@ -168,3 +168,129 @@ export function ChevronDownIcon(props: IconProps & { size?: number }) {
     </Icon>
   );
 }
+
+export function TargetIcon(props: IconProps & { size?: number }) {
+  return (
+    <Icon {...props}>
+      <circle cx="12" cy="12" r="9" />
+      <circle cx="12" cy="12" r="5" />
+      <circle cx="12" cy="12" r="1" />
+    </Icon>
+  );
+}
+
+export function RouteIcon(props: IconProps & { size?: number }) {
+  return (
+    <Icon {...props}>
+      <circle cx="6" cy="19" r="2.5" />
+      <circle cx="18" cy="5" r="2.5" />
+      <path d="M8.5 19H15a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-7h6.5" />
+    </Icon>
+  );
+}
+
+export function BuildingIcon(props: IconProps & { size?: number }) {
+  return (
+    <Icon {...props}>
+      <rect x="5" y="3" width="14" height="18" rx="2" />
+      <path d="M9 8h1M14 8h1M9 12h1M14 12h1M10 21v-4h4v4" />
+    </Icon>
+  );
+}
+
+export function BookIcon(props: IconProps & { size?: number }) {
+  return (
+    <Icon {...props}>
+      <path d="M12 6c-2-1.5-5-2-9-2v14c4 0 7 .5 9 2 2-1.5 5-2 9-2V4c-4 0-7 .5-9 2z" />
+      <path d="M12 6v14" />
+    </Icon>
+  );
+}
+
+export function ChartIcon(props: IconProps & { size?: number }) {
+  return (
+    <Icon {...props}>
+      <path d="M4 4v16h16" />
+      <path d="M8 15l4-5 3 3 5-7" />
+    </Icon>
+  );
+}
+
+export function SettingsIcon(props: IconProps & { size?: number }) {
+  return (
+    <Icon {...props}>
+      <path d="M4 7h10M18 7h2M4 17h2M10 17h10" />
+      <circle cx="16" cy="7" r="2" />
+      <circle cx="8" cy="17" r="2" />
+    </Icon>
+  );
+}
+
+export function HelpIcon(props: IconProps & { size?: number }) {
+  return (
+    <Icon {...props}>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M9.5 9.5a2.5 2.5 0 1 1 3.6 2.2c-.8.4-1.1.9-1.1 1.8" />
+      <path d="M12 17h.01" />
+    </Icon>
+  );
+}
+
+export function SearchIcon(props: IconProps & { size?: number }) {
+  return (
+    <Icon {...props}>
+      <circle cx="11" cy="11" r="7" />
+      <path d="M20 20l-4-4" />
+    </Icon>
+  );
+}
+
+export function BookmarkIcon(props: IconProps & { size?: number }) {
+  return (
+    <Icon {...props}>
+      <path d="M6 4h12v17l-6-4-6 4z" />
+    </Icon>
+  );
+}
+
+export function MenuIcon(props: IconProps & { size?: number }) {
+  return (
+    <Icon {...props}>
+      <path d="M4 7h16M4 12h16M4 17h16" />
+    </Icon>
+  );
+}
+
+export function PeopleIcon(props: IconProps & { size?: number }) {
+  return (
+    <Icon {...props}>
+      <circle cx="9" cy="8" r="3.5" />
+      <path d="M2.5 20a6.5 6.5 0 0 1 13 0" />
+      <path d="M16 5a3.5 3.5 0 0 1 0 6.5M18.5 15a6.5 6.5 0 0 1 3 5" />
+    </Icon>
+  );
+}
+
+export function CodeIcon(props: IconProps & { size?: number }) {
+  return (
+    <Icon {...props}>
+      <path d="M8 7l-5 5 5 5M16 7l5 5-5 5" />
+    </Icon>
+  );
+}
+
+export function PencilIcon(props: IconProps & { size?: number }) {
+  return (
+    <Icon {...props}>
+      <path d="M4 20l1-5L16 4l4 4L9 19z" />
+    </Icon>
+  );
+}
+
+export function SignOutIcon(props: IconProps & { size?: number }) {
+  return (
+    <Icon {...props}>
+      <path d="M10 4H5v16h5M15 8l4 4-4 4M19 12H9" />
+    </Icon>
+  );
+}

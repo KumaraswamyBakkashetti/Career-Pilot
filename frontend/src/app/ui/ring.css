@@ -1,0 +1,44 @@
+.ring {
+  position: relative;
+  width: var(--ring-size, 132px);
+  aspect-ratio: 1;
+  flex: none;
+}
+.ring svg {
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+.ring circle {
+  fill: none;
+  stroke-width: 10;
+}
+.ring .ring-track {
+  stroke: var(--cp-ink-700);
+}
+.ring-good {
+  stroke: var(--cp-mint-400);
+}
+.ring-warn {
+  stroke: var(--cp-amber-400);
+}
+.ring-unknown {
+  stroke: var(--cp-slate-400);
+}
+.ring > div {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  color: var(--cp-text-light);
+  font-size: 13px;
+}
+.ring strong {
+  font-size: 22px;
+  line-height: 1.15;
+}
+.ring small {
+  color: var(--cp-text-light-muted);
+  font-size: 12px;
+}

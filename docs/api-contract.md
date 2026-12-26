@@ -38,20 +38,28 @@ Application APIs live under `/api/v1`. Infrastructure diagnostics use unversione
 
 The server owns the questions, their order, and when an interview ends. All routes are under `/api/v1/interview`.
 
-- `POST /sessions` with `role_id`, `resume_id`, `final_round` and an optional `skill_id`: starts and returns the first question in `current`. The technical round tests that skill; an unknown one returns `SKILL_NOT_FOUND`/404
+- `POST /sessions` with `role_id`, `resume_id`, `final_round` and an optional `skill_id`: starts and returns the first question in `current`. The technical round tests that skill; an unknown one returns `SKILL_NOT_FOUND`/404. `interview_type` is `full` (default), `technical`, `behavioral`, `hr` or `custom`. A custom interview needs one to five `custom_questions`, and only a custom interview may have them
 - `GET /sessions`, `GET /sessions/{id}`, `DELETE /sessions/{id}`
 - `POST /sessions/{id}/answers` with `turn_index` and `answer`: saves the answer, then returns the next question. Repeating the same request is safe, including after a timeout or model failure
 - `POST /sessions/{id}/finish`: ends early, optionally with the answer in progress
 - `PUT /sessions/{id}/transcript` with `answers`: corrects wording only and drops feedback about the old wording
-- `POST /sessions/{id}/feedback`: returns 202; poll the session until `feedback.status` is `ready` or `failed`
+- `POST /sessions/{id}/feedback`: returns 202; poll the session until `feedback.status` is `ready` or `failed`. HR and custom rounds have `score: null` and a tip in `recommendation`
 
 - `GET /speech`: loads the speech model and returns `{"ready": true}`, or 503 when spoken answers cannot be transcribed. With a remote speech server it does not contact that server
 
 A request that no longer matches the session returns `INTERVIEW_STATE_CHANGED`/409.
 
-## Practice plan
+## Coaching
+
+All routes are under `/api/v1/coaching` and use only the signed-in student's records.
 
 `GET /coaching/plan` ranks the target role's skills, most useful to practise first. Each item has its `importance`, `resume_status`, `state`, `priority`, and `observations` (newest first: session, date, checks met, checks missing). The first three also have learning `resources`. `state` is `NOT_TESTED`, `NEEDS_PRACTICE`, `UNSETTLED`, `REFRESH` or `ANSWERED_WELL`; none of them is a proficiency level. Without a target role it returns `TARGET_ROLE_NOT_FOUND`/404. See [ADR-007](architecture/ADR-007-coaching-loop.md).
+
+- `GET /progress`: the latest 50 interviews with their scored rounds, and up to 20 recent actions. Nothing in it is estimated beyond the interview scores
+- `GET /resources`: the learning resources in the knowledge graph, with the student's bookmarks
+- `PUT|DELETE /bookmarks/{resource_id}`: saves or removes a bookmark
+- `GET /search?q=`: finds roles and skills by name; `q` is 2 to 80 characters
+- `POST /assistant` with `question`: returns a short `answer` from the configured language model, based on the target role, the practice plan and the learning resources. The conversation is not saved
 
 Uploads use multipart field `file` and return the resume after synchronous processing. An extraction or normalization failure returns a safe error while retaining an explicit retryable record. Private resume responses exclude `student_id` and never expose a storage key or filesystem path.
 

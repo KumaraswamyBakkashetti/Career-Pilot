@@ -26,7 +26,19 @@ export type InterviewContext = {
   confirmed_skills: string[];
   role_skills: string[];
 };
+export type InterviewType =
+  "full" | "technical" | "behavioral" | "hr" | "custom";
+type PeopleRound =
+  | "teamwork"
+  | "challenge"
+  | "leadership"
+  | "motivation"
+  | "strengths"
+  | "goals";
 export type StructuredStage =
+  | PeopleRound
+  | `${PeopleRound}_followup`
+  | `custom_${1 | 2 | 3 | 4 | 5}`
   | "introduction"
   | "introduction_followup"
   | "project"
@@ -84,6 +96,8 @@ export type SessionFeedback = {
 };
 export type InterviewSession = {
   session_id: string;
+  /** Missing only in responses from servers without interview types. */
+  interview_type?: InterviewType;
   role_name: string;
   status: "in_progress" | "completed" | "ended_early";
   turns: StructuredTurn[];
@@ -120,7 +134,11 @@ export function createInterviewSession(
   token: string,
   context: InterviewContext,
   finalRound: "dsa" | "ai",
-  skillId?: string,
+  options: {
+    type?: InterviewType;
+    skillId?: string;
+    questions?: string[];
+  } = {},
 ): Promise<InterviewSession> {
   return sendSession(
     "POST",
@@ -130,7 +148,11 @@ export function createInterviewSession(
       role_id: context.role_id,
       resume_id: context.resume_id,
       final_round: finalRound,
-      ...(skillId ? { skill_id: skillId } : {}),
+      interview_type: options.type ?? "full",
+      ...(options.skillId ? { skill_id: options.skillId } : {}),
+      ...(options.questions?.length
+        ? { custom_questions: options.questions }
+        : {}),
     },
     201,
   );

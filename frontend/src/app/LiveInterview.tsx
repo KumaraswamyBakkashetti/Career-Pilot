@@ -1,6 +1,6 @@
 import { useState, type CSSProperties } from "react";
 import { InterviewRecorder, MAX_ANSWER_SECONDS } from "./InterviewRecorder";
-import { ROUNDS, STAGE_LABELS } from "./interviewRounds";
+import { INTERVIEW_TYPES, STAGE_LABELS } from "./interviewRounds";
 import { formatDuration } from "./interviewWording";
 import { Conversation } from "./studio/Conversation";
 import { Interviewer } from "./studio/Interviewer";
@@ -62,7 +62,7 @@ export function LiveInterview({
             {ending ? "Saving…" : "End interview"}
           </button>
         </StudioHeader>
-        <Progress current={current} />
+        <Progress current={current} type={interview.type} />
         <div className="iv-body">
           <div
             className={`iv-stage voice-${mood}`}
@@ -123,10 +123,14 @@ export function LiveInterview({
   );
 }
 
-function Progress({ current }: Pick<LiveInterviewState, "current">) {
+function Progress({
+  current,
+  type,
+}: Pick<LiveInterviewState, "current" | "type">) {
+  const { rounds } = INTERVIEW_TYPES[type];
   return (
     <ol className="iv-progress" aria-label="Interview progress">
-      {ROUNDS.map((round, index) => {
+      {rounds.slice(0, current?.total_rounds).map((round, index) => {
         const active = index + 1 === current?.round_index;
         const complete = index + 1 < (current?.round_index ?? 0);
         return (

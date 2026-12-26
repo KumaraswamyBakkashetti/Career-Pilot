@@ -32,8 +32,10 @@ SKILL_QUESTIONS = _load()
 def question_for(skill_id: str, asked_newest_first: Sequence[str]) -> str | None:
     """A question this student has not had yet, or else the one asked longest ago."""
     questions = SKILL_QUESTIONS.get(skill_id)
-    if not questions:
-        return None
+    return least_recent(tuple(questions), asked_newest_first) if questions else None
+
+
+def least_recent(questions: Sequence[str], asked_newest_first: Sequence[str]) -> str:
     age = {question: index for index, question in reversed(list(enumerate(asked_newest_first)))}
     return max(questions, key=lambda question: age.get(question, len(asked_newest_first)))
 

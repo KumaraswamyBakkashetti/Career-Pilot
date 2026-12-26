@@ -1,5 +1,6 @@
 import { ApiError } from "../api/client";
 import type { StructuredQuestion } from "../api/interview";
+import { MAX_CUSTOM_QUESTIONS } from "./interviewRounds";
 
 const MAX_HINTS_LENGTH = 500;
 
@@ -25,6 +26,14 @@ export function formatQuestion(
   if (stage === "final") return `For our final round: ${question}`;
   return question;
 }
+
+/** One question per line. Lines too short to be a question are ignored. */
+export const questionLines = (text: string): string[] =>
+  text
+    .split("\n")
+    .map((line) => line.trim().slice(0, 270))
+    .filter((line) => line.length >= 5)
+    .slice(0, MAX_CUSTOM_QUESTIONS);
 
 export function formatDuration(seconds: number): string {
   const mins = Math.floor(seconds / 60);

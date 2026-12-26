@@ -3,7 +3,7 @@
   gap: 4px;
   margin: 24px 0 20px;
   overflow-x: auto;
-  border-bottom: 1px solid var(--cp-border-light);
+  border-bottom: 1px solid var(--cp-border-dark);
 }
 .ui-tabs button[role="tab"] {
   flex: 0 0 auto;
@@ -13,17 +13,17 @@
   border-bottom: 3px solid transparent;
   border-radius: 0;
   background: transparent;
-  color: var(--cp-text-dark-muted);
+  color: var(--cp-text-light-muted);
   font-size: 15px;
   font-weight: 600;
 }
 .ui-tabs button[role="tab"]:hover {
-  color: var(--cp-text-dark);
+  color: var(--cp-text-light);
   transform: none;
 }
 .ui-tabs button[role="tab"][aria-selected="true"] {
   border-bottom-color: var(--cp-indigo-500);
-  color: var(--cp-indigo-600);
+  color: var(--cp-indigo-300);
 }
 .ui-tabs button[role="tab"]:focus-visible {
   outline-offset: -3px;
@@ -31,10 +31,10 @@
 .ui-dialog {
   width: min(440px, calc(100vw - 32px));
   padding: 24px;
-  border: 1px solid var(--cp-border-light);
+  border: 1px solid var(--cp-border-dark);
   border-radius: var(--cp-radius-lg);
-  background: var(--cp-white);
-  color: var(--cp-text-dark);
+  background: var(--cp-ink-850);
+  color: var(--cp-text-light);
   font-family: var(--cp-font-sans);
   box-shadow: var(--cp-shadow-dark);
 }
@@ -43,12 +43,12 @@
 }
 .ui-dialog h2 {
   margin: 0 0 8px;
-  color: var(--cp-text-dark);
+  color: var(--cp-text-light);
   font-size: 22px;
 }
 .ui-dialog p {
   margin: 0;
-  color: var(--cp-text-dark-muted);
+  color: var(--cp-text-light-muted);
   font-size: 15px;
   line-height: 1.6;
   overflow-wrap: anywhere;
@@ -80,16 +80,16 @@
   background: var(--cp-indigo-600);
 }
 .ui-button.ui-button--secondary {
-  border-color: var(--cp-border-light);
-  background: var(--cp-white);
-  color: var(--cp-text-dark);
+  border-color: var(--cp-border-dark);
+  background: var(--cp-ink-850);
+  color: var(--cp-text-light);
 }
 .ui-button.ui-button--secondary:hover:not(:disabled) {
   background: var(--cp-indigo-soft);
 }
 .ui-button.ui-button--quiet {
   background: transparent;
-  color: var(--cp-indigo-600);
+  color: var(--cp-indigo-300);
 }
 .ui-button.ui-button--quiet:hover:not(:disabled) {
   background: var(--cp-indigo-soft);
@@ -105,7 +105,7 @@
 .ui-field {
   display: grid;
   gap: 7px;
-  color: var(--cp-text-dark);
+  color: var(--cp-text-light);
   font-size: 14px;
   font-weight: 600;
 }
@@ -125,7 +125,7 @@
   border: 0;
   border-radius: var(--cp-radius-sm);
   background: transparent;
-  color: var(--cp-indigo-600);
+  color: var(--cp-indigo-300);
   font-size: 13px;
   font-weight: 600;
 }
@@ -136,7 +136,7 @@
 .ui-password > small {
   display: block;
   margin-top: 6px;
-  color: var(--cp-text-dark-muted);
+  color: var(--cp-text-light-muted);
   font-size: 13px;
 }
 .ui-form {
@@ -150,8 +150,8 @@
   padding: 12px 14px;
   border: 1px solid var(--cp-border-field);
   border-radius: var(--cp-radius-sm);
-  background: var(--cp-white);
-  color: var(--cp-text-dark);
+  background: var(--cp-ink-850);
+  color: var(--cp-text-light);
   font: 15px var(--cp-font-sans);
 }
 .ui-dialog .ui-form,
@@ -164,13 +164,13 @@
   padding: 10px 12px;
   border-radius: var(--cp-radius-sm);
   background: var(--cp-rose-soft);
-  color: var(--cp-rose-600);
+  color: var(--cp-rose-300);
   font-size: 14px;
   line-height: 1.5;
 }
 .ui-form .ui-success {
   background: var(--cp-mint-soft);
-  color: var(--cp-mint-600);
+  color: var(--cp-mint-300);
 }
 .screen-message {
   position: fixed;
@@ -189,7 +189,7 @@
 .screen-message h1 {
   margin: 0;
   color: var(--cp-text-light);
-  font: 400 34px var(--cp-font-display);
+  font: 650 34px var(--cp-font-display);
 }
 .screen-message p {
   margin: 0;

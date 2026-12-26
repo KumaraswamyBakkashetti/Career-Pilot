@@ -2,6 +2,57 @@
 .iv-setup-intro {
   margin-bottom: 28px;
 }
+.iv-types {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
+  margin: 0 0 20px;
+  padding: 0;
+  border: 0;
+}
+.iv-types legend {
+  margin-bottom: 10px;
+  padding: 0;
+  color: var(--cp-text-light);
+  font-size: 16px;
+  font-weight: 600;
+}
+.iv-types label {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--cp-border-dark);
+  border-radius: var(--cp-radius-md);
+  background: var(--cp-ink-850);
+  cursor: pointer;
+}
+.iv-types label:has(:checked) {
+  border-color: var(--cp-mint-400);
+  background: var(--cp-ink-700);
+}
+.iv-types input {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 18px;
+  margin: 2px 0 0;
+  accent-color: var(--cp-mint-400);
+}
+.iv-types span {
+  display: grid;
+  gap: 2px;
+}
+.iv-types strong {
+  color: var(--cp-text-light);
+  font-size: 14px;
+}
+.iv-types small {
+  color: var(--cp-text-light-muted);
+  font-size: 13px;
+}
+.iv-own {
+  margin-top: 20px;
+}
 .iv-setup-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

@@ -1,4 +1,7 @@
-import { correctInterviewTranscript } from "../api/interview";
+import {
+  correctInterviewTranscript,
+  type InterviewType,
+} from "../api/interview";
 import { InterviewReflection } from "./InterviewReflection";
 import { STAGE_LABELS } from "./interviewRounds";
 import { InterviewSetup } from "./InterviewSetup";
@@ -15,6 +18,7 @@ export function StructuredInterview({
   onSinglePractice,
   displayName = "",
   initialSkill,
+  initialType,
   onPractise,
 }: {
   token: string;
@@ -23,12 +27,14 @@ export function StructuredInterview({
   displayName?: string;
   /** The skill to preselect for the technical round. */
   initialSkill?: string;
+  initialType?: InterviewType;
   onPractise?: (skillId: string) => void;
 }) {
   const { setup, live, started, results } = useStructuredInterview(
     token,
     displayName,
     initialSkill,
+    initialType,
   );
 
   if (results)

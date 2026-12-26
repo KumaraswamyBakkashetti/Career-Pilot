@@ -21,6 +21,9 @@ export type ReflectionTurn = {
   stage?: StructuredStage;
 };
 
+/** The server's mark for questions the local model cannot judge reliably. */
+const NOT_SCORED = "Not scored";
+
 /** Identifies the exact words that were scored, to notice when they change. */
 const wording = (turns: ReflectionTurn[]) =>
   JSON.stringify(turns.map((turn) => turn.answer));
@@ -92,7 +95,10 @@ function Scores({ feedback }: { feedback: StructuredFeedback }) {
             )}
             {item.evidence && <blockquote>“{item.evidence}”</blockquote>}
             <p>
-              <b>Next time:</b> {item.recommendation}
+              <b>
+                {item.basis === NOT_SCORED ? "Check yourself:" : "Next time:"}
+              </b>{" "}
+              {item.recommendation}
             </p>
           </article>
         ))}
@@ -158,6 +164,7 @@ export function InterviewReflection({
   // Unchanged answers keep their scores, so scoring again only helps rounds without a checklist.
   const incomplete = !!scores?.categories.some(
     (item) =>
+      item.basis !== NOT_SCORED &&
       !item.checks?.length &&
       turns.some((turn) => turn.stage?.startsWith(item.key)),
   );

@@ -19,12 +19,33 @@ class Check(NamedTuple):
     advice: str
 
 
-CATEGORIES = (
-    ("introduction", "Self-introduction", {"introduction", "introduction_followup"}),
-    ("project", "Projects & ownership", {"project", "project_followup"}),
-    ("technical", "Technical depth", {"technical", "technical_followup"}),
-    ("final", "Problem-solving & reasoning", {"final", "final_followup"}),
-)
+LABELS = {
+    "introduction": "Self-introduction",
+    "project": "Projects & ownership",
+    "technical": "Technical depth",
+    "final": "Problem-solving & reasoning",
+    "teamwork": "Teamwork",
+    "challenge": "Handling challenges",
+    "leadership": "Leadership",
+    "motivation": "Motivation",
+    "strengths": "Strengths & growth",
+    "goals": "Career goals",
+    **{f"custom_{number}": f"Your question {number}" for number in range(1, 6)},
+}
+FULL_INTERVIEW = ("introduction", "project", "technical", "final")
+
+# Not scored. In our trials the local model passed vague answers to these questions as often as
+# strong ones, so a score would mislead. The student gets something to check themselves instead.
+SELF_REVIEW = {
+    "motivation": "Did you name the exact kind of work you want, and one thing you have done "
+    "that shows it?",
+    "strengths": "Did you give one real example, and say how it helped other people?",
+    "goals": "Did you name a specific goal, and what you are doing about it now?",
+    **{
+        f"custom_{number}": "Did you answer the question first, and then give one real example?"
+        for number in range(1, 6)
+    },
+}
 
 CHECKS: dict[str, tuple[Check, ...]] = {
     "introduction": (
@@ -86,6 +107,28 @@ CHECKS: dict[str, tuple[Check, ...]] = {
             "Method or example",
             "names a specific method, tool or example",
             "Give an example, or name a method you would use.",
+        ),
+    ),
+    "experience": (
+        Check(
+            "The situation",
+            "describes one specific situation, with where it was or what was at stake",
+            "Start with one specific situation, not how you usually work.",
+        ),
+        Check(
+            "What you did",
+            "says what they personally did, using concrete actions",
+            "Say what you did yourself, step by step.",
+        ),
+        Check(
+            "The result",
+            "says how it ended or what changed because of their actions",
+            "Say how it ended and what changed.",
+        ),
+        Check(
+            "What you learned",
+            "says what they learned or would do differently",
+            "Finish with what you learned or would do differently.",
         ),
     ),
     "coding": (
@@ -212,14 +255,9 @@ def run_checks(
 
 
 def _readiness_summary(
-    items: list[dict[str, Any]], history: list[dict[str, str]]
+    items: list[dict[str, Any]], history: list[dict[str, str]], rounds: Sequence[str]
 ) -> dict[str, Any]:
-    round_stages = (
-        {"introduction", "introduction_followup"},
-        {"project", "project_followup"},
-        {"technical", "technical_followup"},
-        {"final", "final_followup"},
-    )
+    round_stages = [{name, f"{name}_followup"} for name in rounds]
     rounds_completed = sum(
         1
         for group in round_stages
@@ -227,11 +265,15 @@ def _readiness_summary(
     )
     scored = [item for item in items if isinstance(item["score"], int)]
     if not scored:
+        self_review = all(name in SELF_REVIEW for name in rounds)
         return {
             "overall_score": None,
             "overall_percent": None,
-            "level": "Insufficient evidence",
-            "summary": "Complete more interview answers to generate a practice readiness estimate.",
+            "level": "Not scored" if self_review else "Insufficient evidence",
+            "summary": "CareerPilot does not score these questions, because the local model cannot "
+            "judge them reliably. Use the tip under each answer to check it yourself."
+            if self_review
+            else "Complete more interview answers to generate a practice readiness estimate.",
             "rounds_completed": rounds_completed,
             "total_rounds": len(round_stages),
             "strengths": [],
@@ -239,11 +281,11 @@ def _readiness_summary(
         }
     overall_score = round(sum(item["score"] for item in scored) / len(scored), 1)
     overall_percent = round(overall_score * 10)
-    if rounds_completed < 3:
+    if rounds_completed < 0.75 * len(round_stages):
         level = "Partial session"
         summary = (
             f"Completed {rounds_completed} of {len(round_stages)} rounds. "
-            "Finish all four rounds for a fuller readiness picture."
+            "Finish every round for a fuller picture."
         )
     elif overall_score >= 7.5:
         level = "Interview-ready"
@@ -284,6 +326,8 @@ def _checks_for(category: str, turns: list[dict[str, str]]) -> tuple[Check, ...]
         facts = next((found for turn in turns if (found := key_facts(turn["question"]))), ())
         if facts:
             return tuple(Check(*fact, f"Cover this point: {fact.label}.") for fact in facts)
+    if category in {"teamwork", "challenge", "leadership"}:
+        return CHECKS["experience"]
     return CHECKS[category]
 
 
@@ -299,18 +343,22 @@ def evaluate(
     history: list[dict[str, str]],
     model: LanguageModel,
     previous: Sequence[dict[str, Any]] = (),
+    rounds: Sequence[str] = FULL_INTERVIEW,
 ) -> dict[str, Any]:
     """Score each round. Rounds whose words have not changed keep their previous result,
     because the model can still judge a borderline answer differently the second time."""
     known = {item["fingerprint"]: item for item in previous if item.get("fingerprint")}
     items: list[dict[str, Any]] = []
-    for key, label, stages in CATEGORIES:
+    for key in rounds:
+        stages = {key, f"{key}_followup"}
         turns = [turn for turn in history if turn["stage"] in stages and turn["answer"].strip()]
         score: int | None = None
         found: list[dict[str, Any]] = []
         fingerprint = ""
         advice = "Answer a question in this round to get feedback on it."
-        if turns:
+        if turns and key in SELF_REVIEW:
+            advice = SELF_REVIEW[key]
+        elif turns:
             checks = _checks_for(key, turns)
             fingerprint = _fingerprint(checks, turns, model)
             if fingerprint in known:
@@ -337,8 +385,10 @@ def evaluate(
         items.append(
             {
                 "key": key,
-                "label": label,
-                "basis": "Checklist estimate from your transcript",
+                "label": LABELS[key],
+                "basis": "Not scored"
+                if key in SELF_REVIEW
+                else "Checklist estimate from your transcript",
                 "score": score,
                 "evidence": "",
                 "recommendation": advice,
@@ -348,7 +398,7 @@ def evaluate(
         )
     return {
         "categories": items,
-        "readiness": _readiness_summary(items, history),
+        "readiness": _readiness_summary(items, history, rounds),
         "role": role,
         "model": model.name,
     }

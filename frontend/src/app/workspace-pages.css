@@ -1,68 +1,10 @@
-/* Shared CareerPilot styling for profile, knowledge and support views. */
-.student-dashboard .student-panel {
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--cp-text-dark);
-}
-.profile-overview {
-  align-items: center;
-  padding: 26px 28px;
-  border: 1px solid var(--cp-ivory-200);
-  border-radius: 12px;
-  background: linear-gradient(
-    115deg,
-    var(--cp-white) 0%,
-    var(--cp-indigo-soft) 100%
-  );
-}
-.profile-overview .eyebrow {
-  margin: 0 0 9px;
-  color: var(--cp-text-dark-subtle);
-  font-size: 12px;
-  letter-spacing: 1.5px;
-}
-.student-dashboard .profile-overview h2 {
-  color: var(--cp-text-dark);
-  font: 400 27px var(--cp-font-display);
-  letter-spacing: -0.4px;
-}
-.profile-overview p:not(.eyebrow) {
-  margin: 8px 0 0;
-  color: var(--cp-text-dark-subtle);
-  font-size: 14px;
-  line-height: 1.5;
-}
-.profile-overview-mark {
-  display: grid;
-  place-items: center;
-  flex: 0 0 54px;
-  height: 54px;
-  border-radius: 16px;
-  background: var(--cp-indigo-soft);
-  color: var(--cp-indigo-600);
-  font-size: 25px;
-}
-.student-dashboard .privacy-note {
-  margin: 16px 0;
-  padding: 12px 15px;
-  border: 1px solid var(--cp-border-soft);
-  border-radius: 8px;
-  background: var(--cp-mint-soft);
-  color: var(--cp-text-dark-subtle);
-  font-size: 13px;
-}
 .profile-card {
   min-width: 0;
   padding: 22px;
-  border: 1px solid var(--cp-ivory-200);
+  border: 1px solid var(--cp-border-dark);
   border-radius: 11px;
-  background: var(--cp-white);
+  background: var(--cp-ink-850);
   box-shadow: 0 7px 20px color-mix(in srgb, var(--cp-ink-850) 3.1%, transparent);
-}
-.profile-role-card {
-  background: var(--cp-indigo-soft);
-  border-color: var(--cp-indigo-soft);
 }
 .profile-card-icon,
 .knowledge-mark {
@@ -73,23 +15,23 @@
   margin-bottom: 15px;
   border-radius: 10px;
   background: var(--cp-indigo-soft);
-  color: var(--cp-indigo-600);
+  color: var(--cp-indigo-300);
   font-size: 20px;
 }
 .profile-role-card .profile-card-icon {
   background: var(--cp-mint-soft);
-  color: var(--cp-mint-600);
+  color: var(--cp-mint-300);
 }
 .profile-interests {
   margin-top: 18px;
-  border-top: 1px solid var(--cp-border-soft);
+  border-top: 1px solid var(--cp-border-dark);
   padding-top: 14px;
-  color: var(--cp-text-dark-subtle);
+  color: var(--cp-text-light-subtle);
   font-size: 13px;
 }
 .profile-interests summary {
   cursor: pointer;
-  color: var(--cp-indigo-600);
+  color: var(--cp-indigo-300);
   font-weight: 650;
 }
 .profile-interests p {
@@ -111,9 +53,9 @@
 .profile-primary select {
   min-height: 40px;
   padding: 8px;
-  border: 1px solid var(--cp-border-soft);
+  border: 1px solid var(--cp-border-dark);
   border-radius: 7px;
-  background: var(--cp-white);
+  background: var(--cp-ink-850);
 }
 .student-dashboard .profile-interests button {
   border: 0;
@@ -122,17 +64,16 @@
   border-radius: 7px;
 }
 .student-dashboard .profile-card h3,
-.student-dashboard .review h3,
-.student-dashboard .gap-results h3 {
-  color: var(--cp-text-dark);
-  font: 400 21px var(--cp-font-display);
+.student-dashboard .review h3 {
+  color: var(--cp-text-light);
+  font: 650 21px var(--cp-font-display);
   letter-spacing: -0.3px;
   margin: 0 0 8px;
 }
 .profile-card > p,
 .profile-review-intro {
   margin: 0;
-  color: var(--cp-text-dark-subtle);
+  color: var(--cp-text-light-subtle);
   font-size: 13px;
   line-height: 1.6;
 }
@@ -146,7 +87,7 @@
 .student-dashboard .target-row label {
   flex: 1 1 180px;
   min-width: 0;
-  color: var(--cp-text-dark-muted);
+  color: var(--cp-text-light-muted);
   font-size: 13px;
 }
 .student-dashboard .upload-row input,
@@ -155,7 +96,7 @@
   display: grid;
   flex-basis: 100%;
   gap: 6px;
-  color: var(--cp-text-dark-muted);
+  color: var(--cp-text-light-muted);
   font-size: 13px;
 }
 .student-dashboard .review-actions select {
@@ -163,44 +104,39 @@
   max-width: 100%;
   min-height: 41px;
   padding: 9px;
-  border: 1px solid var(--cp-border-soft);
+  border: 1px solid var(--cp-border-dark);
   border-radius: 7px;
-  background: var(--cp-white);
-  color: var(--cp-text-dark-muted);
+  background: var(--cp-ink-850);
+  color: var(--cp-text-light-muted);
 }
 .student-dashboard .upload-row input {
   font-size: 13px;
 }
 .student-dashboard .version-note {
   margin: 12px 0 0;
-  color: var(--cp-text-dark-subtle);
+  color: var(--cp-text-light-subtle);
   font-size: 13px;
 }
-.student-dashboard .review,
-.student-dashboard .gap-results {
+.student-dashboard .review {
   margin-top: 16px;
   padding: 22px;
-  border: 1px solid var(--cp-ivory-200);
+  border: 1px solid var(--cp-border-dark);
   border-radius: 11px;
-  background: var(--cp-white);
+  background: var(--cp-ink-850);
 }
-.student-dashboard .review ul,
-.student-dashboard .gap-results ul {
+.student-dashboard .review ul {
   margin-bottom: 0;
 }
-.student-dashboard .review li,
-.student-dashboard .gap-results li {
-  border-color: var(--cp-ivory-200);
+.student-dashboard .review li {
+  border-color: var(--cp-border-dark);
 }
-.student-dashboard .review strong,
-.student-dashboard .gap-results li strong {
-  color: var(--cp-text-dark);
+.student-dashboard .review strong {
+  color: var(--cp-text-light);
   font-size: 14px;
 }
 .student-dashboard .review small,
-.student-dashboard .gap-results small,
 .student-dashboard .review p {
-  color: var(--cp-text-dark-subtle);
+  color: var(--cp-text-light-subtle);
   line-height: 1.5;
 }
 .profile-evidence-empty {
@@ -209,16 +145,16 @@
   gap: 13px;
   margin-top: 16px;
   padding: 20px 22px;
-  border: 1px dashed var(--cp-border-soft);
+  border: 1px dashed var(--cp-border-dark);
   border-radius: 10px;
-  background: var(--cp-white);
+  background: var(--cp-ink-850);
 }
 .profile-evidence-empty > span {
-  color: var(--cp-indigo-600);
+  color: var(--cp-indigo-300);
   font-size: 22px;
 }
 .profile-evidence-empty strong {
-  color: var(--cp-text-dark-muted);
+  color: var(--cp-text-light-muted);
   font: 16px var(--cp-font-display);
 }
 .resume-version-list {
@@ -234,9 +170,9 @@
   justify-content: space-between;
   gap: 10px;
   padding: 10px 12px;
-  border: 1px solid var(--cp-border-light);
+  border: 1px solid var(--cp-border-dark);
   border-radius: 9px;
-  background: var(--cp-ivory-50);
+  background: var(--cp-ink-900);
 }
 .resume-version-list li div {
   display: grid;
@@ -245,12 +181,12 @@
 }
 .resume-version-list li strong {
   font-size: 14px;
-  color: var(--cp-text-dark);
+  color: var(--cp-text-light);
   overflow-wrap: anywhere;
 }
 .resume-version-list li small {
   font-size: 13px;
-  color: var(--cp-text-dark-subtle);
+  color: var(--cp-text-light-subtle);
 }
 .student-dashboard .resume-delete-btn {
   display: grid;
@@ -258,14 +194,13 @@
   padding: 7px;
   border-radius: 7px;
   border: 1px solid color-mix(in srgb, var(--cp-rose-600) 20%, transparent);
-  background: var(--cp-ivory-100);
-  color: var(--cp-rose-600);
+  background: var(--cp-ink-900);
+  color: var(--cp-rose-300);
 }
 .student-dashboard .resume-delete-btn:hover:not(:disabled) {
-  background: var(--cp-ivory-200);
+  background: var(--cp-ink-700);
 }
-.review-header,
-.gap-header {
+.review-header {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
@@ -281,9 +216,9 @@
 .student-dashboard .review-filters button {
   padding: 7px 11px;
   border-radius: 999px;
-  border: 1px solid var(--cp-border-light);
-  background: var(--cp-ivory-50);
-  color: var(--cp-text-dark-muted);
+  border: 1px solid var(--cp-border-dark);
+  background: var(--cp-ink-900);
+  color: var(--cp-text-light-muted);
   font-size: 13px;
   font-weight: 600;
 }
@@ -307,58 +242,19 @@
 }
 .evidence-pill.confirmed {
   background: var(--cp-mint-soft);
-  color: var(--cp-mint-600);
+  color: var(--cp-mint-300);
 }
 .evidence-pill.extracted {
   background: var(--cp-indigo-soft);
-  color: var(--cp-indigo-600);
+  color: var(--cp-indigo-300);
 }
 .evidence-pill.rejected {
-  background: var(--cp-ivory-100);
-  color: var(--cp-rose-600);
-}
-.gap-summary-pills {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.gap-summary-pills span {
-  font-size: 13px;
-  font-weight: 700;
-  padding: 5px 10px;
-  border-radius: 999px;
-}
-.pill-supported {
-  background: var(--cp-mint-soft);
-  color: var(--cp-mint-600);
-}
-.pill-partial {
-  background: var(--cp-amber-soft);
-  color: var(--cp-amber-600);
-}
-.pill-unverified {
-  background: var(--cp-ivory-200);
-  color: var(--cp-text-dark-muted);
-}
-.gap-coverage-bar {
-  display: flex;
-  height: 8px;
-  border-radius: 999px;
-  overflow: hidden;
-  background: var(--cp-ivory-200);
-  margin-bottom: 18px;
-}
-.gap-coverage-bar .bar-supported {
-  background: linear-gradient(90deg, var(--cp-mint-600), var(--cp-mint-400));
-  transition: width 450ms var(--cp-ease-spring);
-}
-.gap-coverage-bar .bar-partial {
-  background: var(--cp-amber-400);
-  transition: width 450ms var(--cp-ease-spring);
+  background: var(--cp-ink-900);
+  color: var(--cp-rose-300);
 }
 .profile-evidence-empty p {
   margin: 6px 0 0;
-  color: var(--cp-text-dark-muted);
+  color: var(--cp-text-light-muted);
   font-size: 14px;
   line-height: 1.5;
 }
@@ -367,52 +263,52 @@
   font-size: 13px;
 }
 .auth-diagnostics {
-  background: var(--cp-ivory-100);
-  color: var(--cp-text-dark-subtle);
+  background: var(--cp-ink-900);
+  color: var(--cp-text-light-subtle);
 }
 .auth-diagnostics .shell {
   padding-bottom: 20px;
 }
 .auth-diagnostics .topbar {
-  border-color: var(--cp-ivory-200);
+  border-color: var(--cp-border-dark);
 }
 .auth-diagnostics .brand {
-  color: var(--cp-text-dark);
+  color: var(--cp-text-light);
   font: 600 25px var(--cp-font-display);
 }
 .auth-diagnostics .brand-dot {
   background: var(--cp-mint-400);
 }
 .auth-diagnostics .phase-tag {
-  color: var(--cp-text-dark-subtle);
-  border-color: var(--cp-border-soft);
+  color: var(--cp-text-light-subtle);
+  border-color: var(--cp-border-dark);
   border-radius: 6px;
 }
 .auth-diagnostics main > .eyebrow {
-  color: var(--cp-text-dark-subtle);
+  color: var(--cp-text-light-subtle);
 }
 .auth-diagnostics main > h1 {
-  color: var(--cp-text-dark);
-  font: 400 clamp(38px, 5vw, 58px)/1.08 var(--cp-font-display);
+  color: var(--cp-text-light);
+  font: 650 clamp(38px, 5vw, 58px)/1.08 var(--cp-font-display);
   letter-spacing: -1.5px;
 }
 .auth-diagnostics main > h1 span {
-  color: var(--cp-indigo-600);
+  color: var(--cp-indigo-300);
 }
 .auth-diagnostics .intro {
-  color: var(--cp-text-dark-subtle);
+  color: var(--cp-text-light-subtle);
 }
 .auth-diagnostics .status-panel {
-  background: var(--cp-white);
-  border-color: var(--cp-ivory-200);
+  background: var(--cp-ink-850);
+  border-color: var(--cp-border-dark);
   box-shadow: 0 7px 22px color-mix(in srgb, var(--cp-ink-850) 3.1%, transparent);
 }
 .auth-diagnostics .panel-header h2 {
-  color: var(--cp-text-dark);
+  color: var(--cp-text-light);
   font: 25px var(--cp-font-display);
 }
 .auth-diagnostics .panel-header .eyebrow {
-  color: var(--cp-text-dark-subtle);
+  color: var(--cp-text-light-subtle);
 }
 .auth-diagnostics .panel-header button {
   color: var(--cp-white);
@@ -421,52 +317,38 @@
   border-radius: 7px;
 }
 .auth-diagnostics .health-message {
-  background: var(--cp-ivory-100);
-  border-color: var(--cp-ivory-200);
-  color: var(--cp-text-dark-subtle);
+  background: var(--cp-ink-900);
+  border-color: var(--cp-border-dark);
+  color: var(--cp-text-light-subtle);
 }
 .auth-diagnostics .service-list h3 {
-  color: var(--cp-text-dark);
+  color: var(--cp-text-light);
 }
 .auth-diagnostics .service-list p,
 .auth-diagnostics .panel-footer {
-  color: var(--cp-text-dark-subtle);
+  color: var(--cp-text-light-subtle);
 }
 .auth-diagnostics .service-list li,
 .auth-diagnostics .panel-footer {
-  border-color: var(--cp-ivory-200);
+  border-color: var(--cp-border-dark);
 }
 .auth-diagnostics .panel-footer {
-  background: var(--cp-ivory-50);
+  background: var(--cp-ink-900);
 }
 .auth-diagnostics .scope-note {
-  color: var(--cp-text-dark-subtle);
+  color: var(--cp-text-light-subtle);
 }
 .auth-diagnostics footer {
-  border-color: var(--cp-ivory-200);
-  color: var(--cp-text-dark-subtle);
+  border-color: var(--cp-border-dark);
+  color: var(--cp-text-light-subtle);
 }
 @media (max-width: 700px) {
-  .profile-overview {
-    padding: 21px;
-  }
   .profile-card,
   .student-dashboard .review,
-  .student-dashboard .gap-results,
   .knowledge-panel {
     padding: 20px;
   }
-  .profile-overview-mark {
-    flex-basis: 44px;
-    height: 44px;
-  }
   .student-dashboard .review li {
     grid-template-columns: 1fr;
-  }
-  .student-dashboard .gap-results li {
-    grid-template-columns: 1fr;
-  }
-  .student-dashboard .gap-results li small {
-    grid-column: auto;
   }
 }

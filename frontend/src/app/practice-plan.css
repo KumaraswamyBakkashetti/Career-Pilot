@@ -1,27 +1,21 @@
-.plan {
-  --plan-text: var(--cp-text-dark);
-  --plan-muted: var(--cp-text-dark-muted);
-  --plan-link: var(--cp-indigo-600);
-  --plan-line: var(--cp-border-light);
-  --plan-card: var(--cp-white);
-  --plan-quiet: var(--cp-ivory-200);
-  --plan-strong: var(--cp-indigo-soft);
-  margin-top: 30px;
-}
-.voice-studio .plan {
+.plan,
+.plan-state {
   --plan-text: var(--cp-text-light);
   --plan-muted: var(--cp-text-light-muted);
-  --plan-link: var(--cp-mint-300);
+  --plan-link: var(--cp-indigo-300);
   --plan-line: var(--cp-border-dark);
   --plan-card: var(--cp-ink-850);
   --plan-quiet: var(--cp-ink-700);
-  --plan-strong: var(--cp-ink-600);
+  --plan-strong: var(--cp-indigo-soft);
+}
+.plan {
+  margin-top: 30px;
 }
 .plan h2,
 .voice-studio .ir-page .plan h2 {
   margin: 0 0 17px;
   color: var(--plan-text);
-  font: 400 27px var(--cp-font-display);
+  font: 650 27px var(--cp-font-display);
   letter-spacing: -0.5px;
 }
 .plan-list {

@@ -27,7 +27,11 @@ const message = (error: unknown) => {
   return "Career knowledge could not be loaded.";
 };
 
-export function KnowledgeExplorer() {
+export function KnowledgeExplorer({
+  initialRole = "",
+}: {
+  initialRole?: string;
+} = {}) {
   const [roles, setRoles] = useState<RolesState>({ kind: "loading" });
   const [selected, setSelected] = useState("");
   const [skills, setSkills] = useState<SkillsState>({ kind: "idle" });
@@ -38,7 +42,12 @@ export function KnowledgeExplorer() {
       (page) => {
         if (!controller.signal.aborted) {
           setRoles({ kind: "loaded", roles: page.items });
-          setSelected(page.items[0]?.id ?? "");
+          setSelected(
+            (
+              page.items.find((role) => role.id === initialRole) ??
+              page.items[0]
+            )?.id ?? "",
+          );
           if (page.items.length) setSkills({ kind: "loading" });
         }
       },
@@ -48,7 +57,7 @@ export function KnowledgeExplorer() {
       },
     );
     return () => controller.abort();
-  }, []);
+  }, [initialRole]);
 
   useEffect(() => {
     if (!selected) {

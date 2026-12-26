@@ -122,7 +122,9 @@ def main() -> None:
         row = f"{skill:28}"
         for kind, answer in zip(KINDS, answers, strict=True):
             turn = {"stage": "technical", "question": question, "answer": answer}
-            checks = evaluate("Developer", [turn], model)["categories"][2]["checks"]
+            checks = evaluate("Developer", [turn], model, (), ("technical",))["categories"][0][
+                "checks"
+            ]
             totals[kind].append(sum(check["met"] for check in checks))
             row += f"{totals[kind][-1]:>7}/4"
         print(row, flush=True)

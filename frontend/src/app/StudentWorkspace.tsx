@@ -1,16 +1,29 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { ApiError, COOKIE_SESSION, onSessionExpired } from "../api/client";
+import type { InterviewType } from "../api/interview";
 import { endSession, getProfile } from "../api/student";
 import { ErrorBoundary } from "./ErrorBoundary";
 import { Onboarding } from "./Onboarding";
-import { PracticePlan } from "./PracticePlan";
-import { ProfilePage } from "./profile/ProfilePage";
+import type { Page } from "./pageList";
+import { AnalyticsPage } from "./pages/AnalyticsPage";
+import { CompanyPage } from "./pages/CompanyPage";
+import { GapPage, type GapFocus } from "./pages/GapPage";
+import { HelpPage } from "./pages/HelpPage";
+import { HomePage } from "./pages/HomePage";
+import { InterviewsPage } from "./pages/InterviewsPage";
+import { LearningPage } from "./pages/LearningPage";
+import type { PageProps } from "./pages/PageProps";
+import { ProfilePage } from "./pages/ProfilePage";
+import { ResumePage } from "./pages/ResumePage";
+import { RoadmapPage } from "./pages/RoadmapPage";
+import { SettingsPage } from "./pages/SettingsPage";
 import { SessionExpired } from "./SessionExpired";
 import { sessionHint } from "./sessionHint";
+import { WorkspaceShell } from "./shell/WorkspaceShell";
 import { AuthPage, SignIn } from "./SignIn";
-import { StudentDashboard } from "./StudentDashboard";
 import { Button } from "./ui/Button";
-import { useScreen } from "./useScreen";
+import { useCoaching } from "./useCoaching";
+import { useScreen, type Screen } from "./useScreen";
 import { useStudentRecords } from "./useStudentRecords";
 
 // Recording, scoring and history are large and not needed for the first page.
@@ -129,13 +142,40 @@ function SignedInWorkspace({ onSignOut }: { onSignOut: () => void }) {
   const { screen, view, open } = useScreen();
   const [singlePractice, setSinglePractice] = useState(false);
   // Numbered, so the interview screen always opens fresh.
-  const [practice, setPractice] = useState({ skillId: "", number: 0 });
+  const [practice, setPractice] = useState<{
+    skillId: string;
+    type: InterviewType;
+    number: number;
+  }>({ skillId: "", type: "full", number: 0 });
+  /** What a search asked the gap analysis to show. */
+  const [focus, setFocus] = useState<GapFocus>({});
+  const [focusNumber, setFocusNumber] = useState(0);
   const [expired, setExpired] = useState(false);
   const { profile } = records;
   const covered = screen === "interview" || screen === "history";
   const close = () => open(view);
-  const startInterview = (skillId = "") => {
-    setPractice(({ number }) => ({ skillId, number: number + 1 }));
+  const roleName =
+    records.roles.find((role) => role.id === profile?.target_role_id)?.name ??
+    "";
+  const coaching = useCoaching(
+    token,
+    profile?.target_role_id ?? null,
+    records.evidence
+      .map((item) => item.evidence_id + item.verification_status)
+      .concat(records.resumes.map((item) => item.resume_id))
+      .join(),
+    // An open interview can change all of it, so load it again afterwards.
+    covered || records.loading || !profile?.onboarding_completed,
+  );
+  const go = (next: Screen) => {
+    setFocus({});
+    open(next);
+  };
+  const startInterview = (
+    skillId = "",
+    type: InterviewType = skillId ? "technical" : "full",
+  ) => {
+    setPractice(({ number }) => ({ skillId, type, number: number + 1 }));
     setSinglePractice(false);
     open("interview");
   };
@@ -178,35 +218,36 @@ function SignedInWorkspace({ onSignOut }: { onSignOut: () => void }) {
   ) : (
     <>
       <div inert={covered}>
-        <StudentDashboard
+        <WorkspaceShell
+          token={token}
           profile={profile}
-          roles={records.roles}
-          resumes={records.resumes}
-          evidence={records.evidence}
-          loading={records.loading}
-          evidenceReady={records.evidenceReady}
-          resumeReady={records.resumeReady}
-          knowledgeAvailable={records.knowledgeAvailable}
-          error={records.error}
-          view={view}
-          onViewChange={open}
+          roleName={roleName}
+          page={view}
+          onOpen={go}
+          onFind={(result) => {
+            setFocus(
+              result.kind === "Role"
+                ? { roleId: result.id }
+                : { skill: result.name },
+            );
+            setFocusNumber((value) => value + 1);
+            open("gap");
+          }}
           onSignOut={onSignOut}
-          onOpenInterviewHistory={() => open("history")}
-          onOpenInterview={() => startInterview()}
-          practicePlan={
-            // Left out while an interview is open, so it loads new results afterwards.
-            !covered &&
-            profile.target_role_id && (
-              <PracticePlan
-                key={profile.target_role_id}
-                token={token}
-                onPractise={startInterview}
-              />
-            )
-          }
         >
-          <ProfilePage token={token} profile={profile} records={records} />
-        </StudentDashboard>
+          <WorkspacePage
+            key={`${view}${focusNumber}`}
+            view={view}
+            focus={focus}
+            token={token}
+            profile={profile}
+            records={records}
+            coaching={coaching}
+            roleName={roleName}
+            onOpen={go}
+            onPractise={startInterview}
+          />
+        </WorkspaceShell>
       </div>
       {covered && (
         <ErrorBoundary>
@@ -229,6 +270,7 @@ function SignedInWorkspace({ onSignOut }: { onSignOut: () => void }) {
               <StructuredInterview
                 key={practice.number}
                 initialSkill={practice.skillId}
+                initialType={practice.type}
                 onPractise={startInterview}
                 token={token}
                 displayName={profile.display_name}
@@ -257,4 +299,35 @@ function SignedInWorkspace({ onSignOut }: { onSignOut: () => void }) {
       )}
     </>
   );
+}
+
+function WorkspacePage({
+  view,
+  focus,
+  ...props
+}: PageProps & { view: Page; focus: GapFocus }) {
+  switch (view) {
+    case "home":
+      return <HomePage {...props} />;
+    case "profile":
+      return <ProfilePage {...props} />;
+    case "resume":
+      return <ResumePage {...props} />;
+    case "gap":
+      return <GapPage {...props} focus={focus} />;
+    case "roadmap":
+      return <RoadmapPage {...props} />;
+    case "interviews":
+      return <InterviewsPage {...props} />;
+    case "company":
+      return <CompanyPage {...props} />;
+    case "learning":
+      return <LearningPage {...props} />;
+    case "analytics":
+      return <AnalyticsPage {...props} />;
+    case "settings":
+      return <SettingsPage {...props} />;
+    case "help":
+      return <HelpPage />;
+  }
 }

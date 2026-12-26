@@ -116,23 +116,26 @@ it("runs the visible auth, evidence review, role and gap workflow", async () => 
         body = { ...evidence, verification_status: "CONFIRMED" };
       } else if (url.endsWith("/evidence")) {
         body = [evidence];
-      } else if (url.endsWith("/gap-analyses")) {
-        status = 201;
+      } else if (url.endsWith("/coaching/plan")) {
         body = {
-          run_id: "gap_0123456789abcdef0123456789abcdef",
-          target_role_id: "role_backend_developer",
-          knowledge_dataset_version: "careerpilot-knowledge-v1",
-          rule_version: "gap-rules-v1",
+          role_id: "role_backend_developer",
+          rule_version: "priority-rules-v1",
           items: [
             {
               skill_id: "skill_python",
               skill_name: "Python",
               importance: "CORE",
-              status: "SUPPORTED",
-              reason_code: "CONFIRMED_DIRECT_EVIDENCE",
+              resume_status: "SUPPORTED",
+              state: "NOT_TESTED",
+              observations: [],
+              resources: [],
             },
           ],
         };
+      } else if (url.endsWith("/coaching/progress")) {
+        body = { interviews: [], activity: [] };
+      } else if (url.endsWith("/coaching/resources")) {
+        body = [];
       } else {
         throw new Error(`Unexpected request: ${method} ${url}`);
       }
@@ -157,13 +160,12 @@ it("runs the visible auth, evidence review, role and gap workflow", async () => 
     screen.getByRole("button", { name: "Create private workspace" }),
   );
   expect(
-    await screen.findByRole("heading", { name: /Your next opportunity/ }),
+    await screen.findByRole("heading", {
+      name: /^Good .*, Synthetic Student!/,
+    }),
   ).toBeInTheDocument();
-  expect(screen.getByText("Confirmed items")).toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "My profile" }));
-  expect(
-    await screen.findByRole("heading", { name: "Synthetic Student" }),
-  ).toBeInTheDocument();
+  expect(screen.getByText("Confirmed skills")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Resume & evidence" }));
 
   expect(screen.getByLabelText("PDF or DOCX resume")).toBeInTheDocument();
   fireEvent.click(
@@ -193,25 +195,27 @@ it("runs the visible auth, evidence review, role and gap workflow", async () => 
   await waitFor(() =>
     expect(screen.getByText("Confirmed")).toBeInTheDocument(),
   );
-  fireEvent.click(screen.getByRole("tab", { name: "Role fit" }));
+  fireEvent.click(screen.getByRole("button", { name: "My profile" }));
 
   fireEvent.change(screen.getByLabelText("Target role"), {
     target: { value: "role_backend_developer" },
   });
   await waitFor(() =>
-    expect(
-      screen.getByRole("button", { name: "Compare with my skills" }),
-    ).toBeEnabled(),
+    expect(screen.getByLabelText("Target role")).toHaveValue(
+      "role_backend_developer",
+    ),
   );
-  fireEvent.click(
-    screen.getByRole("button", { name: "Compare with my skills" }),
-  );
-  expect(await screen.findByText("Supported")).toBeInTheDocument();
-  expect(screen.getByText("1 Supported")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Gap analysis" }));
   expect(
-    screen.getByText("Supported by confirmed direct evidence."),
+    await screen.findByRole("img", {
+      name: "Confirmed: 1, Mentioned: 0, Not seen yet: 0",
+    }),
   ).toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "Practice interviews" }));
+  expect(
+    screen.getByText(/It is confirmed on your resume/),
+  ).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Mock interviews" }));
+  fireEvent.click(screen.getByRole("button", { name: /^Full interview/ }));
   fireEvent.click(
     await screen.findByRole("button", {
       name: /Practice a single question instead/,
@@ -240,7 +244,7 @@ it("keeps the profile visible when career knowledge is unavailable", async () =>
       if (url.endsWith("/student/profile"))
         return new Response(JSON.stringify(profile(null)));
       if (url.endsWith("/student/resumes")) return new Response("[]");
-      if (url.includes("/knowledge/"))
+      if (url.includes("/knowledge/") || url.includes("/coaching/"))
         return new Response(
           JSON.stringify({ error: { code: "DEPENDENCY_UNAVAILABLE" } }),
           { status: 503 },
@@ -263,7 +267,9 @@ it("keeps the profile visible when career knowledge is unavailable", async () =>
     screen.getByRole("button", { name: "Create private workspace" }),
   );
   expect(
-    await screen.findByText("Welcome back, Synthetic Student"),
+    await screen.findByRole("heading", {
+      name: /^Good .*, Synthetic Student!/,
+    }),
   ).toBeInTheDocument();
   expect(
     await screen.findByText(/Career knowledge is unavailable right now/),

@@ -18,6 +18,7 @@ from pymongo import MongoClient
 
 from app.core.config import Settings
 from app.core.errors import ApplicationError
+from app.infrastructure.bookmarks import MongoBookmarkRepository
 from app.infrastructure.interview import MongoInterviewRepository
 from app.infrastructure.jobs import MongoJobQueue
 from app.infrastructure.migrations import MIGRATIONS, migrate
@@ -145,6 +146,19 @@ async def test_only_scored_interviews_about_a_skill_are_evidence(adapter: MongoD
     assert found[0]["turns"] == [{"skill_id": "skill_sql"}]  # Answers are not loaded.
     assert await repository.delete(owner, "newer")
     assert [item["session_id"] for item in await repository.scored(owner)] == ["older"]
+
+
+async def test_bookmarks_are_saved_once_and_kept_per_student(adapter: MongoDBAdapter) -> None:
+    await migrate(adapter.database())
+    bookmarks = MongoBookmarkRepository(adapter)
+    owner, other = "student_" + "a" * 32, "student_" + "b" * 32
+    await bookmarks.save(owner, "resource_python")
+    first = await bookmarks.saved(owner)
+    await bookmarks.save(owner, "resource_python")
+    assert await bookmarks.saved(owner) == first and list(first) == ["resource_python"]
+    assert await bookmarks.saved(other) == {}
+    await bookmarks.remove(owner, "resource_python")
+    assert await bookmarks.saved(owner) == {}
 
 
 def test_interview_and_background_feedback_end_to_end(

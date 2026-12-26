@@ -3,9 +3,9 @@
   min-height: calc(100vh - 45px);
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(480px, 1fr);
-  color: var(--cp-text-dark);
+  color: var(--cp-text-light);
   font-family: var(--cp-font-sans);
-  background: var(--cp-ivory-50);
+  background: var(--cp-ink-900);
 }
 .auth-page *,
 .auth-page *::before,
@@ -100,13 +100,12 @@
 }
 .auth-page .auth-story h1 {
   color: var(--cp-text-light);
-  font: 400 clamp(43px, 5.5vw, 72px)/1.04 var(--cp-font-display);
+  font: 650 clamp(43px, 5.5vw, 72px)/1.04 var(--cp-font-display);
   letter-spacing: -2px;
   margin: 0 0 22px;
 }
 .auth-story h1 em {
   color: var(--cp-mint-400);
-  font-weight: 400;
 }
 .auth-story-content > p:not(.auth-kicker) {
   max-width: 380px;
@@ -174,7 +173,7 @@
   background: radial-gradient(
     circle at 80% 8%,
     var(--cp-indigo-soft) 0%,
-    var(--cp-ivory-50) 38%
+    var(--cp-ink-900) 38%
   );
 }
 .auth-mobile-brand {
@@ -198,24 +197,24 @@
     var(--cp-indigo-soft),
     var(--cp-indigo-soft)
   );
-  color: var(--cp-indigo-500);
+  color: var(--cp-indigo-300);
   margin-bottom: 22px;
   box-shadow: 0 8px 20px
     color-mix(in srgb, var(--cp-indigo-500) 10%, transparent);
 }
 .auth-form-kicker {
-  color: var(--cp-text-dark-subtle);
+  color: var(--cp-text-light-subtle);
   font-size: 13px;
   margin-bottom: 10px;
 }
 .auth-page .auth-main h2 {
-  color: var(--cp-text-dark);
-  font: 400 clamp(34px, 3.5vw, 44px)/1.1 var(--cp-font-display);
+  color: var(--cp-text-light);
+  font: 650 clamp(34px, 3.5vw, 44px)/1.1 var(--cp-font-display);
   letter-spacing: -1px;
   margin: 0 0 10px;
 }
 .auth-subtitle {
-  color: var(--cp-text-dark-muted);
+  color: var(--cp-text-light-muted);
   font-size: 15px;
   line-height: 1.6;
   margin: 0 0 26px;
@@ -227,7 +226,7 @@
 .auth-form label {
   display: grid;
   gap: 7px;
-  color: var(--cp-text-dark);
+  color: var(--cp-text-light);
   font-size: 14px;
   font-weight: 600;
 }
@@ -235,17 +234,17 @@
   width: 100%;
   min-height: 46px;
   padding: 12px 14px;
-  border: 1px solid color-mix(in srgb, var(--cp-ink-850) 14%, transparent);
+  border: 1px solid var(--cp-border-field);
   border-radius: var(--cp-radius-sm);
-  background: var(--cp-white);
-  color: var(--cp-text-dark);
+  background: var(--cp-ink-850);
+  color: var(--cp-text-light);
   font: 15px var(--cp-font-sans);
   transition:
     border-color 150ms ease,
     box-shadow 150ms ease;
 }
 .auth-form input::placeholder {
-  color: var(--cp-text-dark-subtle);
+  color: var(--cp-text-light-subtle);
 }
 .auth-form input:focus {
   outline: none;
@@ -293,10 +292,10 @@
 .auth-error {
   margin: 0;
   padding: 10px 12px;
-  border: 1px solid var(--cp-rose-200);
+  border: 1px solid var(--cp-border-dark);
   border-radius: 7px;
   background: var(--cp-rose-soft);
-  color: var(--cp-rose-600);
+  color: var(--cp-rose-300);
   font-size: 14px;
   line-height: 1.5;
 }
@@ -305,7 +304,7 @@
   padding: 14px 16px;
   border-radius: var(--cp-radius-sm);
   background: var(--cp-mint-soft);
-  color: var(--cp-text-dark);
+  color: var(--cp-text-light);
   font-size: 15px;
   line-height: 1.6;
   overflow-wrap: anywhere;
@@ -320,12 +319,12 @@
   padding: 0 8px;
   border: 0;
   background: transparent;
-  color: var(--cp-indigo-600);
+  color: var(--cp-indigo-300);
   font-size: 14px;
   font-weight: 650;
 }
 .auth-page .auth-toggle:hover {
-  color: var(--cp-indigo-600);
+  color: var(--cp-indigo-300);
   text-decoration: underline;
 }
 .auth-privacy {
@@ -334,35 +333,35 @@
   align-items: flex-start;
   padding: 15px 0 0;
   margin-top: 35px;
-  border-top: 1px solid var(--cp-ivory-200);
+  border-top: 1px solid var(--cp-border-dark);
 }
 .auth-privacy > span {
-  color: var(--cp-mint-600);
+  color: var(--cp-mint-300);
   font-size: 17px;
 }
 .auth-privacy p {
-  color: var(--cp-text-dark-subtle);
+  color: var(--cp-text-light-subtle);
   font-size: 13px;
   line-height: 1.55;
   margin: 0;
 }
 .auth-privacy strong {
-  color: var(--cp-text-dark-subtle);
+  color: var(--cp-text-light-subtle);
 }
 .auth-foot {
   width: 100%;
   max-width: 410px;
-  color: var(--cp-text-dark-subtle);
+  color: var(--cp-text-light-subtle);
   font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.9px;
   margin: 32px 0 0;
 }
 .auth-diagnostics {
-  background: var(--cp-ivory-100);
-  border-top: 1px solid var(--cp-border-light);
+  background: var(--cp-ink-900);
+  border-top: 1px solid var(--cp-border-dark);
   padding: 14px clamp(20px, 4vw, 60px);
-  color: var(--cp-text-dark-muted);
+  color: var(--cp-text-light-muted);
   font: 15px var(--cp-font-sans);
 }
 .auth-diagnostics > summary {

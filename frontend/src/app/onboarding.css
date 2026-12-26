@@ -6,8 +6,8 @@
   grid-template-columns: 300px minmax(0, 1fr);
   overflow: auto;
   padding: 0;
-  background: var(--cp-ivory-100);
-  color: var(--cp-text-dark);
+  background: var(--cp-ink-900);
+  color: var(--cp-text-light);
   font-family: var(--cp-font-sans);
 }
 .onboarding *,
@@ -54,7 +54,7 @@
 }
 .onboarding .onboarding-side h1 {
   color: var(--cp-text-light);
-  font: 400 38px/1.1 var(--cp-font-display);
+  font: 650 38px/1.1 var(--cp-font-display);
   letter-spacing: -1px;
   margin: 15px 0;
 }
@@ -126,8 +126,8 @@
   justify-content: space-between;
   gap: 12px;
   padding: 24px clamp(24px, 5vw, 70px);
-  border-bottom: 1px solid var(--cp-ivory-200);
-  color: var(--cp-text-dark-subtle);
+  border-bottom: 1px solid var(--cp-border-dark);
+  color: var(--cp-text-light-subtle);
   font-size: 12px;
   font-weight: 750;
   letter-spacing: 1.3px;
@@ -140,7 +140,7 @@
   animation: cp-rise 380ms var(--cp-ease-spring) both;
 }
 .onboarding-kicker {
-  color: var(--cp-text-dark-subtle);
+  color: var(--cp-text-light-subtle);
   font-size: 12px;
   font-weight: 700;
   letter-spacing: 1.4px;
@@ -148,13 +148,13 @@
 }
 .onboarding h2#onboarding-title {
   margin: 12px 0 10px;
-  color: var(--cp-text-dark);
-  font: 400 clamp(31px, 3.8vw, 43px)/1.1 var(--cp-font-display);
+  color: var(--cp-text-light);
+  font: 650 clamp(31px, 3.8vw, 43px)/1.1 var(--cp-font-display);
   letter-spacing: -1px;
 }
 .onboarding-main > p:not(.onboarding-kicker):not(.onboarding-message) {
   margin: 0 0 23px;
-  color: var(--cp-text-dark-muted);
+  color: var(--cp-text-light-muted);
   font-size: 15px;
   line-height: 1.7;
 }
@@ -169,9 +169,9 @@
   align-items: flex-start;
   gap: 12px;
   padding: 16px;
-  border: 1px solid var(--cp-border-light);
+  border: 1px solid var(--cp-border-dark);
   border-radius: var(--cp-radius-md);
-  background: var(--cp-white);
+  background: var(--cp-ink-850);
   cursor: pointer;
   box-shadow: var(--cp-shadow-sm);
   transition:
@@ -201,7 +201,7 @@
   height: 30px;
   border-radius: 8px;
   background: var(--cp-indigo-soft);
-  color: var(--cp-indigo-600);
+  color: var(--cp-indigo-300);
   font-size: 17px;
 }
 .onboarding-roles label > span:last-child {
@@ -210,11 +210,11 @@
   min-width: 0;
 }
 .onboarding-roles strong {
-  color: var(--cp-text-dark);
+  color: var(--cp-text-light);
   font-size: 14px;
 }
 .onboarding-roles small {
-  color: var(--cp-text-dark-subtle);
+  color: var(--cp-text-light-subtle);
   font-size: 13px;
   line-height: 1.5;
 }
@@ -222,17 +222,17 @@
   display: grid;
   gap: 7px;
   margin-top: 20px;
-  color: var(--cp-text-dark-muted);
+  color: var(--cp-text-light-muted);
   font-size: 13px;
   font-weight: 650;
 }
 .onboarding-field select {
   min-height: 43px;
   padding: 10px;
-  border: 1px solid var(--cp-border-soft);
+  border: 1px solid var(--cp-border-dark);
   border-radius: 7px;
-  background: var(--cp-white);
-  color: var(--cp-text-dark);
+  background: var(--cp-ink-850);
+  color: var(--cp-text-light);
   font: 14px var(--cp-font-sans);
 }
 .onboarding-actions {
@@ -243,14 +243,14 @@
   margin-top: 28px;
 }
 .onboarding-actions > span {
-  color: var(--cp-text-dark-subtle);
+  color: var(--cp-text-light-subtle);
   font-size: 13px;
 }
 .onboarding .onboarding-text {
   padding: 0;
   border: 0;
   background: transparent;
-  color: var(--cp-text-dark-muted);
+  color: var(--cp-text-light-muted);
   font-size: 13px;
 }
 .onboarding-photo,
@@ -259,9 +259,9 @@
   align-items: center;
   gap: 18px;
   padding: 23px;
-  border: 1px solid var(--cp-ivory-200);
+  border: 1px solid var(--cp-border-dark);
   border-radius: 11px;
-  background: var(--cp-white);
+  background: var(--cp-ink-850);
 }
 .onboarding-photo > img,
 .onboarding-photo > span {
@@ -275,7 +275,7 @@
   display: grid;
   place-items: center;
   background: var(--cp-indigo-soft);
-  color: var(--cp-indigo-600);
+  color: var(--cp-indigo-300);
   font: 32px var(--cp-font-display);
 }
 .onboarding-photo > div,
@@ -286,13 +286,13 @@
 }
 .onboarding-photo strong,
 .onboarding-resume strong {
-  color: var(--cp-text-dark);
+  color: var(--cp-text-light);
   font-size: 15px;
   overflow-wrap: anywhere;
 }
 .onboarding-photo small,
 .onboarding-resume small {
-  color: var(--cp-text-dark-subtle);
+  color: var(--cp-text-light-subtle);
   font-size: 13px;
 }
 .onboarding-resume > span {
@@ -302,7 +302,7 @@
   height: 45px;
   border-radius: 10px;
   background: var(--cp-indigo-soft);
-  color: var(--cp-indigo-600);
+  color: var(--cp-indigo-300);
   font-size: 22px;
 }
 .onboarding-resume .onboarding-upload {
@@ -313,10 +313,10 @@
   width: max-content;
   max-width: 100%;
   padding: 9px 11px;
-  border: 1px solid var(--cp-border-soft);
+  border: 1px solid var(--cp-border-dark);
   border-radius: 7px;
   background: var(--cp-indigo-soft);
-  color: var(--cp-indigo-600);
+  color: var(--cp-indigo-300);
   font-size: 13px;
   font-weight: 700;
   cursor: pointer;
@@ -325,44 +325,44 @@
   display: block;
   max-width: 100%;
   margin-top: 8px;
-  color: var(--cp-text-dark-subtle);
+  color: var(--cp-text-light-subtle);
   font-size: 13px;
 }
 .onboarding .onboarding-note {
   margin-top: 18px !important;
   font-size: 13px !important;
-  color: var(--cp-text-dark-subtle) !important;
+  color: var(--cp-text-light-subtle) !important;
 }
 .onboarding-message {
   padding: 12px;
   background: var(--cp-amber-soft);
-  border: 1px solid var(--cp-amber-200);
+  border: 1px solid var(--cp-border-dark);
   border-radius: 8px;
-  color: var(--cp-amber-600);
+  color: var(--cp-amber-400);
   font-size: 14px;
   line-height: 1.5;
 }
 .onboarding-empty {
   padding: 20px;
-  background: var(--cp-white);
-  border: 1px solid var(--cp-ivory-200);
+  background: var(--cp-ink-850);
+  border: 1px solid var(--cp-border-dark);
   border-radius: 9px;
 }
 .onboarding-empty p {
-  color: var(--cp-text-dark-subtle);
+  color: var(--cp-text-light-subtle);
   font-size: 14px;
 }
 .onboarding-empty button {
   background: var(--cp-indigo-soft);
   border: 0;
-  color: var(--cp-indigo-600);
+  color: var(--cp-indigo-300);
 }
 .onboarding-content > footer {
   display: block;
   margin: auto clamp(24px, 5vw, 70px) 0;
   padding: 18px 0;
-  border-top: 1px solid var(--cp-ivory-200);
-  color: var(--cp-text-dark-subtle);
+  border-top: 1px solid var(--cp-border-dark);
+  color: var(--cp-text-light-subtle);
   font-size: 12px;
   font-weight: 700;
   letter-spacing: 1px;

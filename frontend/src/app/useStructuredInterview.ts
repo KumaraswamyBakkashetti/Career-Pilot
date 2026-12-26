@@ -12,6 +12,7 @@ import {
   transcribeInterview,
   type InterviewContext,
   type InterviewSession,
+  type InterviewType,
   type StructuredQuestion,
   type StructuredTurn,
 } from "../api/interview";
@@ -21,6 +22,7 @@ import {
   formatQuestion,
   interviewProblem,
   joinTerms,
+  questionLines,
 } from "./interviewWording";
 import { NO_WORDS } from "./studio/liveWords";
 
@@ -34,6 +36,7 @@ export function useStructuredInterview(
   token: string,
   displayName: string,
   initialSkill = "",
+  initialType: InterviewType = "full",
 ) {
   const [context, setContext] = useState<InterviewContext | null>(null);
   const [loading, setLoading] = useState(true);
@@ -56,6 +59,9 @@ export function useStructuredInterview(
     skills.find((item) => item.skill_id === chosenSkill)?.skill_id ??
     skills[0]?.skill_id ??
     "";
+  const [type, setType] = useState(initialType);
+  const [liveType, setLiveType] = useState(initialType);
+  const [ownQuestions, setOwnQuestions] = useState("");
   const [roleName, setRoleName] = useState("");
   const [current, setCurrent] = useState<Question | null>(null);
   const [turns, setTurns] = useState<StructuredTurn[]>([]);
@@ -239,6 +245,7 @@ export function useStructuredInterview(
       const session = await load();
       sessionId.current = session.session_id;
       setRoleName(session.role_name);
+      setLiveType(session.interview_type ?? "full");
       await show(session, run, resumed);
     } catch (failure) {
       if (run === epoch.current) {
@@ -254,12 +261,14 @@ export function useStructuredInterview(
   function start() {
     if (context && confirmed)
       void open(() =>
-        createInterviewSession(
-          token,
-          context,
-          finalRound,
-          skillId || undefined,
-        ),
+        createInterviewSession(token, context, finalRound, {
+          type,
+          ...(type === "custom"
+            ? { questions: questionLines(ownQuestions) }
+            : type === "full" || type === "technical"
+              ? { skillId }
+              : {}),
+        }),
       );
   }
 
@@ -412,6 +421,10 @@ export function useStructuredInterview(
       skills,
       skillId,
       onSkill: setChosenSkill,
+      type,
+      onType: setType,
+      ownQuestions,
+      onOwnQuestions: setOwnQuestions,
       speechTerms,
       onSpeechTerms: setSpeechTerms,
       confirmed,
@@ -422,6 +435,7 @@ export function useStructuredInterview(
       onResume: resume,
     },
     live: {
+      type: liveType,
       roleName,
       current,
       turns,

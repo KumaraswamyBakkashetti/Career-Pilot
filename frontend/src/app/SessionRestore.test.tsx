@@ -28,7 +28,9 @@ it("restores a cookie session without putting a credential in the page", async (
   render(<StudentWorkspace />);
   expect(screen.getByText("Restoring your workspace…")).toBeInTheDocument();
   expect(
-    await screen.findByText("Welcome back, Returning Student"),
+    await screen.findByRole("heading", {
+      name: /^Good .*, Returning Student!/,
+    }),
   ).toBeInTheDocument();
 });
 

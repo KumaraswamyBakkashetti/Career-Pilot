@@ -60,6 +60,8 @@ class InterviewSessions:
         resume_id: str,
         final_round: Literal["dsa", "ai"],
         skill_id: str | None = None,
+        interview_type: structured.InterviewType = "full",
+        custom_questions: list[str] | None = None,
     ) -> Record:
         context = await structured.context(self.student, student_id)
         if context["role_id"] != role_id or context["resume_id"] != resume_id:
@@ -69,11 +71,13 @@ class InterviewSessions:
             if skill_id not in names:
                 raise ApplicationError("SKILL_NOT_FOUND")
             context["focus_skill"] = names[skill_id]
-        context["asked_technical"] = [
+        questions = custom_questions or []
+        context["interview_type"] = interview_type
+        context["custom_questions"] = questions
+        context["asked_before"] = [
             turn["question"]
             for session in await self.repository.recent(student_id)
-            for turn in session["turns"]
-            if turn["stage"] == "technical"
+            for turn in reversed(session["turns"])
         ]
         now = datetime.now(UTC)
         record: Record = {
@@ -82,6 +86,8 @@ class InterviewSessions:
             "role_name": context["role_name"],
             "resume_id": resume_id,
             "final_round": final_round,
+            "interview_type": interview_type,
+            "rounds": list(structured.rounds(structured.outline(interview_type, len(questions)))),
             "status": "in_progress",
             "turns": [],
             "current": None,
@@ -91,8 +97,10 @@ class InterviewSessions:
             "created_at": now,
             "updated_at": now,
         }
-        # The first question is fixed, so this does not wait for the model.
-        record["current"] = structured.next_question(context, [], final_round, self.model)
+        # Usually a written question, but a skill without one needs the model.
+        record["current"] = await self.pool.run(
+            structured.next_question, context, [], final_round, self.model
+        )
         await self.repository.create(record)
         return record
 
@@ -200,6 +208,7 @@ class InterviewSessions:
             record["turns"],
             self.model,
             record.get("scored_rounds", []),
+            record.get("rounds", feedback.FULL_INTERVIEW),
         )
         await self._store(payload, {"status": "ready", "result": result})
 

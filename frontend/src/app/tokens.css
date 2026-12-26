@@ -3,7 +3,7 @@
   --cp-font-sans:
     "Inter Variable", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI",
     Roboto, sans-serif;
-  --cp-font-display: "Georgia", "Times New Roman", serif;
+  --cp-font-display: var(--cp-font-sans);
 
   /* Midnight Editorial Dark Surfaces */
   --cp-ink-950: #060914;
@@ -13,10 +13,6 @@
   --cp-ink-700: #1e2a54;
   --cp-ink-600: #29376b;
 
-  /* Warm Porcelain Light Surfaces */
-  --cp-ivory-50: #fcfaf6;
-  --cp-ivory-100: #f8f5ef;
-  --cp-ivory-200: #efece4;
   --cp-white: #ffffff;
 
   /* Brand & Semantic Accents */
@@ -25,17 +21,17 @@
   --cp-indigo-400: #7c75ff;
   --cp-indigo-700: #3730a3;
   --cp-indigo-300: #9c9ef0;
-  --cp-indigo-soft: #eef0ff;
+  --cp-indigo-soft: #1c2358;
   --cp-mint-400: #6ef5bf;
   --cp-mint-300: #9ef9d4;
   --cp-mint-200: #c7ffe5;
   --cp-mint-600: #12805c;
-  --cp-mint-soft: #e6fbf1;
+  --cp-mint-soft: #10332f;
   --cp-amber-400: #fbbf24;
   --cp-amber-600: #8a4f0d;
   --cp-amber-200: #f0d4b6;
-  --cp-amber-soft: #fff4e0;
-  --cp-rose-soft: #fff1f2;
+  --cp-amber-soft: #372a14;
+  --cp-rose-soft: #3a1828;
   --cp-rose-200: #f0c8c7;
   --cp-rose-300: #ffb4bd;
   --cp-rose-400: #fb7185;
@@ -46,17 +42,12 @@
   --cp-slate-400: #7f8bae;
 
   /* Text Hierarchy (WCAG AA compliant) */
-  --cp-text-dark: #10172f;
-  --cp-text-dark-muted: #4b556b;
-  --cp-text-dark-subtle: #566178;
   --cp-text-light: #f8f6f1;
   --cp-text-light-muted: #b8c2df;
   --cp-text-light-subtle: #96a3c7;
 
   /* Borders & Glass */
-  --cp-border-soft: #d9dde6;
-  --cp-border-field: rgba(17, 24, 53, 0.14);
-  --cp-border-light: rgba(17, 24, 53, 0.09);
+  --cp-border-field: rgba(196, 207, 255, 0.42);
   --cp-border-dark: rgba(196, 207, 255, 0.14);
   --cp-border-mint: rgba(110, 245, 191, 0.32);
 
@@ -70,7 +61,7 @@
   --cp-shadow-dark: 0 24px 64px rgba(4, 7, 20, 0.55);
 
   /* Focus Rings */
-  --cp-focus-light: #4f46e5;
+  --cp-focus-light: #9c9ef0;
   --cp-focus-dark: #6ef5bf;
 
   /* Motion Curves */

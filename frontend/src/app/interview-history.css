@@ -5,7 +5,7 @@
 .ih-page h1 {
   margin: 0 0 8px;
   color: var(--cp-text-light);
-  font: 400 clamp(32px, 4vw, 44px)/1.1 var(--cp-font-display);
+  font: 650 clamp(32px, 4vw, 44px)/1.1 var(--cp-font-display);
   letter-spacing: -1px;
 }
 .iv-setup.ih-page h2 {

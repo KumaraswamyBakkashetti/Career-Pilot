@@ -75,11 +75,18 @@ async def _password_resets(database: Any) -> None:
     )
 
 
+async def _bookmarks(database: Any) -> None:
+    await database.bookmarks.create_index(
+        [("student_id", ASCENDING), ("resource_id", ASCENDING)], unique=True
+    )
+
+
 MIGRATIONS: tuple[tuple[str, Callable[[Any], Awaitable[None]]], ...] = (
     ("001_core_indexes", _core_indexes),
     ("002_release_deleted_resume_hashes", _release_deleted_resume_hashes),
     ("003_security_and_jobs", _security_and_jobs),
     ("004_password_resets", _password_resets),
+    ("005_bookmarks", _bookmarks),
 )
 
 

@@ -33,14 +33,17 @@ test("a new student signs up, sets up a profile and comes back later", async ({
   await page.getByLabel("Upload resume").setInputFiles(RESUME);
   await page.getByRole("button", { name: "Finish setup" }).click();
 
-  const hero = page.getByRole("heading", { name: /Your next opportunity/ });
+  const hero = page.getByRole("heading", { name: /^Good .*, Asha Rao!/ });
   await expect(hero).toBeVisible();
   await page.reload();
   await expect(hero).toBeVisible();
   // The credential must stay out of reach of scripts on the page.
   expect(await page.evaluate(() => document.cookie)).toBe("");
 
-  await page.getByRole("button", { name: "Sign out" }).first().click();
+  // On a phone, signing out is behind the menu button.
+  const menu = page.getByRole("button", { name: "All pages" });
+  if (await menu.isVisible()) await menu.click();
+  await page.getByRole("button", { name: "Sign out" }).click();
   await expect(
     page.getByRole("heading", { name: "Welcome back." }),
   ).toBeVisible();
@@ -70,7 +73,7 @@ test("a forgotten password is reset through the emailed link", async ({
   await other.getByLabel("New password", { exact: true }).fill(NEW_PASSWORD);
   await other.getByRole("button", { name: "Save and sign in" }).click();
   await expect(
-    other.getByRole("heading", { name: /Your next opportunity/ }),
+    other.getByRole("heading", { name: /^Good .*, Asha Rao!/ }),
   ).toBeVisible();
 });
 
@@ -79,8 +82,7 @@ test("signing in again keeps the page after the session ends", async ({
   context,
 }) => {
   const email = await signedIn(page);
-  await page.goto("/#profile");
-  await page.getByRole("tab", { name: "Account" }).click();
+  await page.goto("/#settings");
   await page.getByLabel("Current password", { exact: true }).fill(PASSWORD);
   await page.getByLabel("New password", { exact: true }).fill(NEW_PASSWORD);
   await context.clearCookies();

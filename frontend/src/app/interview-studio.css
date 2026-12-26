@@ -175,7 +175,7 @@
 .iv-setup h2 {
   margin: 0 0 8px;
   color: var(--cp-text-light);
-  font: 400 clamp(32px, 4vw, 44px)/1.1 var(--cp-font-display);
+  font: 650 clamp(32px, 4vw, 44px)/1.1 var(--cp-font-display);
   letter-spacing: -1px;
 }
 .iv-setup h2 span {
@@ -218,7 +218,8 @@
   color: var(--cp-text-light);
   font-size: 14px;
 }
-.iv-field input {
+.iv-field input,
+.iv-field textarea {
   width: 100%;
   padding: 11px;
   border: 1px solid color-mix(in srgb, var(--cp-slate-400) 40%, transparent);
@@ -227,7 +228,7 @@
   color: var(--cp-text-light);
   font: 15px var(--cp-font-sans);
 }
-.iv-field input::placeholder {
+.iv-field :is(input, textarea)::placeholder {
   color: var(--cp-text-light-subtle);
 }
 .iv-details {

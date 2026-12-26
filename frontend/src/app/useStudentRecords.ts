@@ -6,11 +6,9 @@ import {
   getEvidence,
   getProfile,
   getResumes,
-  runGap,
   updateProfile,
   uploadResume,
   type Evidence,
-  type GapRun,
   type Profile,
   type Resume,
 } from "../api/student";
@@ -23,7 +21,6 @@ export function useStudentRecords(token: string) {
   const [skills, setSkills] = useState<Entity[]>([]);
   const [resumes, setResumes] = useState<Resume[]>([]);
   const [evidence, setEvidence] = useState<Evidence[]>([]);
-  const [gap, setGap] = useState<GapRun | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
@@ -92,7 +89,6 @@ export function useStudentRecords(token: string) {
     const active = list.find((item) => item.active);
     setEvidence(active ? await getEvidence(token, active.resume_id) : []);
     setEvidenceReady(true);
-    setGap(null);
   };
 
   return {
@@ -101,7 +97,6 @@ export function useStudentRecords(token: string) {
     skills,
     resumes,
     evidence,
-    gap,
     busy,
     error,
     loading,
@@ -110,10 +105,7 @@ export function useStudentRecords(token: string) {
     rolesAvailable,
     knowledgeAvailable: rolesAvailable && skillsAvailable,
     reload: () => setReloads((value) => value + 1),
-    replaceProfile: (value: Profile) => {
-      setProfile(value);
-      setGap(null);
-    },
+    replaceProfile: setProfile,
     refreshResumes: () => act(refreshResumes),
     upload: (file: File) =>
       act(async () => {
@@ -142,14 +134,11 @@ export function useStudentRecords(token: string) {
             entry.evidence_id === value.evidence_id ? value : entry,
           ),
         );
-        setGap(null);
       }),
     selectRole: (roleId: string) =>
       act(async () => {
         setProfile(await updateProfile(token, { target_role_id: roleId }));
-        setGap(null);
       }),
-    analyze: () => act(async () => setGap(await runGap(token))),
     retryRoles: async () => {
       try {
         setRoles((await getRoles()).items);

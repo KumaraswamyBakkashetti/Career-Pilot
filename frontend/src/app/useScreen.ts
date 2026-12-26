@@ -1,11 +1,9 @@
 import { useEffect, useState } from "react";
-import type { DashboardView } from "./StudentDashboard";
+import { PAGES, type Page } from "./pageList";
 
-export type Screen = DashboardView | "interview" | "history";
+export type Screen = Page | "interview" | "history";
 const SCREENS: readonly Screen[] = [
-  "home",
-  "profile",
-  "knowledge",
+  ...PAGES.map((page) => page.id),
   "interview",
   "history",
 ];
@@ -16,8 +14,8 @@ const fromAddress = (): Screen =>
 /** The open screen, kept in the address so Back, reload and bookmarks work. */
 export function useScreen() {
   const [screen, setScreen] = useState(fromAddress);
-  /** The dashboard page underneath an interview or the history. */
-  const [view, setView] = useState<DashboardView>("home");
+  /** The page underneath an interview or the history. */
+  const [view, setView] = useState<Page>("home");
   if (screen !== "interview" && screen !== "history" && screen !== view)
     setView(screen);
 

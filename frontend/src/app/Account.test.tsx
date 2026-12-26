@@ -54,11 +54,11 @@ const type = (label: string, value: string) =>
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
 const press = (name: string | RegExp) =>
   fireEvent.click(screen.getByRole("button", { name }));
-const signedIn = async (hash = "#profile") => {
+const signedIn = async (hash = "#settings") => {
   window.localStorage.setItem("careerpilot.session", "1");
   window.history.replaceState(null, "", `/${hash}`);
   render(<StudentWorkspace />);
-  await screen.findByText("Welcome back, Asha");
+  await screen.findByText("Asha");
 };
 
 it("asks for a reset link without saying whether the account exists", async () => {
@@ -82,16 +82,15 @@ it("uses a reset link, removes it from the address and signs in", async () => {
   expect(await screen.findByRole("alert")).toHaveTextContent("used already");
   replies["POST /auth/password/reset"] = [200, { access_token: "x" }];
   press("Save and sign in");
-  expect(await screen.findByText("Welcome back, Asha")).toBeInTheDocument();
+  expect(await screen.findByText("Asha")).toBeInTheDocument();
   expect(sent).toContainEqual({
     route: "POST /auth/password/reset",
     body: { token: TOKEN, new_password: "a-brand-new-password" },
   });
 });
 
-it("changes the password from the profile", async () => {
+it("changes the password in the settings", async () => {
   await signedIn();
-  fireEvent.click(screen.getByRole("tab", { name: "Account" }));
   replies["PUT /auth/password"] = failure(401, "INVALID_CREDENTIALS");
   type("Current password", "wrong");
   type("New password", "a-brand-new-password");
@@ -108,7 +107,6 @@ it("changes the password from the profile", async () => {
 
 it("signs in again over the page when the session ends", async () => {
   await signedIn();
-  fireEvent.click(screen.getByRole("tab", { name: "Account" }));
   replies["PUT /auth/password"] = failure(401, "AUTHENTICATION_REQUIRED");
   type("Current password", "old");
   type("New password", "still-typed-in-here");
@@ -134,7 +132,7 @@ it("signs in again over the page when the session ends", async () => {
 it("says so when signing out could not be finished", async () => {
   await signedIn("#dashboard");
   replies["POST /auth/logout"] = failure(503, "DEPENDENCY_UNAVAILABLE");
-  press(/^↪/);
+  press("Sign out");
   expect(await screen.findByRole("alert")).toHaveTextContent(
     "could not reach the server to finish signing out",
   );
