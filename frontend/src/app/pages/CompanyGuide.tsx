@@ -127,9 +127,10 @@ export function CompanyGuide({
     <>
       <Card title={`${company} interviews`}>
         <p>
-          Found on {pagesText(sources.length)} for {role_name}. This is what
-          people and websites report. It does not come from {company}, and your
-          interview can be different.
+          Found on {pagesText(sources.length)} for {role_name}. Many of these
+          pages are written by interview preparation sites, not by candidates.
+          Nothing here comes from {company}, and your interview can be
+          different.
         </p>
         {sources.length < FEW_PAGES && (
           <p className="pg-alert">

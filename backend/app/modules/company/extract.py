@@ -24,13 +24,20 @@ DSA: Terms = (
     ("Arrays", r"arrays?|subarrays?"),
     ("Strings", r"(?:sub)?strings?|palindrom\w+|anagrams?"),
     ("Linked lists", r"linked[- ]lists?"),
-    ("Trees", r"(?:binary |search |balanced |spanning )?trees?|bst|inorder|preorder"),
+    (
+        "Trees",
+        r"(?<!decision )(?<!boosted )(?:binary |search |balanced |spanning )?trees?|bst"
+        r"|inorder|preorder",
+    ),
     ("Graphs", r"graphs?|bfs|dfs|breadth[- ]first|depth[- ]first|shortest path|islands"),
     ("Dynamic programming", r"dynamic programming|knapsack|memoi[sz]ation|longest .{0,20}sequence"),
     ("Hash tables", r"hash[- ]?(?:maps?|tables?|sets?|ing)"),
-    ("Stacks and queues", r"stacks?(?! overflow)|(?<!message )queues?"),
+    (
+        "Stacks and queues",
+        r"(?<!full )(?<!tech )(?<!technology )stacks?(?! overflow)|(?<!message )queues?",
+    ),
     ("Heaps", r"heaps?|priority queues?|k(?:th)? (?:largest|smallest|most frequent)|top k"),
-    ("Sorting", r"sort(?:s|ed|ing)?|merge ?sort|quick ?sort"),
+    ("Sorting", r"sorting|sorted (?:array|list)|sort (?:an?|the)|merge ?sort|quick ?sort"),
     ("Searching", r"binary search|search algorithms?|searching"),
     ("Two pointers and sliding window", r"two[- ]pointers?|sliding window"),
     ("Recursion and backtracking", r"recursi(?:on|ve)|backtracking|n-queens|permutations"),
@@ -112,10 +119,15 @@ TECHNICAL = (
     r"|interfaces?|overload\w*|overrid\w*|exceptions?|garbage|pointers?|compilers?"
     r"|macros?|interrupts?"
     r"|testing|software|sdlc|agile|design patterns?|singleton|bugs?|programs?|code|schema|ping|nat"
+    r"|oauth\w*|quer(?:y|ies)|indexing|comparable|comparator|promises?|async|await|\w+exception|dom"
+    r"|browsers?|continuous integration|truncate|script tag"
     r"|programming languages?|stored procedures?|waterfall|dll|json|xml|protocols?|piggybacking"
 )
 MODELS = (
     r"loss functions?|train(?:ing)? (?:a|the|your) model|(?:corrupt|your) model|feedback loops?"
+    r"|ml|class imbalance|imbalanced|datasets?|missing (?:values|data)|data leakage"
+    r"|calibration curve"
+    r"|knn|nearest neighbou?rs?|boosting"
 )
 BEHAVIORAL = (
     r"tell me about|about yourself|a time (?:when|you|that)|have you ever"
@@ -124,7 +136,8 @@ BEHAVIORAL = (
     r"(?:strengths?|weakness\w*|career|goals?|hobbies|manager|team|colleagues?|salary|experience|role)"
     r"|why (?:do you want|should we|are you|did you|this|our)|where do you see|describe a (?:time"
     r"|situation|project|conflict)|what (?:motivates|would you do)|are you willing|relocat\w+"
-    r"|expected salary|disagree\w*|conflicts?|customers?|prioriti[sz]ed?|proud|expectations"
+    r"|expected salary|disagree\w*|conflicts?|proud|expectations|leadership|final[- ]year project"
+    r"|(?:difficult|angry|unhappy) customers?|you(?:['’]ve| have) (?:solved|built)|^why \w+\?$"
     r"|favou?rite|(?:team|personal) challenge|skill gap|(?:handle|deal with) (?:projects?|pressure)"
 )
 ROUNDS: Terms = (
@@ -164,7 +177,10 @@ ABOUT_HIRING = re.compile(
     r"|questions? (?:are )?asked|prepar\w+|crack|how (?:hard|difficult|long)"
     r"|(?:hard|difficult|tough)"
     r" (?:is|are|to)|interviews? (?:hard|difficult|tough|easy)|per year|sign up|log ?in|cookies?"
-    r"|newsletter|subscribe|courses?|bootcamp|coaching)\b",
+    r"|newsletter|subscribe|courses?|bootcamp|coaching|take-home|how to answer"
+    r"|negative marking|bar raiser|section"
+    r"|this team|the team (?:faces?|measures?)|your (?:solution|approach)|brute-force idea"
+    r"|replace software)\b",
     re.I,
 )
 SALARY = re.compile(r"\bsalar(?:y|ies)\b", re.I)
@@ -178,15 +194,25 @@ STARTS_QUESTION = re.compile(
 INSTRUCTION = re.compile(
     r"(?:explain|describe|tell (?:me|us)|walk (?:me|us)|differentiate|define|give (?:me |us )?an"
     r"|provide (?:an )?examples?|enlist|list the|implement (?:an?|the)\b|design (?:an?|the)\b"
-    r"|write (?:an?|the|code|sql)\b|given (?:an?|the|two|n|k)\b|you are given|say you have)",
+    r"|write (?:an?|the|code|sql)\b|given (?:an?|the|two|n|k)\b|you are given|say you have)\b",
+    re.I,
+)
+# A question of no known kind is kept only when it stands on its own and asks for knowledge.
+STANDS_ALONE = re.compile(
+    r"(?:how (?:would you|do you|does|do|to)|what(?:'s| is| are| happens| does| do you)"
+    r"|when would you|why (?:do|does|is|are|would)|can you|have you|explain|describe|define|differentiate|walk"
+    r"|write|design|implement|given)\b(?! (?:it|this|that|they|these)\b)",
     re.I,
 )
 MARKER = re.compile(
     r"^\s*(?:#{1,6}\s+|[-*+•]\s+|>\s+)*(?:\**\s*(?:q(?:uestion)?\s*)?\d{1,3}\s*[.):]\s+)?", re.I
 )
 NUMBERED = re.compile(r"^\s*(?:[#*\-\s]*)(?:q(?:uestion)?\s*)?\d{1,3}\s*[.):]\s", re.I)
+IMAGE = re.compile(r"!\[[^\]]*\]\([^)]*\)")
+FIRST_LINK = re.compile(r"\[([^\]]{20,})\]\(")
 LINK = re.compile(r"!?\[([^\]]*)\]\([^)]*\)")
 NOTE = re.compile(r"\s*[(\[](?:solution|answer|leetcode|link|source|hint)[^)\]]*[)\]]\.?\s*$", re.I)
+LABELS = re.compile(r"\s*\bhas video answer$|(?:\s*[—–|·]\s*\w{2,14})+$", re.I)
 SENTENCE_END = re.compile(r"(?<=[.?!])[\"”’]?\s+")
 
 
@@ -225,6 +251,7 @@ KINDS: tuple[tuple[Kind, re.Pattern[str]], ...] = (
     ("system_design", re.compile(rf"\b(?:{DESIGN})", re.I)),
     ("dsa", _whole("|".join(pattern for _, pattern in DSA))),
     ("technical", _whole(TECHNICAL)),
+    ("behavioral", _whole(r"prioriti[sz]ed?|priorities")),
 )
 
 
@@ -241,9 +268,11 @@ def mentions(company: str, text: str) -> int:
 
 
 def _clean(line: str) -> str:
-    line = LINK.sub(r"\1", line)
-    line = MARKER.sub("", line, count=1).replace("**", "").replace("`", "")
-    line = NOTE.sub("", " ".join(line.split()))
+    line = MARKER.sub("", IMAGE.sub(" ", line), count=1)
+    if found := FIRST_LINK.match(line):
+        line = found[1]  # What follows a linked question is a date or a count.
+    line = LINK.sub(r"\1", line).replace("**", "").replace("`", "").replace("\\_", "_")
+    line = LABELS.sub("", NOTE.sub("", " ".join(line.split())))
     line = line.strip(" \"“”'‘’*_|")
     return re.sub(r"^please (\w)", lambda found: found[1].upper(), line, flags=re.I)
 
@@ -295,13 +324,16 @@ def questions_in(page: WebPage, company: str) -> list[FoundQuestion]:
         text = _shorten(_clean(line))
         if not _is_question(text, listed, company):
             continue
+        kind = kind_of(text)
+        if kind == "other" and not STANDS_ALONE.match(text):
+            continue
         key = re.sub(r"\W+", " ", text.lower()).strip()
         if heading:
             answering = True
         if key in seen:
             continue
         seen.add(key)
-        found.append(FoundQuestion(text, kind_of(text), page.url))
+        found.append(FoundQuestion(text, kind, page.url))
     return found[:MAX_PER_PAGE]
 
 

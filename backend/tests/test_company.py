@@ -55,6 +55,37 @@ def test_only_questions_an_interviewer_asks_are_taken_word_for_word() -> None:
     assert kind_of("What do you know about SLIP?") == "other"
 
 
+def test_clutter_from_real_pages_is_removed() -> None:
+    lines = (
+        "- [Tell me about a time you made a mistake. Has video answer](https://a.example/1)"
+        "![](https://a.example/logo.png)+3215 days ago118 answers",
+        r"* Design a payment webhook processor— system\_design— medium",
+        "- How would you keep one large customer's queries from slowing down the others?",
+        "- Is it coding only?",
+        "- Did you know?",
+        "- Where is Cloudflare located?",
+        "- Is there a take-home task?",
+        "- Explaining space and time trade-offs",
+        "- Explain the time and space complexity of your solution",
+    )
+    found = questions_in(page(text="\n".join(lines)), "Northwind")
+    assert [(item.kind, item.text) for item in found] == [
+        ("behavioral", "Tell me about a time you made a mistake."),
+        ("system_design", "Design a payment webhook processor"),
+        (
+            "technical",
+            "How would you keep one large customer's queries from slowing down the others?",
+        ),
+    ]
+
+
+def test_a_technology_stack_is_not_a_data_structure_and_job_adverts_are_not_read() -> None:
+    advert = WebPage("Northwind hiring", "https://jobs.example/northwind", "- What is SQL?")
+    stack = page(text="Which tech stack does Northwind use? A full stack developer sorts mail.")
+    result = findings("Northwind", [advert, stack])
+    assert result.dsa == [] and len(result.sources) == 1
+
+
 def test_a_long_problem_is_never_cut_in_the_middle() -> None:
     text = "- Given a list, return its sum. " + "It has many numbers " * 20
     (question,) = questions_in(page(text=text), "Northwind")

@@ -348,7 +348,7 @@ it("waits for a company search and practises the chosen questions", async () => 
   expect(sent.find(({ route }) => route.startsWith("POST"))?.body).toEqual({
     company: "Northwind",
   });
-  expect(screen.getByText(/does not come from Northwind/)).toBeVisible();
+  expect(screen.getByText(/Nothing here comes from Northwind/)).toBeVisible();
   expect(screen.getByText("3 of 3 pages")).toBeInTheDocument();
   expect(
     screen.getByText("The pages mention no AI or ML topics."),

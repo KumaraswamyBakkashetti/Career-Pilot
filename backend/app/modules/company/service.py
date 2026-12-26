@@ -30,6 +30,8 @@ from app.modules.student.service import StudentService
 
 COMPANY_JOB = "company_guide"
 NEW_SEARCHES_PER_DAY = 10
+# Increase it when the rules in extract.py improve, so saved guides are not used any more.
+RULES_VERSION = 2
 KEPT = timedelta(days=30)
 KEPT_INCOMPLETE = timedelta(days=1)  # Some of the searches failed.
 QUEUED_FOR = timedelta(hours=1)
@@ -44,8 +46,11 @@ LINK_ONLY = {
     "linkedin",
     "quora",
     "reddit",
+    "scribd",
     "teamblind",
+    "youtube",
 }
+ON_TOPIC = re.compile(r"interview|question|placement|prepar|coding|round", re.I)
 LEGAL_FORM = re.compile(
     r"(?:[\s,]+(?:private|pvt|public|limited|ltd|llc|llp|plc|inc|corp|corporation|gmbh)\.?)+$", re.I
 )
@@ -104,6 +109,8 @@ def queries(company: str, role: str) -> tuple[str, ...]:
 
 def _about(company: str, page: WebPage) -> bool:
     heading = f"{page.title} {re.sub(r'[^a-zA-Z0-9]+', ' ', page.url)}"
+    if not ON_TOPIC.search(heading):
+        return False  # Usually a job advert.
     return bool(mentions(company, heading)) or mentions(company, page.text) >= MIN_MENTIONS
 
 
@@ -153,7 +160,9 @@ class CompanyService:
         if role is None:
             raise ApplicationError("TARGET_ROLE_NOT_FOUND")
         name = short_name(company)
-        guide_id = hashlib.sha256(f"{role.id}:{name.casefold()}".encode()).hexdigest()[:32]
+        guide_id = hashlib.sha256(
+            f"{RULES_VERSION}:{role.id}:{name.casefold()}".encode()
+        ).hexdigest()[:32]
         record = await self.repository.get(guide_id)
         if record is None or record["status"] == "failed":
             if self.web is None:
