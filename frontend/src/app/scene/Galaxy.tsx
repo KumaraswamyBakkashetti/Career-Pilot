@@ -252,24 +252,49 @@ export function Galaxy({
           c.arc(spot.x, spot.y, radius * (1 + 2.6 * wave), 0, TURN);
           c.stroke();
         }
-        const readable =
-          shown *
-          (hovered ? 1 : clamp(1.9 - spot.distance / 1500, 0.65)) *
-          (hovered ? 1 : 1 - close);
-        if (readable > 0.05 && !here) {
-          c.globalCompositeOperation = "source-over";
-          c.font = `600 ${clamp(15 * spot.scale * 1.3, 12, 18)}px ${FONT}`;
-          const label = shorten(c, skill.skill_name, 170);
-          const right = spot.x + radius + 7;
-          const fits = right + c.measureText(label).width < width - 8;
-          c.textAlign = fits ? "left" : "right";
-          c.shadowColor = "#05050f";
-          c.shadowBlur = 8;
-          c.fillStyle = `rgba(${group === "untested" ? "190,194,226" : "255,255,255"},${readable})`;
-          c.fillText(label, fits ? right : spot.x - radius - 7, spot.y + 5);
-          c.shadowBlur = 0;
-        }
       });
+
+      // Names, nearest first. One that would cover another is left out.
+      const taken: { left: number; right: number; y: number }[] = [];
+      const nearest = skills
+        .map((skill, index) => ({ skill, index, spot: spots[index]! }))
+        .filter(({ index, spot }) => index !== chosen && spot.distance > 90)
+        .sort(
+          (a, b) =>
+            Number(b.index === state.hover) - Number(a.index === state.hover) ||
+            a.spot.distance - b.spot.distance,
+        );
+      c.globalCompositeOperation = "source-over";
+      c.textAlign = "left";
+      for (const { skill, index, spot } of nearest) {
+        const hovered = index === state.hover;
+        const strength =
+          (still ? 1 : eased(time, 0.7 + index * 0.05, 1.4 + index * 0.05)) *
+          (hovered ? 1 : clamp(1.9 - spot.distance / 1500, 0.65) * (1 - close));
+        if (strength < 0.05) continue;
+        c.font = `600 ${clamp(19.5 * spot.scale, 12, 18)}px ${FONT}`;
+        const label = shorten(c, skill.skill_name, 170);
+        const long = c.measureText(label).width;
+        const gap = 14 * spot.scale + 7;
+        const left =
+          spot.x + gap + long < width - 8 ? spot.x + gap : spot.x - gap - long;
+        const box = { left, right: left + long, y: spot.y };
+        if (
+          taken.some(
+            (other) =>
+              Math.abs(other.y - box.y) < 19 &&
+              other.left < box.right + 6 &&
+              box.left < other.right + 6,
+          )
+        )
+          continue;
+        taken.push(box);
+        c.shadowColor = "#05050f";
+        c.shadowBlur = 8;
+        c.fillStyle = `rgba(${groupOf(skill) === "untested" ? "190,194,226" : "255,255,255"},${strength})`;
+        c.fillText(label, left, spot.y + 5);
+        c.shadowBlur = 0;
+      }
 
       const planet = spots[chosen];
       if (!planet || close < 0.03) return;
