@@ -2,9 +2,9 @@
   min-width: 0;
   padding: 22px;
   border: 1px solid var(--cp-border-dark);
-  border-radius: 11px;
-  background: var(--cp-ink-850);
-  box-shadow: 0 7px 20px color-mix(in srgb, var(--cp-ink-850) 3.1%, transparent);
+  border-radius: var(--cp-radius-lg);
+  background: var(--cp-glass);
+  box-shadow: var(--cp-edge), var(--cp-shadow-md);
 }
 .profile-card-icon,
 .knowledge-mark {
@@ -57,7 +57,7 @@
   border: 0;
   background: var(--cp-indigo-500);
   color: var(--cp-white);
-  border-radius: 7px;
+  border-radius: 99px;
 }
 .student-dashboard .profile-card h3,
 .student-dashboard .review h3 {
@@ -106,8 +106,9 @@
   margin-top: 16px;
   padding: 22px;
   border: 1px solid var(--cp-border-dark);
-  border-radius: 11px;
-  background: var(--cp-ink-850);
+  border-radius: var(--cp-radius-lg);
+  background: var(--cp-glass);
+  box-shadow: var(--cp-edge), var(--cp-shadow-md);
 }
 .student-dashboard .review ul {
   margin-bottom: 0;

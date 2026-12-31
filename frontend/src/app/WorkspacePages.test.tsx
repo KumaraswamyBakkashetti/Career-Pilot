@@ -1,4 +1,10 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { StudentWorkspace } from "./StudentWorkspace";
 
@@ -214,7 +220,15 @@ it("finds pages and skills, and opens the skill in the gap analysis", async () =
     [{ id: "skill_sql", kind: "Skill", name: "SQL", url: null }],
   ];
   await open("dashboard", /Asha!/);
-  const box = screen.getByRole("searchbox", { name: /Search pages/ });
+  const box = await waitFor(() => {
+    fireEvent.keyDown(window, { key: "k", ctrlKey: true });
+    return screen.getByRole("searchbox", { name: /Search pages/ });
+  });
+  expect(screen.getByRole("button", { name: "Settings" })).toBeVisible();
+  fireEvent.keyDown(box, { key: "ArrowDown" });
+  expect(
+    screen.getByRole("button", { name: "Dashboard", current: false }),
+  ).toHaveFocus();
   fireEvent.change(box, { target: { value: "analy" } });
   expect(await screen.findByText("3 results")).toBeInTheDocument();
   press(/^SQL Skill/);
@@ -222,7 +236,25 @@ it("finds pages and skills, and opens the skill in the gap analysis", async () =
     await screen.findByRole("heading", { level: 1, name: "Gap analysis" }),
   ).toBeInTheDocument();
   expect(screen.getByLabelText("Find a skill")).toHaveValue("SQL");
-  expect(box).toHaveValue("");
+  expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+it("remembers the chosen colours", async () => {
+  await open("dashboard", /Asha!/);
+  press("Use light colours");
+  expect(document.documentElement).toHaveAttribute("data-theme", "light");
+  expect(window.localStorage.getItem("careerpilot.theme")).toBe("light");
+  press("Use dark colours");
+  expect(document.documentElement).toHaveAttribute("data-theme", "dark");
+});
+
+it("starts today's step from the dashboard", async () => {
+  await open("dashboard", /Asha!/);
+  expect(await screen.findByText("Today's step")).toBeVisible();
+  press("Start now");
+  expect(
+    await screen.findByRole("button", { name: "Close interview studio" }),
+  ).toBeVisible();
 });
 
 it("asks the assistant and keeps the question when it fails", async () => {

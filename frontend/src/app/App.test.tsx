@@ -124,7 +124,8 @@ it("shows the dashboard after sign-in and restores the sign-in page on sign-out"
   expect(
     screen.queryByText("System status and career knowledge"),
   ).not.toBeInTheDocument();
-  fireEvent.click(screen.getAllByRole("button", { name: /Sign out/ })[0]!);
+  fireEvent.click(screen.getByRole("button", { name: "Your account" }));
+  fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
   expect(
     await screen.findByRole("heading", { name: "Welcome back." }),
   ).toBeInTheDocument();

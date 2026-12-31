@@ -7,7 +7,6 @@
   overflow: auto;
   background: var(--cp-ink-900);
   color: var(--cp-text-light);
-  color-scheme: dark;
   font-family: var(--cp-font-sans);
   text-align: left;
 }

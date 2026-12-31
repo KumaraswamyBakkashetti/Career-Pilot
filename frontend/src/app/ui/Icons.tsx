@@ -304,3 +304,28 @@ export function SignOutIcon(props: IconProps & { size?: number }) {
     </Icon>
   );
 }
+
+export function SunIcon(props: IconProps & { size?: number }) {
+  return (
+    <Icon {...props}>
+      <circle cx="12" cy="12" r="4" />
+      <path d="M12 3v1.5M12 19.5V21M3 12h1.5M19.5 12H21M5.6 5.6l1.1 1.1M17.3 17.3l1.1 1.1M5.6 18.4l1.1-1.1M17.3 6.7l1.1-1.1" />
+    </Icon>
+  );
+}
+
+export function MoonIcon(props: IconProps & { size?: number }) {
+  return (
+    <Icon {...props}>
+      <path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z" />
+    </Icon>
+  );
+}
+
+export function FlameIcon(props: IconProps & { size?: number }) {
+  return (
+    <Icon {...props}>
+      <path d="M12 3c1 4 6 5.5 6 11a6 6 0 0 1-12 0c0-2.5 1.5-4 2.5-5.5.5 1.5 1 2 2 2.5C10.5 8 11 5.5 12 3z" />
+    </Icon>
+  );
+}

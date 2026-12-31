@@ -7,6 +7,7 @@ import { Tabs } from "../ui/Tabs";
 import type { PageProps } from "./PageProps";
 import { Card, PageHead, SkillState, WithPlan } from "./parts";
 import { SkillGap } from "./SkillGap";
+import { SkillSpace } from "./SkillSpace";
 
 const FILTERS = [
   ["ALL", "All"],
@@ -51,59 +52,65 @@ export function GapPage({ focus, ...props }: PageProps & { focus: GapFocus }) {
                     .includes(query.trim().toLowerCase()),
               );
               return (
-                <div className="pg-grid pg-side">
-                  <Card title="Overview">
-                    <SkillGap skills={skills} />
-                  </Card>
-                  <Card title="Skills for your role">
-                    <div className="pg-filters">
-                      <input
-                        type="search"
-                        aria-label="Find a skill"
-                        placeholder="Find a skill…"
-                        value={query}
-                        onChange={(event) => setQuery(event.target.value)}
-                      />
-                      <div role="group" aria-label="Filter by resume evidence">
-                        {FILTERS.map(([key, label]) => (
-                          <button
-                            key={key}
-                            type="button"
-                            aria-pressed={filter === key}
-                            onClick={() => setFilter(key)}
-                          >
-                            {label}
-                          </button>
-                        ))}
+                <>
+                  <SkillSpace skills={skills} onPractise={props.onPractise} />
+                  <div className="pg-grid pg-side">
+                    <Card title="Overview">
+                      <SkillGap skills={skills} />
+                    </Card>
+                    <Card title="Skills for your role">
+                      <div className="pg-filters">
+                        <input
+                          type="search"
+                          aria-label="Find a skill"
+                          placeholder="Find a skill…"
+                          value={query}
+                          onChange={(event) => setQuery(event.target.value)}
+                        />
+                        <div
+                          role="group"
+                          aria-label="Filter by resume evidence"
+                        >
+                          {FILTERS.map(([key, label]) => (
+                            <button
+                              key={key}
+                              type="button"
+                              aria-pressed={filter === key}
+                              onClick={() => setFilter(key)}
+                            >
+                              {label}
+                            </button>
+                          ))}
+                        </div>
                       </div>
-                    </div>
-                    {shown.length === 0 && (
-                      <p className="pg-note" role="status">
-                        None of your role's skills match.
-                      </p>
-                    )}
-                    <ul className="pg-rows">
-                      {shown.map((skill) => (
-                        <li key={skill.skill_id}>
-                          <div>
-                            <strong>{skill.skill_name}</strong>{" "}
-                            <span className="pg-tag">
-                              {statusLabel(skill.importance)}
-                            </span>{" "}
-                            <SkillState skill={skill} />
-                            <p>{reasonFor(skill)}</p>
-                          </div>
-                          <Button
-                            variant="secondary"
-                            onClick={() => props.onPractise(skill.skill_id)}
-                          >
-                            Practise {skill.skill_name}
-                          </Button>
-                        </li>
-                      ))}
-                    </ul>
-                  </Card>
-                </div>
+                      {shown.length === 0 && (
+                        <p className="pg-note" role="status">
+                          None of your role's skills match.
+                        </p>
+                      )}
+                      <ul className="pg-rows">
+                        {shown.map((skill) => (
+                          <li key={skill.skill_id}>
+                            <div>
+                              <strong>{skill.skill_name}</strong>{" "}
+                              <span className="pg-tag">
+                                {statusLabel(skill.importance)}
+                              </span>{" "}
+                              <SkillState skill={skill} />
+                              <p>{reasonFor(skill)}</p>
+                            </div>
+                            <Button
+                              variant="secondary"
+                              onClick={() => props.onPractise(skill.skill_id)}
+                            >
+                              Practise {skill.skill_name}
+                            </Button>
+                          </li>
+                        ))}
+                      </ul>
+                    </Card>
+                  </div>
+                </>
               );
             }}
           </WithPlan>

@@ -9,6 +9,7 @@ import {
 } from "../insights";
 import { INTERVIEW_TYPES } from "../interviewRounds";
 import { reasonFor } from "../planWording";
+import { SkyRibbon } from "../scene/SkyRibbon";
 import { Button } from "../ui/Button";
 import { ArrowRightIcon, MicIcon } from "../ui/Icons";
 import { Ring } from "../ui/Ring";
@@ -37,6 +38,8 @@ export function HomePage(props: PageProps) {
   const scored = scoredInterviews(interviews);
   const latest = scored.at(-1);
   const change = changeSinceLast(scored);
+  const open = skills.filter((skill) => skill.state !== "ANSWERED_WELL");
+  const today = open[0];
   const suggestions = recommended(skills, coaching.resources.value ?? []);
   const confirmed = records.evidence.filter(
     (item) => item.verification_status === "CONFIRMED",
@@ -44,7 +47,11 @@ export function HomePage(props: PageProps) {
 
   return (
     <>
-      <section className="pg-hero">
+      <section className="pg-hero cp-night">
+        <SkyRibbon
+          steps={open.map((skill) => skill.skill_name)}
+          goal={roleName}
+        />
         <div>
           <h1>
             {greeting()}, {profile.display_name}!
@@ -60,6 +67,16 @@ export function HomePage(props: PageProps) {
           </div>
         </div>
         <div className="pg-goal">
+          {today && (
+            <div className="pg-today">
+              <small>Today's step</small>
+              <strong>{today.skill_name}</strong>
+              <p>{reasonFor(today)}</p>
+              <Button onClick={() => onPractise(today.skill_id)}>
+                <MicIcon size={17} /> Start now
+              </Button>
+            </div>
+          )}
           <small>Your goal</small>
           <strong>{roleName || "Not chosen yet"}</strong>
           {skills.length > 0 ? (

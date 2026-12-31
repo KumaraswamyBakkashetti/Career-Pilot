@@ -3,6 +3,8 @@ import { ApiError, COOKIE_SESSION, onSessionExpired } from "../api/client";
 import type { InterviewType } from "../api/interview";
 import { endSession, getProfile } from "../api/student";
 import { ErrorBoundary } from "./ErrorBoundary";
+import { dayStreak } from "./insights";
+import { moveTo } from "./motion";
 import { Onboarding } from "./Onboarding";
 import type { Page } from "./pageList";
 import { AnalyticsPage } from "./pages/AnalyticsPage";
@@ -155,7 +157,7 @@ function SignedInWorkspace({ onSignOut }: { onSignOut: () => void }) {
   const [expired, setExpired] = useState(false);
   const { profile } = records;
   const covered = screen === "interview" || screen === "history";
-  const close = () => open(view);
+  const close = () => moveTo(() => open(view));
   const roleName =
     records.roles.find((role) => role.id === profile?.target_role_id)?.name ??
     "";
@@ -169,24 +171,26 @@ function SignedInWorkspace({ onSignOut }: { onSignOut: () => void }) {
     // An open interview can change all of it, so load it again afterwards.
     covered || records.loading || !profile?.onboarding_completed,
   );
-  const go = (next: Screen) => {
-    setFocus({});
-    open(next);
-  };
+  const go = (next: Screen) =>
+    moveTo(() => {
+      setFocus({});
+      open(next);
+    });
   const startInterview = (
     skillId = "",
     type: InterviewType = skillId ? "technical" : "full",
     questions: string[] = [],
-  ) => {
-    setPractice(({ number }) => ({
-      skillId,
-      type,
-      questions,
-      number: number + 1,
-    }));
-    setSinglePractice(false);
-    open("interview");
-  };
+  ) =>
+    moveTo(() => {
+      setPractice(({ number }) => ({
+        skillId,
+        type,
+        questions,
+        number: number + 1,
+      }));
+      setSinglePractice(false);
+      open("interview");
+    });
 
   useEffect(() => onSessionExpired(() => setExpired(true)), []);
 
@@ -232,15 +236,21 @@ function SignedInWorkspace({ onSignOut }: { onSignOut: () => void }) {
           roleName={roleName}
           page={view}
           onOpen={go}
-          onFind={(result) => {
-            setFocus(
-              result.kind === "Role"
-                ? { roleId: result.id }
-                : { skill: result.name },
-            );
-            setFocusNumber((value) => value + 1);
-            open("gap");
-          }}
+          streak={dayStreak(
+            coaching.progress.value?.interviews.map((item) => item.held_at) ??
+              [],
+          )}
+          onFind={(result) =>
+            moveTo(() => {
+              setFocus(
+                result.kind === "Role"
+                  ? { roleId: result.id }
+                  : { skill: result.name },
+              );
+              setFocusNumber((value) => value + 1);
+              open("gap");
+            })
+          }
           onSignOut={onSignOut}
         >
           <WorkspacePage

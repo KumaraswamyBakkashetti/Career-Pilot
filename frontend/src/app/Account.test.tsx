@@ -58,7 +58,7 @@ const signedIn = async (hash = "#settings") => {
   window.localStorage.setItem("careerpilot.session", "1");
   window.history.replaceState(null, "", `/${hash}`);
   render(<StudentWorkspace />);
-  await screen.findByText("Asha");
+  await screen.findByRole("button", { name: "Your account" });
 };
 
 it("asks for a reset link without saying whether the account exists", async () => {
@@ -82,7 +82,9 @@ it("uses a reset link, removes it from the address and signs in", async () => {
   expect(await screen.findByRole("alert")).toHaveTextContent("used already");
   replies["POST /auth/password/reset"] = [200, { access_token: "x" }];
   press("Save and sign in");
-  expect(await screen.findByText("Asha")).toBeInTheDocument();
+  expect(
+    await screen.findByRole("button", { name: "Your account" }),
+  ).toBeInTheDocument();
   expect(sent).toContainEqual({
     route: "POST /auth/password/reset",
     body: { token: TOKEN, new_password: "a-brand-new-password" },
@@ -132,6 +134,7 @@ it("signs in again over the page when the session ends", async () => {
 it("says so when signing out could not be finished", async () => {
   await signedIn("#dashboard");
   replies["POST /auth/logout"] = failure(503, "DEPENDENCY_UNAVAILABLE");
+  press("Your account");
   press("Sign out");
   expect(await screen.findByRole("alert")).toHaveTextContent(
     "could not reach the server to finish signing out",

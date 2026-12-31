@@ -1,6 +1,7 @@
 import {
   changeSinceLast,
   dayStreak,
+  practiceDays,
   roundAverages,
   scoredInterviews,
   type ScoredInterview,
@@ -85,6 +86,9 @@ export function AnalyticsPage({ coaching, onOpen, onPractise }: PageProps) {
                   )}
                 </Card>
               </div>
+              <Card title="Practice days">
+                <PracticeDays dates={interviews.map((item) => item.held_at)} />
+              </Card>
               <Card
                 title="Interviews"
                 action={
@@ -99,6 +103,37 @@ export function AnalyticsPage({ coaching, onOpen, onPractise }: PageProps) {
           );
         }}
       </WhenLoaded>
+    </>
+  );
+}
+
+const WEEKS = 26;
+
+function PracticeDays({ dates }: { dates: string[] }) {
+  const days = practiceDays(dates, WEEKS);
+  const practised = days.filter(({ count }) => count).length;
+  return (
+    <>
+      <div
+        className="pg-days"
+        role="img"
+        aria-label={`Practised on ${practised} ${practised === 1 ? "day" : "days"} in the last ${WEEKS} weeks`}
+      >
+        {days.map(({ day, count }) => (
+          <i
+            key={day.toDateString()}
+            data-count={count === null ? "later" : Math.min(count, 3)}
+            title={
+              count === null
+                ? undefined
+                : `${day.toLocaleDateString()}: ${count}`
+            }
+          />
+        ))}
+      </div>
+      <p className="pg-note">
+        One column for each of the last {WEEKS} weeks, from Monday to Sunday.
+      </p>
     </>
   );
 }
@@ -122,6 +157,9 @@ function ScoreChart({ scored }: { scored: ScoredInterview[] }) {
       day: "numeric",
       month: "short",
     });
+  const line = shown
+    .map((item, index) => `${x(index)},${y(item.percent)}`)
+    .join(" ");
   return (
     <figure className="pg-chart">
       <svg
@@ -131,6 +169,12 @@ function ScoreChart({ scored }: { scored: ScoredInterview[] }) {
           .map((item) => `${day(item)} ${item.percent} percent`)
           .join(", ")}`}
       >
+        <defs>
+          <linearGradient id="score-area" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" />
+            <stop offset="1" stopOpacity="0" />
+          </linearGradient>
+        </defs>
         {[0, 50, 100].map((mark) => (
           <g key={mark}>
             <line x1={LEFT} x2={WIDTH} y1={y(mark)} y2={y(mark)} />
@@ -139,11 +183,10 @@ function ScoreChart({ scored }: { scored: ScoredInterview[] }) {
             </text>
           </g>
         ))}
-        <polyline
-          points={shown
-            .map((item, index) => `${x(index)},${y(item.percent)}`)
-            .join(" ")}
+        <polygon
+          points={`${x(0)},${y(0)} ${line} ${x(shown.length - 1)},${y(0)}`}
         />
+        <polyline pathLength="1" points={line} />
         {shown.map((item, index) => (
           <circle
             key={item.session_id}

@@ -165,6 +165,7 @@ it("runs the visible auth, evidence review, role and gap workflow", async () => 
     }),
   ).toBeInTheDocument();
   expect(screen.getByText("Confirmed skills")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Your account" }));
   fireEvent.click(screen.getByRole("button", { name: "Resume & evidence" }));
 
   expect(screen.getByLabelText("PDF or DOCX resume")).toBeInTheDocument();
@@ -195,6 +196,7 @@ it("runs the visible auth, evidence review, role and gap workflow", async () => 
   await waitFor(() =>
     expect(screen.getByText("Confirmed")).toBeInTheDocument(),
   );
+  fireEvent.click(screen.getByRole("button", { name: "Your account" }));
   fireEvent.click(screen.getByRole("button", { name: "My profile" }));
 
   fireEvent.change(screen.getByLabelText("Target role"), {

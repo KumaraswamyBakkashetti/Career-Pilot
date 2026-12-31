@@ -42,7 +42,7 @@
       color-mix(in srgb, var(--cp-indigo-500) 30%, transparent),
       transparent 55%
     ),
-    var(--cp-ink-850);
+    var(--cp-glass);
 }
 .cg .cg-head > header {
   flex-wrap: wrap;
@@ -122,14 +122,35 @@
 .cg-steps li {
   position: relative;
 }
-.cg-steps li:not(:last-child)::after {
+/* The rounds lie on a winding road, so every second one is lower. */
+.cg-steps li:nth-child(even) {
+  padding-top: 40px;
+}
+.cg-steps svg {
   position: absolute;
   top: 27px;
-  left: calc(50% + 26px);
-  width: calc(100% - 52px);
-  height: 2px;
-  background: var(--cp-ink-600);
-  content: "";
+  left: calc(50% + 24px);
+  width: calc(100% - 48px);
+  height: 40px;
+  overflow: visible;
+  pointer-events: none;
+}
+.cg-steps li:last-child svg {
+  display: none;
+}
+.cg-steps path {
+  fill: none;
+  stroke: var(--stage);
+  stroke-dasharray: 3 9;
+  stroke-linecap: round;
+  stroke-width: 3;
+  vector-effect: non-scaling-stroke;
+  animation: cg-travel 1.6s linear infinite;
+}
+@keyframes cg-travel {
+  to {
+    stroke-dashoffset: -12;
+  }
 }
 .cg-rounds button {
   color: var(--cp-text-light);
@@ -142,7 +163,6 @@
   align-items: center;
   gap: 4px;
   width: 100%;
-  height: 100%;
   padding: 8px 8px 14px;
   border: 1px solid transparent;
   border-radius: var(--cp-radius-lg);
@@ -152,17 +172,20 @@
 .cg-number {
   display: grid;
   place-items: center;
-  width: 38px;
-  height: 38px;
+  width: 40px;
+  height: 40px;
   margin-bottom: 6px;
   border: 2px solid var(--stage);
   border-radius: 50%;
   background: var(--cp-ink-900);
   color: var(--stage);
   font-weight: 700;
-  transition: background 0.2s;
+  transition:
+    background 0.2s,
+    transform 0.4s var(--cp-ease-pop);
 }
 .cg-steps button:hover .cg-number {
+  transform: scale(1.14);
   background: color-mix(in srgb, var(--stage) 22%, var(--cp-ink-900));
 }
 .cg-steps button[aria-pressed="true"] {
@@ -171,6 +194,7 @@
 }
 .cg-steps button[aria-pressed="true"] .cg-number {
   background: var(--stage);
+  box-shadow: 0 0 26px color-mix(in srgb, var(--stage) 60%, transparent);
   color: var(--cp-ink-950);
 }
 .cg-extras {
@@ -425,6 +449,15 @@
   border-radius: var(--cp-radius-sm);
   background: var(--cp-ink-900);
   overflow-wrap: anywhere;
+  transform-origin: 50% 0;
+  animation: cg-turn 620ms var(--cp-ease-spring) backwards;
+}
+/* Turned over like a card */
+@keyframes cg-turn {
+  from {
+    opacity: 0;
+    transform: perspective(900px) rotateX(-78deg);
+  }
 }
 .cg-answer {
   display: grid;
@@ -479,9 +512,12 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  padding: 14px 0 2px;
-  border-top: 1px solid var(--cp-border-dark);
-  background: var(--cp-ink-850);
+  margin: 0 -12px;
+  padding: 12px;
+  border: 1px solid var(--cp-border-dark);
+  border-radius: var(--cp-radius-md);
+  background: var(--cp-ink-800);
+  box-shadow: var(--cp-shadow-md);
   font-size: 14px;
 }
 .cg-chosen > span {

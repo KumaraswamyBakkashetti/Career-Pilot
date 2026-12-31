@@ -17,10 +17,10 @@
   stroke: var(--cp-ink-700);
 }
 .ring-good {
-  stroke: var(--cp-mint-400);
+  stroke: var(--cp-good);
 }
 .ring-warn {
-  stroke: var(--cp-amber-400);
+  stroke: var(--cp-warn);
 }
 .ring-unknown {
   stroke: var(--cp-slate-400);

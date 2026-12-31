@@ -1,7 +1,6 @@
 :root {
   font-family: var(--cp-font-sans);
   color: var(--cp-text-light);
-  color-scheme: dark;
   background: var(--cp-ink-900);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
@@ -122,7 +121,7 @@ button {
   border: 1px solid color-mix(in srgb, var(--cp-indigo-500) 18%, transparent);
   color: var(--cp-indigo-300);
   padding: 10px 15px;
-  border-radius: var(--cp-radius-sm);
+  border-radius: 99px;
   cursor: pointer;
   font-size: 14px;
   font-weight: 600;
@@ -136,7 +135,8 @@ button {
 button span {
   margin-left: 8px;
 }
-button:hover:not(:disabled) {
+/* Weak on purpose: a button with its own colours keeps them. */
+button:where(:hover:not(:disabled)) {
   background: var(--cp-indigo-soft);
   transform: translateY(-1px);
 }

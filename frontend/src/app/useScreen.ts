@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { moveTo } from "./motion";
 import { PAGES, type Page } from "./pageList";
 
 export type Screen = Page | "interview" | "history";
@@ -20,7 +21,7 @@ export function useScreen() {
     setView(screen);
 
   useEffect(() => {
-    const follow = () => setScreen(fromAddress());
+    const follow = () => moveTo(() => setScreen(fromAddress()));
     window.addEventListener("popstate", follow);
     return () => window.removeEventListener("popstate", follow);
   }, []);

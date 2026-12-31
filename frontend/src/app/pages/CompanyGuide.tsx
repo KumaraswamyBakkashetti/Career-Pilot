@@ -67,6 +67,13 @@ function Rounds({
 }) {
   const step = (stage: Stage, number?: number) => (
     <li key={stage.key} data-stage={stage.key}>
+      {number && (
+        <svg viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true">
+          <path
+            d={number % 2 ? "M0 0C50 0 50 40 100 40" : "M0 40C50 40 50 0 100 0"}
+          />
+        </svg>
+      )}
       <button
         type="button"
         aria-pressed={stage === selected}

@@ -1,4 +1,5 @@
-import { MicIcon, SparkleIcon } from "../ui/Icons";
+import { VoiceBall } from "../scene/VoiceBall";
+import { MicIcon } from "../ui/Icons";
 
 /** The orb and one line saying what is happening. The stage around it sets the mood. */
 export function Interviewer({
@@ -11,10 +12,7 @@ export function Interviewer({
   return (
     <div className="iv-interviewer">
       <div className="iv-orb" aria-hidden="true">
-        <span />
-        <i>
-          <SparkleIcon size={24} />
-        </i>
+        <VoiceBall />
       </div>
       <p className="iv-phase" role="status">
         {listening && <MicIcon size={14} />}

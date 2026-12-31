@@ -43,6 +43,24 @@ export function dayStreak(dates: string[], now = new Date()): number {
   return streak;
 }
 
+/** Whole weeks from Monday to Sunday. Days that are still to come have no count. */
+export function practiceDays(dates: string[], weeks: number, now = new Date()) {
+  const counts = new Map<string, number>();
+  for (const iso of dates) {
+    const day = new Date(iso).toDateString();
+    counts.set(day, (counts.get(day) ?? 0) + 1);
+  }
+  const sinceMonday = (now.getDay() + 6) % 7;
+  return Array.from({ length: weeks * 7 }, (_, index) => {
+    const day = new Date(now);
+    day.setDate(day.getDate() - sinceMonday - (weeks - 1) * 7 + index);
+    return {
+      day,
+      count: day > now ? null : (counts.get(day.toDateString()) ?? 0),
+    };
+  });
+}
+
 export type ScoredInterview = PractisedInterview & { percent: number };
 
 /** Oldest first, ready for a chart. */

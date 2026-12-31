@@ -37,6 +37,7 @@
   color: var(--cp-text-light);
   font-family: var(--cp-font-sans);
   box-shadow: var(--cp-shadow-dark);
+  animation: cp-scale-in 260ms var(--cp-ease-spring);
 }
 .ui-dialog::backdrop {
   background: color-mix(in srgb, var(--cp-ink-950) 60%, transparent);
@@ -66,18 +67,27 @@
   justify-content: center;
   gap: 8px;
   min-height: 44px;
-  padding: 10px 18px;
+  padding: 10px 20px;
   border: 1px solid transparent;
-  border-radius: var(--cp-radius-sm);
+  border-radius: 99px;
   font-size: 14px;
   font-weight: 600;
 }
 .ui-button.ui-button--primary {
-  background: var(--cp-indigo-500);
+  background: linear-gradient(
+    110deg,
+    var(--cp-indigo-500),
+    var(--cp-violet-500)
+  );
+  box-shadow: var(--cp-shadow-button);
   color: var(--cp-white);
 }
 .ui-button.ui-button--primary:hover:not(:disabled) {
-  background: var(--cp-indigo-600);
+  background: linear-gradient(
+    110deg,
+    var(--cp-indigo-600),
+    var(--cp-indigo-500)
+  );
 }
 .ui-button.ui-button--secondary {
   border-color: var(--cp-border-dark);

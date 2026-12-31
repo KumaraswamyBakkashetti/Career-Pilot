@@ -5,73 +5,161 @@
     Roboto, sans-serif;
   --cp-font-display: var(--cp-font-sans);
 
-  /* Midnight Editorial Dark Surfaces */
-  --cp-ink-950: #060914;
-  --cp-ink-900: #0b1024;
-  --cp-ink-850: #101733;
-  --cp-ink-800: #151e3f;
-  --cp-ink-700: #1e2a54;
-  --cp-ink-600: #29376b;
-
-  --cp-white: #ffffff;
-
-  /* Brand & Semantic Accents */
-  --cp-indigo-500: #4f46e5;
-  --cp-indigo-600: #4338ca;
-  --cp-indigo-400: #7c75ff;
-  --cp-indigo-700: #3730a3;
-  --cp-indigo-300: #9c9ef0;
-  --cp-indigo-soft: #1c2358;
-  --cp-mint-400: #6ef5bf;
-  --cp-mint-300: #9ef9d4;
-  --cp-mint-200: #c7ffe5;
-  --cp-mint-600: #12805c;
-  --cp-mint-soft: #10332f;
-  --cp-amber-400: #fbbf24;
-  --cp-amber-600: #8a4f0d;
-  --cp-amber-200: #f0d4b6;
-  --cp-amber-soft: #372a14;
-  --cp-rose-soft: #3a1828;
-  --cp-rose-200: #f0c8c7;
-  --cp-rose-300: #ffb4bd;
-  --cp-rose-400: #fb7185;
-  --cp-rose-600: #be123c;
-
-  --cp-sky-300: #7dd3fc;
-  --cp-violet-300: #d8b4fe;
-  --cp-teal-600: #2f6f76;
-  --cp-teal-900: #1d343a;
-  --cp-slate-400: #7f8bae;
-
-  /* Text Hierarchy (WCAG AA compliant) */
-  --cp-text-light: #f8f6f1;
-  --cp-text-light-muted: #b8c2df;
-  --cp-text-light-subtle: #96a3c7;
-
-  /* Borders & Glass */
-  --cp-border-field: rgba(196, 207, 255, 0.42);
-  --cp-border-dark: rgba(196, 207, 255, 0.14);
-  --cp-border-mint: rgba(110, 245, 191, 0.32);
-
-  /* The arrow of a dropdown, in --cp-text-light-muted */
-  --cp-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23b8c2df' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
-
-  /* Radii & Shadows */
-  --cp-radius-sm: 8px;
-  --cp-radius-md: 12px;
-  --cp-radius-lg: 16px;
-  --cp-radius-xl: 22px;
-  --cp-shadow-sm: 0 4px 14px rgba(10, 16, 37, 0.05);
-  --cp-shadow-md: 0 12px 32px rgba(10, 16, 37, 0.09);
-  --cp-shadow-dark: 0 24px 64px rgba(4, 7, 20, 0.55);
-
-  /* Focus Rings */
-  --cp-focus-light: #9c9ef0;
-  --cp-focus-dark: #6ef5bf;
+  /* Radii */
+  --cp-radius-sm: 12px;
+  --cp-radius-md: 16px;
+  --cp-radius-lg: 24px;
+  --cp-radius-xl: 34px;
 
   /* Motion Curves */
   --cp-ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
   --cp-ease-snappy: cubic-bezier(0.16, 1, 0.3, 1);
+  --cp-ease-pop: cubic-bezier(0.34, 1.5, 0.64, 1);
+}
+
+/* Dark is the default. Some screens stay dark in the light theme too: the
+   interview room, signing in, setup, and the drawn scenes. */
+:root,
+.cp-night,
+.voice-studio,
+.auth-page,
+.auth-diagnostics,
+.onboarding {
+  color-scheme: dark;
+
+  /* Surfaces, from the back to the front */
+  --cp-ink-950: #07071a;
+  --cp-ink-900: #0d0c24;
+  --cp-ink-850: #151431;
+  --cp-ink-800: #1d1c41;
+  --cp-ink-700: #2a285c;
+  --cp-ink-600: #3a3773;
+  --cp-white: #ffffff;
+  --cp-glass: linear-gradient(
+    150deg,
+    rgba(160, 150, 255, 0.12),
+    rgba(120, 115, 225, 0.06) 48%,
+    rgba(150, 140, 255, 0.08)
+  );
+  --cp-edge: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  --cp-shine: rgba(180, 168, 255, 0.1);
+  --cp-bar: rgba(18, 16, 46, 0.86);
+
+  /* The light behind each page */
+  --cp-glow-violet: rgba(106, 80, 255, 0.27);
+  --cp-glow-teal: rgba(24, 160, 150, 0.2);
+  --cp-glow-rose: rgba(226, 76, 146, 0.15);
+  --cp-glow-amber: rgba(214, 130, 50, 0.13);
+
+  /* Brand & Semantic Accents */
+  --cp-indigo-700: #3730a3;
+  --cp-indigo-600: #4f3dd0;
+  --cp-indigo-500: #5b48e6;
+  --cp-violet-500: #7556ec;
+  --cp-indigo-400: #8f83ff;
+  --cp-indigo-300: #b3aaff;
+  --cp-indigo-soft: #26235c;
+  --cp-mint-600: #12805c;
+  --cp-mint-400: #6ef5bf;
+  --cp-mint-300: #9ef9d4;
+  --cp-mint-200: #c7ffe5;
+  --cp-mint-soft: #10332f;
+  --cp-amber-600: #8a4f0d;
+  --cp-amber-400: #ffc65c;
+  --cp-amber-200: #f0d4b6;
+  --cp-amber-soft: #3a2b14;
+  --cp-rose-600: #be123c;
+  --cp-rose-400: #fb7185;
+  --cp-rose-300: #ffb4bd;
+  --cp-rose-200: #f0c8c7;
+  --cp-rose-soft: #3a1828;
+  --cp-sky-300: #7dd3fc;
+  --cp-violet-300: #d8b4fe;
+  --cp-teal-600: #2f6f76;
+  --cp-teal-900: #1d343a;
+  --cp-slate-400: #8a8cb8;
+  /* For shapes. The same names with 400 are for text. */
+  --cp-good: #6ef5bf;
+  --cp-warn: #ffc65c;
+
+  /* Text Hierarchy (WCAG AA compliant) */
+  --cp-text-light: #f7f6fc;
+  --cp-text-light-muted: #bdbfe0;
+  --cp-text-light-subtle: #a0a3cb;
+
+  /* Borders & Shadows */
+  --cp-border-field: rgba(200, 200, 255, 0.44);
+  --cp-border-dark: rgba(200, 196, 255, 0.15);
+  --cp-border-mint: rgba(110, 245, 191, 0.32);
+  --cp-shadow-sm: 0 4px 14px rgba(4, 3, 20, 0.2);
+  --cp-shadow-md: 0 18px 44px -14px rgba(4, 3, 20, 0.55);
+  --cp-shadow-dark: 0 40px 100px -20px rgba(4, 3, 20, 0.8);
+  --cp-shadow-button: 0 12px 30px -10px rgba(117, 86, 236, 0.85);
+
+  /* The arrow of a dropdown, in --cp-text-light-muted */
+  --cp-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23bdbfe0' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+
+  /* Focus Rings */
+  --cp-focus-light: #b3aaff;
+  --cp-focus-dark: #6ef5bf;
+}
+
+/* The same names in the light theme, so no page needs its own rules. */
+:root[data-theme="light"] {
+  color-scheme: light;
+  --cp-ink-950: #f0eefb;
+  --cp-ink-900: #f7f6fd;
+  --cp-ink-850: #ffffff;
+  --cp-ink-800: #f4f2fd;
+  --cp-ink-700: #e4e0f7;
+  --cp-ink-600: #d3cdf0;
+  --cp-glass: linear-gradient(
+    150deg,
+    rgba(255, 255, 255, 0.96),
+    rgba(255, 255, 255, 0.76)
+  );
+  --cp-edge: inset 0 1px 0 rgba(255, 255, 255, 1);
+  --cp-shine: rgba(140, 120, 255, 0.12);
+  --cp-bar: rgba(255, 255, 255, 0.9);
+  --cp-glow-violet: rgba(150, 128, 255, 0.36);
+  --cp-glow-teal: rgba(110, 226, 196, 0.36);
+  --cp-glow-rose: rgba(255, 160, 184, 0.34);
+  --cp-glow-amber: rgba(255, 206, 140, 0.4);
+  --cp-indigo-400: #6a55f0;
+  --cp-indigo-300: #4c39c6;
+  --cp-indigo-soft: #e7e3ff;
+  --cp-mint-400: #0b7a57;
+  --cp-mint-300: #0a6a4b;
+  --cp-mint-200: #08523a;
+  --cp-mint-soft: #d5f5e9;
+  --cp-amber-400: #875000;
+  --cp-amber-200: #6d4100;
+  --cp-amber-soft: #ffefd0;
+  --cp-rose-400: #c2264c;
+  --cp-rose-300: #a81f43;
+  --cp-rose-200: #8a1836;
+  --cp-rose-soft: #ffe3e9;
+  --cp-sky-300: #0b6595;
+  --cp-violet-300: #7438b8;
+  --cp-teal-900: #d9f0ef;
+  --cp-slate-400: #7b7ca6;
+  --cp-good: #0fa077;
+  --cp-warn: #d98600;
+  --cp-text-light: #17163a;
+  --cp-text-light-muted: #4b4c73;
+  --cp-text-light-subtle: #595a82;
+  --cp-border-field: rgba(76, 68, 150, 0.62);
+  --cp-border-dark: rgba(76, 68, 160, 0.17);
+  --cp-border-mint: rgba(11, 122, 87, 0.35);
+  --cp-shadow-sm: 0 4px 14px rgba(74, 60, 160, 0.1);
+  --cp-shadow-md: 0 18px 44px -18px rgba(74, 60, 160, 0.28);
+  --cp-shadow-dark: 0 40px 100px -24px rgba(74, 60, 160, 0.42);
+  --cp-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%234b4c73' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  --cp-focus-light: #4c39c6;
+}
+/* The shadow of a dark scene falls on a light page. */
+:root[data-theme="light"] .cp-night {
+  --cp-shadow-dark: 0 40px 90px -34px rgba(74, 60, 160, 0.5);
 }
 @keyframes cp-rise {
   from {

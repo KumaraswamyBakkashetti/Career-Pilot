@@ -1,0 +1,75 @@
+/* How one screen turns into the next. See motion.ts. */
+::view-transition {
+  pointer-events: none;
+}
+/* The bars stay where they are while the page between them changes. */
+::view-transition-group(top),
+::view-transition-group(dock) {
+  animation: none;
+}
+::view-transition-old(top),
+::view-transition-old(dock) {
+  display: none;
+}
+::view-transition-new(top),
+::view-transition-new(dock) {
+  animation: none;
+}
+/* Under an interview they are not on the screen at all. */
+[inert] .ws-top,
+[inert] .ws-dock,
+[data-moving="theme"] .ws-top,
+[data-moving="theme"] .ws-dock {
+  view-transition-name: none;
+}
+
+[data-moving="grow"]::view-transition-old(root) {
+  animation: move-back 480ms var(--cp-ease-spring) both;
+}
+[data-moving="grow"]::view-transition-new(root) {
+  mix-blend-mode: normal;
+  animation: move-grow 480ms var(--cp-ease-spring) both;
+}
+[data-moving="fade"]::view-transition-group(root) {
+  animation-duration: 260ms;
+}
+/* Otherwise the old colours fade inside the new picture. */
+[data-moving="theme"] * {
+  transition: none !important;
+}
+[data-moving="theme"]::view-transition-old(root) {
+  animation: none;
+}
+[data-moving="theme"]::view-transition-new(root) {
+  mix-blend-mode: normal;
+  animation: move-sweep 700ms ease-in-out both;
+}
+@keyframes move-back {
+  to {
+    filter: brightness(0.55);
+    transform: scale(0.97);
+  }
+}
+@keyframes move-grow {
+  from {
+    opacity: 0.2;
+    clip-path: inset(
+      var(--from-top) var(--from-right) var(--from-bottom) var(--from-left)
+        round 24px
+    );
+  }
+  40% {
+    opacity: 1;
+  }
+  to {
+    clip-path: inset(0 round 0);
+  }
+}
+@keyframes move-sweep {
+  from {
+    clip-path: circle(0 at var(--from-x) var(--from-y));
+  }
+  to {
+    clip-path: circle(150vmax at var(--from-x) var(--from-y));
+  }
+}

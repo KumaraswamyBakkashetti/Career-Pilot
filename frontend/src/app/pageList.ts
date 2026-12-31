@@ -27,11 +27,17 @@ export const PAGES = [
 ] as const;
 export type Page = (typeof PAGES)[number]["id"];
 
-/** The bottom menu on phones. Every other page is behind the menu button. */
-export const PHONE_PAGES: readonly { id: Page; label: string }[] = [
-  { id: "home", label: "Home" },
-  { id: "interviews", label: "Practice" },
-  { id: "analytics", label: "Analytics" },
-  { id: "learning", label: "Learn" },
-  { id: "profile", label: "Profile" },
+/** The dock. Phones have room for some of it, and search lists every page. */
+export const DOCK_PAGES: readonly {
+  id: Page;
+  short: string;
+  phone: boolean;
+}[] = [
+  { id: "home", short: "Dashboard", phone: true },
+  { id: "gap", short: "Gap analysis", phone: true },
+  { id: "roadmap", short: "Roadmap", phone: true },
+  { id: "company", short: "Company", phone: false },
+  { id: "interviews", short: "Interviews", phone: true },
+  { id: "learning", short: "Learning", phone: false },
+  { id: "analytics", short: "Analytics", phone: false },
 ];
